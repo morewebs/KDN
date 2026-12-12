@@ -32,10 +32,22 @@ from kdn.carriers import (
     encode_qname,
 )
 from kdn.crypto import KeyPair
-from kdn.evasion import DecoyResponder, NoiseInjector, TLSFragmenter
+from kdn.evasion import (
+    DecoyResponder,
+    NoiseInjector,
+    SNISpoofConfig,
+    TLSFragmenter,
+    build_utls_style_client_hello,
+    inject_wrong_seq_client_hello,
+)
 from kdn.platforms import (
     MagiskModuleConfig,
+    build_exact_fwmark_bypass_commands,
+    build_ipv4_tcp_packet,
     build_magisk_module_files,
+    detect_active_egress_table,
+    normalize_fwmark_32bit,
+    resolve_termux_ca_bundle,
     write_magisk_module,
     AndroidRootPlatformDriver,
     LinuxPlatformDriver,
@@ -43,7 +55,13 @@ from kdn.platforms import (
     detect_host_environment,
     execute_plan,
 )
-from kdn.probe import ALL_BENCH_CARRIERS, BlackoutAutopsyProbe, CarrierBenchmarkHarness
+from kdn.probe import (
+    ALL_BENCH_CARRIERS,
+    BlackoutAutopsyProbe,
+    CarrierBenchmarkHarness,
+    EvasionMatrixRunner,
+    scan_sni_candidates,
+)
 
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
@@ -180,6 +198,61 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 "dns_port": {"type": "integer", "default": 5353},
                 "hotspot_iface": {"type": "string", "default": "wlan1"},
                 "enable_hotspot_gateway": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
+        "name": "kdn_craft_sni_spoof",
+        "description": "Craft a wrong-TCP-sequence-number / hybrid / low-TTL fake TLS ClientHello injection sequence with uTLS-style Firefox/Chrome/legacy profiles and MSS chunking.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "real_sni": {"type": "string", "default": "blocked.example.com"},
+                "fake_sni": {"type": "string", "default": "cdn.aparat.com"},
+                "mode": {"type": "string", "enum": ["wrong-seq", "low-ttl", "hybrid"], "default": "wrong-seq"},
+                "profile": {"type": "string", "enum": ["firefox", "chrome", "legacy"], "default": "firefox"},
+                "seq_offset": {"type": "integer", "default": 65536},
+                "fake_delay_ms": {"type": "integer", "default": 15},
+                "enable_fragment": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    {
+        "name": "kdn_scan_snis",
+        "description": "Zero-root async SNI scanner probing candidate domestic/Cloudflare fake_sni hostnames via raw TLS ClientHello -> ServerHello (0x16) to discover working DPI-passing SNIs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target_host": {"type": "string", "description": "Target server/CDN IP or hostname"},
+                "target_port": {"type": "integer", "default": 443},
+                "candidates": {"type": "array", "items": {"type": "string"}},
+                "concurrency": {"type": "integer", "default": 16},
+                "timeout": {"type": "number", "default": 3.0},
+            },
+            "required": ["target_host"],
+        },
+    },
+    {
+        "name": "kdn_evasion_matrix",
+        "description": "Run Project KDN's Evasion Strategy Matrix across wrong-SEQ, low-TTL, hybrid, and passive SNI-split strategies and rank the fastest winning bypass.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string", "default": "simulation://iran-filternet"},
+            },
+        },
+    },
+    {
+        "name": "kdn_android_netd_bypass",
+        "description": "Parse Android `ip rule show` output (or use a specified active table) and generate exact-fwmark policy routing + NFQUEUE exclusion commands for rooted Android `netd`, plus Termux CA bundle detection.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "active_table": {"type": "string"},
+                "ip_rule_output": {"type": "string"},
+                "fwmark": {"type": "string", "default": "0x2000"},
+                "pref": {"type": "integer", "default": 8900},
+                "nfqueue_num": {"type": "integer", "default": 200},
             },
         },
     },
@@ -402,6 +475,74 @@ class KDNMCPServer:
                 written = write_magisk_module(out_dir, cfg)
                 return {"written_to": out_dir, "files": written}
             return {"files": build_magisk_module_files(cfg)}
+
+        if name == "kdn_craft_sni_spoof":
+            real_sni = str(args.get("real_sni", "blocked.example.com"))
+            cfg = SNISpoofConfig(
+                fake_sni=str(args.get("fake_sni", "cdn.aparat.com")),
+                mode=str(args.get("mode", "wrong-seq")),
+                profile=str(args.get("profile", "firefox")),
+                seq_offset=int(args.get("seq_offset", 65536)),
+                fake_delay_ms=int(args.get("fake_delay_ms", 15)),
+                enable_fragment=bool(args.get("enable_fragment", False)),
+            )
+            real_ch = build_utls_style_client_hello(real_sni, profile=cfg.profile)
+            raw_pkt = build_ipv4_tcp_packet(
+                "10.0.0.2", "1.1.1.1", 51234, 443, seq=100000, ack=1, flags=0x18, payload=real_ch
+            )
+            emitted = inject_wrong_seq_client_hello(raw_pkt, cfg)
+            return {
+                "real_sni": real_sni,
+                "fake_sni": cfg.fake_sni,
+                "mode": cfg.mode,
+                "profile": cfg.profile,
+                "packet_count": len(emitted),
+                "delays_ms": [d for d, _ in emitted],
+                "packet_sizes": [len(p) for _, p in emitted],
+            }
+
+        if name == "kdn_scan_snis":
+            results = await scan_sni_candidates(
+                target_host=str(args["target_host"]),
+                target_port=int(args.get("target_port", 443)),
+                candidates=args.get("candidates"),
+                concurrency=int(args.get("concurrency", 16)),
+                timeout=float(args.get("timeout", 3.0)),
+            )
+            passed = [r.sni for r in results if r.passed]
+            return {
+                "target_host": args["target_host"],
+                "target_port": int(args.get("target_port", 443)),
+                "tested": len(results),
+                "passed_count": len(passed),
+                "passed_snis": passed,
+                "results": [r.to_dict() for r in results],
+            }
+
+        if name == "kdn_evasion_matrix":
+            runner = EvasionMatrixRunner()
+            report = await runner.run(target=str(args.get("target", "simulation://iran-filternet")))
+            return report.to_dict()
+
+        if name == "kdn_android_netd_bypass":
+            fwmark_int, fwmark_hex = normalize_fwmark_32bit(args.get("fwmark", "0x2000"))
+            active_table = args.get("active_table")
+            if not active_table and args.get("ip_rule_output"):
+                active_table = detect_active_egress_table(str(args["ip_rule_output"]))
+            active_table = active_table or "wlan0"
+            cmds = build_exact_fwmark_bypass_commands(
+                fwmark=fwmark_int,
+                active_table=active_table,
+                pref=int(args.get("pref", 8900)),
+                nfqueue_num=int(args.get("nfqueue_num", 200)),
+            )
+            return {
+                "active_table": active_table,
+                "fwmark_int": fwmark_int,
+                "fwmark_hex": fwmark_hex,
+                "termux_ca_bundle": resolve_termux_ca_bundle(),
+                "commands": cmds,
+            }
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

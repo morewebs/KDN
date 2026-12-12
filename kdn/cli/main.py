@@ -43,6 +43,9 @@ from kdn.evasion import TLSFragmenter
 from kdn.mcp.server import KDNMCPServer, _build_synthetic_client_hello
 from kdn.platforms import (
     MagiskModuleConfig,
+    build_exact_fwmark_bypass_commands,
+    normalize_fwmark_32bit,
+    resolve_termux_ca_bundle,
     write_magisk_module,
     AndroidRootPlatformDriver,
     LinuxPlatformDriver,
@@ -50,7 +53,13 @@ from kdn.platforms import (
     detect_host_environment,
     execute_plan,
 )
-from kdn.probe import ALL_BENCH_CARRIERS, BlackoutAutopsyProbe, CarrierBenchmarkHarness
+from kdn.probe import (
+    ALL_BENCH_CARRIERS,
+    BlackoutAutopsyProbe,
+    CarrierBenchmarkHarness,
+    EvasionMatrixRunner,
+    scan_sni_candidates,
+)
 from kdn.router import MultiRouteBonder
 
 
@@ -401,6 +410,91 @@ def cmd_magisk_build(
     )
     written = write_magisk_module(out_dir, cfg)
     _emit({"output_dir": out_dir, "files": written}, ctx.obj["json"], title="KDN Magisk / KernelSU Module")
+
+
+@cli.command("scan-snis")
+@click.option("--host", "target_host", required=True, help="Target server or CDN IP/hostname.")
+@click.option("--port", "target_port", default=443, type=int)
+@click.option("--sni", "candidates", multiple=True, help="Candidate SNI hostname(s) (repeatable; defaults to curated list).")
+@click.option("--concurrency", default=16, type=int)
+@click.option("--timeout", default=3.0, type=float)
+@click.pass_context
+def cmd_scan_snis(
+    ctx: click.Context,
+    target_host: str,
+    target_port: int,
+    candidates: Tuple[str, ...],
+    concurrency: int,
+    timeout: float,
+) -> None:
+    """Zero-root async probe for DPI-passing fake_sni candidates (ClientHello -> ServerHello)."""
+    cand_list = list(candidates) if candidates else None
+    results = asyncio.run(
+        scan_sni_candidates(
+            target_host=target_host,
+            target_port=target_port,
+            candidates=cand_list,
+            concurrency=concurrency,
+            timeout=timeout,
+        )
+    )
+    passed = [r.sni for r in results if r.passed]
+    _emit(
+        {
+            "target_host": target_host,
+            "target_port": target_port,
+            "tested": len(results),
+            "passed_count": len(passed),
+            "passed_snis": passed,
+            "results": [r.to_dict() for r in results],
+        },
+        ctx.obj["json"],
+        title="KDN Zero-Root SNI Candidate Scan",
+    )
+
+
+@cli.command("matrix")
+@click.option("--target", default="simulation://iran-filternet", help="Target descriptor for the evasion matrix.")
+@click.pass_context
+def cmd_matrix(ctx: click.Context, target: str) -> None:
+    """Run the KDN Evasion Strategy Matrix (wrong-SEQ, low-TTL, hybrid, passive SNI-split)."""
+    runner = EvasionMatrixRunner()
+    report = asyncio.run(runner.run(target=target))
+    _emit(report.to_dict(), ctx.obj["json"], title="KDN Evasion Strategy Matrix")
+
+
+@cli.command("android-netd")
+@click.option("--table", "active_table", default="wlan0", help="Active Android egress routing table (e.g. wlan0, rmnet_data0).")
+@click.option("--fwmark", default="0x2000", help="32-bit unsigned fwmark hex or decimal.")
+@click.option("--pref", default=8900, type=int, help="ip rule priority preempting Android netd.")
+@click.option("--nfqueue", "nfqueue_num", default=200, type=int, help="NFQUEUE queue number to exclude marked packets from.")
+@click.pass_context
+def cmd_android_netd(
+    ctx: click.Context,
+    active_table: str,
+    fwmark: str,
+    pref: int,
+    nfqueue_num: int,
+) -> None:
+    """Generate Rooted Android netd exact-fwmark bypass commands and detect Termux CA bundle."""
+    fwmark_int, fwmark_hex = normalize_fwmark_32bit(fwmark)
+    cmds = build_exact_fwmark_bypass_commands(
+        fwmark=fwmark_int,
+        active_table=active_table,
+        pref=pref,
+        nfqueue_num=nfqueue_num,
+    )
+    _emit(
+        {
+            "active_table": active_table,
+            "fwmark_int": fwmark_int,
+            "fwmark_hex": fwmark_hex,
+            "termux_ca_bundle": resolve_termux_ca_bundle(),
+            "commands": cmds,
+        },
+        ctx.obj["json"],
+        title="KDN Android netd Exact-fwmark Bypass",
+    )
 
 
 if __name__ == "__main__":

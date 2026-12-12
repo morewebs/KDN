@@ -3,15 +3,15 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.0.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.0.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.1.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-111%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="111 Passing Tests"/>
+  <img src="https://img.shields.io/badge/tests-121%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="121 Passing Tests"/>
   <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
   <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
 
 <p>
-  <strong>Extreme low-level networking, 8 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 20-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
+  <strong>Extreme low-level networking, 8 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 21-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
 </p>
 
 <p>
@@ -69,6 +69,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
   - **Zero-Root Async SNI Scanner** (`sni_scanner.py`) — discovers DPI-passing `fake_sni` candidates without elevated privileges.
   - **Adaptive Domestic DNS Benchmarker & Chinvat/VayDNS Optimizer** (`dns_bench.py`) — circuit-breaker `DNSResolverPool` scoring live recursive resolvers by latency, NXDOMAIN hijacking, and tunnel payload survivability.
 - **Self-Healing Multi-Route Failover Daemon (`kdn/router/failover_daemon.py`)**: Per-carrier circuit-breaker watchdog (`CLOSED` → `DEGRADED` → `OPEN` → `HALF_OPEN` → `CLOSED`), automatic DPI evasion escalation, DNS poisoning rotation, and hysteresis anti-flapping across all 7 covert carriers.
+- **Tor Pluggable Transport Synthesizer & Validator (`kdn/carriers/tor_bridge.py`)**: Synthesizes and validates censorship-resistant **WebTunnel** (HTTPS/WebSocket + Nginx/Caddy decoy + RFC 6455 active-probe check), **obfs4** (`iat-mode` + Tor-over-Xray-REALITY compatibility), multi-front **Snowflake**, and **Tor-over-KDN-DNS/FakeHTTP** (`kdn-chain` + Android Orbot) bundles.
 - **Xray-core (REALITY + XHTTP) & sing-box Sidecar Synthesizer (`kdn/carriers/xray_bridge.py`)**: Generates RFC 7748 X25519 REALITY keypairs, ready-to-run Xray-core (`reality-xhttp` with `xmux` + custom padding + TLS fragment dialer, or `reality-vision`) and sing-box (`vless+reality+utls+tun`) configs, plus shareable `vless://` URIs.
 - **Cross-Platform OS Kernel Drivers (`kdn/platforms`)**:
   - **Windows**: System proxy, **WinDivert** L3/L4 IPv4/TCP packet slicer & DPI filter rules, and NRPT split-DNS pinning.
@@ -118,15 +119,15 @@ kdn mcp
 
 ## Local AI MCP & CLI
 
-Project KDN exposes **20 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **23 CLI subcommands**:
+Project KDN exposes **21 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **24 CLI subcommands**:
 
 <details>
-<summary><strong>View all 20 MCP Tools &amp; 23 CLI Commands</strong></summary>
+<summary><strong>View all 21 MCP Tools &amp; 24 CLI Commands</strong></summary>
 
 | Category | MCP Tools (`kdn mcp`) | CLI Commands (`kdn --json ...`) |
 | :--- | :--- | :--- |
 | **Diagnostics & Recon** | `kdn_env_inspect`, `kdn_blackout_probe`, `kdn_scan_snis`, `kdn_dns_scan`, `kdn_dns_benchmark` | `env`, `probe`, `scan-snis`, `dns-scan`, `dns-bench` |
-| **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth` |
+| **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_synthesize_tor_bridge` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `tor-synth` |
 | **Benchmarks & Testing** | `kdn_benchmark_carriers`, `kdn_self_test_loopback`, `kdn_keygen` | `bench`, `selftest`, `keygen` |
 | **OS Hooks & Android Root** | `kdn_os_hook_plan`, `kdn_android_netd_bypass`, `kdn_build_magisk_module`, `kdn_package_magisk_zip`, `kdn_windivert_live_plan` | `os-hook`, `android-netd`, `magisk-build`, `magisk-zip`, `windivert-live` |
 | **Runtime & Failover** | `kdn_failover_drill` *(+ SDK / FastAPI Telemetry v3)* | `daemon`, `server`, `up`, `gui`, `mcp` |
@@ -139,7 +140,7 @@ Project KDN exposes **20 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 pytest -v
 ```
 
-All **111 tests** across crypto, multiplexers, 8 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **121 tests** across crypto, multiplexers, 8 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

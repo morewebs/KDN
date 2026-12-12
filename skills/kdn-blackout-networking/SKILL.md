@@ -1,9 +1,9 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 20-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
+description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 21-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
 ---
 
-# Project KDN Blackout Networking Skill (v2.0.0)
+# Project KDN Blackout Networking Skill (v2.1.0)
 
 Use this skill to autonomously diagnose censorship regimes and synthesize self-healing covert multi-route connectivity via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
@@ -13,6 +13,7 @@ Use this skill to autonomously diagnose censorship regimes and synthesize self-h
 - Running a self-healing multi-route failover drill or configuring circuit-breaker failover (`kdn daemon` / `kdn_failover_drill`).
 - Scanning & benchmarking surviving domestic recursive DNS resolvers for VayDNS/DNSTT tunneling (`kdn dns-bench` / `kdn_dns_benchmark`).
 - Synthesizing Xray-core (VLESS + REALITY + XHTTP/Vision) & sing-box sidecar configs (`kdn xray-synth` / `kdn_synthesize_sidecar`).
+- Synthesizing & validating Tor Pluggable Transports (`webtunnel`, `obfs4`, `snowflake`, `kdn-chain`) via `kdn tor-synth` / `kdn_synthesize_tor_bridge`.
 - Running Windows WinDivert live packet-splitting & wrong-SEQ DPI evasion (`kdn windivert-live` / `kdn_windivert_live_plan`).
 - Packaging & auto-verifying flashable Rooted Android Magisk/KernelSU `.zip` modules (`kdn magisk-zip` / `kdn_package_magisk_zip`).
 - Tunneling HTTPS, SSH, SFTP, or SOCKS5 over fake unencrypted domestic HTTP/1.1 (`KDN-FakeHTTP`), QUIC v2/MASQUE (`kdn masque-craft`), or off-grid DTN Mesh.

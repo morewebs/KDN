@@ -484,3 +484,50 @@ async def run_daemon_failover_drill(req: Optional[FailoverDrillRequest] = None) 
 async def get_daemon_state() -> JSONResponse:
     """Return latest Self-Healing Failover Daemon circuit-breaker state."""
     return JSONResponse(_last_daemon_state)
+
+
+class TorBridgeSynthRequest(BaseModel):
+    transport: str = "webtunnel"
+    server_ip: str = "198.51.100.42"
+    server_port: int = 443
+    domain: str = "cdn.example-mirror.org"
+    sni_override: Optional[str] = None
+    iat_mode: int = Field(default=1, ge=0, le=2)
+    socks_port: int = 9050
+    kdn_socks_port: int = 1080
+    seed: Optional[str] = None
+
+
+class TorBridgeValidateRequest(BaseModel):
+    bridge_line: str
+
+
+@telemetry_router.post("/tor/synth")
+async def synthesize_tor_bridge_route(req: Optional[TorBridgeSynthRequest] = None) -> JSONResponse:
+    """Synthesize a Tor Pluggable Transport (WebTunnel/obfs4/Snowflake/kdn-chain) bundle via MCP."""
+    params = req or TorBridgeSynthRequest()
+    out = await _mcp_server.dispatch_tool("kdn_synthesize_tor_bridge", params.model_dump(exclude_none=True))
+    telemetry_recorder.record(
+        "tor_synth",
+        {
+            "transport": out.get("transport"),
+            "valid": (out.get("validation") or {}).get("valid", False),
+            "score": (out.get("validation") or {}).get("censorship_resilience_score", 0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/tor/validate")
+async def validate_tor_bridge_route(req: TorBridgeValidateRequest) -> JSONResponse:
+    """Validate a Tor Pluggable Transport bridge line via MCP."""
+    out = await _mcp_server.dispatch_tool("kdn_synthesize_tor_bridge", {"bridge_line": req.bridge_line})
+    telemetry_recorder.record(
+        "tor_validate",
+        {
+            "transport": out.get("transport"),
+            "valid": out.get("valid", False),
+            "score": out.get("censorship_resilience_score", 0),
+        },
+    )
+    return JSONResponse(out)

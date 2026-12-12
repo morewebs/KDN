@@ -401,6 +401,33 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_synthesize_tor_bridge",
+        "description": (
+            "Synthesize or validate censorship-resistant Tor Pluggable Transport configurations "
+            "(WebTunnel HTTPT+Nginx/Caddy decoy, obfs4 with IAT mode & Xray-REALITY compatibility, "
+            "Iran-resilient multi-front Snowflake, or Tor-over-KDN-DNS/FakeHTTP chain)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "transport": {
+                    "type": "string",
+                    "enum": ["webtunnel", "obfs4", "snowflake", "kdn-chain"],
+                    "default": "webtunnel",
+                },
+                "server_ip": {"type": "string", "default": "198.51.100.42"},
+                "server_port": {"type": "integer", "default": 443},
+                "domain": {"type": "string", "default": "cdn.example-mirror.org"},
+                "sni_override": {"type": "string"},
+                "iat_mode": {"type": "integer", "default": 1},
+                "socks_port": {"type": "integer", "default": 9050},
+                "kdn_socks_port": {"type": "integer", "default": 1080},
+                "seed": {"type": "string"},
+                "bridge_line": {"type": "string", "description": "If provided, validates this Tor Bridge line instead of synthesizing."},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -811,6 +838,24 @@ class KDNMCPServer:
                 scenario=str(args.get("scenario", "iran-nin-escalation")),
                 config=cfg,
             )
+
+        if name == "kdn_synthesize_tor_bridge":
+            from ..carriers.tor_bridge import TorBridgeSpec, synthesize_tor_bundle, validate_bridge_line
+
+            if args.get("bridge_line"):
+                return validate_bridge_line(str(args["bridge_line"]))
+            spec = TorBridgeSpec(
+                transport=str(args.get("transport", "webtunnel")),
+                server_ip=str(args.get("server_ip", "198.51.100.42")),
+                server_port=int(args.get("server_port", 443)),
+                domain=str(args.get("domain", "cdn.example-mirror.org")),
+                sni_override=args.get("sni_override"),
+                iat_mode=int(args.get("iat_mode", 1)),
+                socks_port=int(args.get("socks_port", 9050)),
+                kdn_socks_port=int(args.get("kdn_socks_port", 1080)),
+                seed=args.get("seed"),
+            )
+            return synthesize_tor_bundle(spec)
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

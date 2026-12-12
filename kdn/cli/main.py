@@ -773,5 +773,62 @@ def cmd_daemon(
     out = run_failover_drill(scenario=scenario, config=cfg)
     _emit(out, ctx.obj["json"], title=f"KDN Failover Daemon Drill ({scenario})")
 
+
+
+@cli.command("tor-synth")
+@click.option(
+    "--transport",
+    type=click.Choice(["webtunnel", "obfs4", "snowflake", "kdn-chain"]),
+    default="webtunnel",
+    help="Tor Pluggable Transport profile.",
+)
+@click.option("--server-ip", default="198.51.100.42", help="Bridge server IP address.")
+@click.option("--server-port", default=443, type=int, help="Bridge server port.")
+@click.option("--domain", default="cdn.example-mirror.org", help="WebTunnel HTTPS domain.")
+@click.option("--sni-override", default=None, help="Optional WebTunnel SNI override.")
+@click.option("--iat-mode", default=1, type=int, help="obfs4 IAT timing obfuscation mode (0, 1, or 2).")
+@click.option("--socks-port", default=9050, type=int, help="Local Tor SOCKS5 port.")
+@click.option("--kdn-socks-port", default=1080, type=int, help="Upstream KDN local SOCKS5 port for kdn-chain.")
+@click.option("--seed", default=None, help="Optional deterministic seed for keys/fingerprint/path.")
+@click.option("--out-dir", default=None, help="Optional directory to write torrc, bridge.txt, and reverse-proxy files.")
+@click.option("--bridge-line", default=None, help="Validate an existing Tor Bridge line instead of synthesizing.")
+@click.pass_context
+def cmd_tor_synth(
+    ctx: click.Context,
+    transport: str,
+    server_ip: str,
+    server_port: int,
+    domain: str,
+    sni_override: Optional[str],
+    iat_mode: int,
+    socks_port: int,
+    kdn_socks_port: int,
+    seed: Optional[str],
+    out_dir: Optional[str],
+    bridge_line: Optional[str],
+) -> None:
+    """Synthesize or validate censorship-resistant Tor Pluggable Transport bridges (WebTunnel/obfs4/Snowflake/KDN-chain)."""
+    from ..carriers.tor_bridge import TorBridgeSpec, synthesize_tor_bundle, validate_bridge_line
+
+    if bridge_line:
+        out = validate_bridge_line(bridge_line)
+        _emit(out, ctx.obj["json"], title="KDN Tor Bridge Line Validator")
+        return
+
+    spec = TorBridgeSpec(
+        transport=transport,
+        server_ip=server_ip,
+        server_port=server_port,
+        domain=domain,
+        sni_override=sni_override,
+        iat_mode=iat_mode,
+        socks_port=socks_port,
+        kdn_socks_port=kdn_socks_port,
+        seed=seed,
+    )
+    out = synthesize_tor_bundle(spec, out_dir=out_dir)
+    _emit(out, ctx.obj["json"], title=f"KDN Tor Pluggable Transport ({transport})")
+
+
 if __name__ == "__main__":
     cli()

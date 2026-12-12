@@ -452,3 +452,29 @@ class AutonomousBlackoutAgent:
                 "cooldown_sec": cooldown_sec,
             },
         )
+
+    async def synthesize_tor_bridge(
+        self,
+        transport: str = "webtunnel",
+        domain: str = "cdn.example-mirror.org",
+        server_ip: str = "198.51.100.42",
+        server_port: int = 443,
+        iat_mode: int = 1,
+        kdn_socks_port: int = 1080,
+        seed: Optional[str] = None,
+        bridge_line: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Synthesize or validate a Tor Pluggable Transport bundle via MCP."""
+        args: Dict[str, Any] = {
+            "transport": transport,
+            "domain": domain,
+            "server_ip": server_ip,
+            "server_port": server_port,
+            "iat_mode": iat_mode,
+            "kdn_socks_port": kdn_socks_port,
+        }
+        if seed is not None:
+            args["seed"] = seed
+        if bridge_line is not None:
+            args["bridge_line"] = bridge_line
+        return await self._call_mcp_tool("kdn_synthesize_tor_bridge", args)

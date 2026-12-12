@@ -428,6 +428,20 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_failover_test",
+        "description": (
+            "Run a live dual-carrier encrypted loopback failover test (FakeHTTP primary -> "
+            "DPI RST cut -> AmneziaUDP backup) verifying LiveFailoverRuntime zero-drop "
+            "failover and real-time FailoverEventBus telemetry."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload_bytes": {"type": "integer", "default": 512},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -856,6 +870,13 @@ class KDNMCPServer:
                 seed=args.get("seed"),
             )
             return synthesize_tor_bundle(spec)
+
+        if name == "kdn_live_failover_test":
+            from ..router.live_runtime import run_live_failover_loopback_test
+
+            return await run_live_failover_loopback_test(
+                payload_bytes=int(args.get("payload_bytes", 512))
+            )
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

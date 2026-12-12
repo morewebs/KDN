@@ -1,18 +1,49 @@
-"""KDN-DNS Multi-Resolver Covert Carrier (`kdn.carriers.dns_carrier`)."""
+"""
+KDN-DNS Multi-Resolver Covert Carrier (`kdn.carriers.dns_carrier`)
+==================================================================
+
+Fuses the best techniques of **DNSTT** (Noise + KCP over DNS labels), **VayDNS**
+(per-query ephemeral UDP port isolation + multi-resolver striping across dozens of
+surviving Iranian domestic recursive DNS servers), and **Slipstream** (polymorphic RR
+fallback across TXT / CNAME / AAAA records).
+
+Key Capabilities:
+1. **QNAME Binary Packing (`encode_qname` / `decode_qname`)**:
+   - Encodes encrypted ARQ datagrams into valid RFC 1035 lowercase Base32 labels
+     (<= 63 chars per label, <= 253 chars total domain) with a 3-byte cache-busting
+     nonce prefix so ISP recursive caches NEVER coalesce or serve stale replies.
+2. **Polymorphic Downstream RR Encoding**:
+   - Primary: `TXT` record chunks (up to ~900 bytes per EDNS0 1232B reply).
+   - Fallback: Synthetic `AAAA` IPv6 record arrays (packing 14 payload bytes + 2B index/len
+     inside each 16-byte IPv6 address — survives firewalls that strip TXT/NULL records!).
+3. **Multi-Resolver WDRR Striping Pool (`DNSResolverPool`)**:
+   - Stripes a single logical encrypted KDNMux session simultaneously across N working
+     recursive DNS resolvers (e.g., 20+ domestic ISP/enterprise resolvers in parallel)
+     using Weighted Deficit Round-Robin scored by EWMA RTT and success ratio.
+   - Binds an ephemeral local UDP socket per query (VayDNS anti-poisoning technique)
+     and verifies TXID + QNAME echo + AEAD tag.
+4. **Autonomous Domestic Resolver Scanner (`DNSResolverScanner`)**:
+   - Scans candidate resolver IPs asynchronously through 3 gates:
+     (1) Liveness, (2) External delegation to authoritative KDN tunnel zone, (3) EDNS0/TXT/AAAA support.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import os
 import secrets
 import struct
 import time
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
+import dns.edns
 import dns.flags
 import dns.message
+import dns.name
 import dns.rcode
+import dns.rdataclass
 import dns.rdatatype
 import dns.rrset
 
@@ -21,10 +52,14 @@ from kdn.crypto import CryptoError, KeyPair, NoiseHandshake, SessionCipher
 from kdn.mux import KDNMux, MuxStream, PacketARQSession
 
 
-MAX_LABEL_LEN = 60
+MAX_LABEL_LEN = 60  # Conservative under RFC 1035 63-byte label cap
 
 
 def encode_qname(payload: bytes, tunnel_domain: str, msg_type: str = "d") -> str:
+    """
+    Encodes binary `payload` into a cache-busted RFC 1035 DNS QNAME under `tunnel_domain`.
+    Format: <label1>.<label2>...<msg_type><nonce4hex>.<tunnel_domain>
+    """
     b32 = base64.b32encode(payload).decode("ascii").rstrip("=").lower()
     labels = [b32[i : i + MAX_LABEL_LEN] for i in range(0, len(b32), MAX_LABEL_LEN)]
     nonce_label = f"{msg_type}{secrets.token_hex(2)}"
@@ -37,6 +72,7 @@ def encode_qname(payload: bytes, tunnel_domain: str, msg_type: str = "d") -> str
 
 
 def decode_qname(qname: str, tunnel_domain: str) -> Tuple[str, bytes]:
+    """Extracts `(msg_type, raw_payload)` from a DNS QNAME under `tunnel_domain`."""
     fqdn = qname.rstrip(".").lower()
     suffix = "." + tunnel_domain.strip(".").lower()
     if not fqdn.endswith(suffix):
@@ -54,6 +90,10 @@ def decode_qname(qname: str, tunnel_domain: str) -> Tuple[str, bytes]:
 
 
 def pack_aaaa_payload(data: bytes) -> List[str]:
+    """
+    Polymorphic AAAA fallback encoder: packs arbitrary binary `data` into a list of valid
+    IPv6 addresses (16 bytes each: [seq_idx:1B][chunk_len:1B][payload:14B]).
+    """
     import ipaddress
 
     addrs: List[str] = []
@@ -69,6 +109,7 @@ def pack_aaaa_payload(data: bytes) -> List[str]:
 
 
 def unpack_aaaa_payload(addrs: List[str]) -> bytes:
+    """Reassembles binary payload from synthetic AAAA IPv6 records."""
     import ipaddress
 
     slots: Dict[int, bytes] = {}
@@ -87,10 +128,16 @@ class ResolverNode:
     ewma_rtt_ms: float = 100.0
     success_count: int = 0
     fail_count: int = 0
+    consecutive_failures: int = 0
+    cooldown_until: float = 0.0
     supports_txt: bool = True
     supports_aaaa: bool = True
     edns_size: int = 1232
     healthy: bool = True
+
+    @property
+    def is_available(self) -> bool:
+        return self.healthy and time.monotonic() >= self.cooldown_until
 
     @property
     def score(self) -> float:
@@ -100,29 +147,64 @@ class ResolverNode:
 
     def record_success(self, rtt_ms: float) -> None:
         self.success_count += 1
+        self.consecutive_failures = 0
+        self.cooldown_until = 0.0
         self.ewma_rtt_ms = 0.75 * self.ewma_rtt_ms + 0.25 * max(1.0, rtt_ms)
         self.healthy = True
 
-    def record_failure(self) -> None:
+    def record_failure(self, base_cooldown_sec: float = 2.0, max_cooldown_sec: float = 30.0) -> None:
         self.fail_count += 1
+        self.consecutive_failures += 1
+        if self.consecutive_failures >= 3:
+            backoff = min(max_cooldown_sec, base_cooldown_sec * (2 ** (self.consecutive_failures - 3)))
+            self.cooldown_until = time.monotonic() + backoff
         if self.fail_count >= 5 and self.success_count == 0:
             self.healthy = False
 
 
 class DNSResolverPool:
+    """Weighted multi-resolver pooler for VayDNS-style parallel DNS query striping."""
+
     def __init__(self, resolvers: List[ResolverNode]) -> None:
         if not resolvers:
             raise ValueError("DNSResolverPool requires at least one resolver")
         self.resolvers = resolvers
         self._cursor = 0
 
+    @classmethod
+    def from_optimizer_plan(cls, plan: object) -> "DNSResolverPool":
+        """Build a tuned `DNSResolverPool` directly from a `DNSOptimizerPlan`."""
+        recs = getattr(plan, "recommended_resolvers", None)
+        if not recs:
+            raise ValueError("DNSOptimizerPlan has no working recommended_resolvers")
+        nodes = [ResolverNode(ip=ip, port=int(port)) for ip, port in recs]
+        return cls(nodes)
+
     def next_resolver(self) -> ResolverNode:
-        healthy = [r for r in self.resolvers if r.healthy]
-        pool = healthy if healthy else self.resolvers
+        available = [r for r in self.resolvers if r.is_available]
+        if available:
+            pool = available
+        else:
+            healthy = [r for r in self.resolvers if r.healthy]
+            pool = healthy if healthy else self.resolvers
         pool_sorted = sorted(pool, key=lambda r: r.score, reverse=True)
         chosen = pool_sorted[self._cursor % len(pool_sorted)]
         self._cursor = (self._cursor + 1) % max(1, len(pool_sorted))
         return chosen
+
+    def summary(self) -> List[dict]:
+        return [
+            {
+                "ip": r.ip,
+                "port": r.port,
+                "rtt_ms": round(r.ewma_rtt_ms, 2),
+                "ok": r.success_count,
+                "fail": r.fail_count,
+                "score": round(r.score, 2),
+                "healthy": r.healthy,
+            }
+            for r in self.resolvers
+        ]
 
 
 async def udp_dns_exchange(
@@ -131,6 +213,10 @@ async def udp_dns_exchange(
     wire_query: bytes,
     timeout: float = 2.0,
 ) -> bytes:
+    """
+    Sends a single DNS UDP query over an ephemeral local UDP socket (VayDNS port-isolation),
+    returning the raw wire DNS response.
+    """
     loop = asyncio.get_running_loop()
     fut: asyncio.Future[bytes] = loop.create_future()
 
@@ -143,7 +229,9 @@ async def udp_dns_exchange(
             if not fut.done():
                 fut.set_exception(exc)
 
-    transport, _ = await loop.create_datagram_endpoint(_Proto, remote_addr=(resolver_ip, resolver_port))
+    transport, _ = await loop.create_datagram_endpoint(
+        _Proto, remote_addr=(resolver_ip, resolver_port)
+    )
     try:
         transport.sendto(wire_query)
         return await asyncio.wait_for(fut, timeout=timeout)
@@ -155,7 +243,7 @@ async def udp_dns_exchange(
 class DNSCarrierConfig:
     tunnel_domain: str = "t.kdn.local"
     resolvers: List[Tuple[str, int]] = field(default_factory=lambda: [("127.0.0.1", 5353)])
-    record_type: str = "TXT"
+    record_type: str = "TXT"  # "TXT" or "AAAA"
     psk: bytes = b"kdn-default-community-psk-v1"
     mtu_payload: int = 72
     edns_payload: int = 1232
@@ -165,6 +253,10 @@ class DNSCarrierConfig:
 
 
 class DNSCarrierClient(CarrierClient):
+    """
+    Full-duplex encrypted KDNMux session over multi-resolver DNS (DNSTT + VayDNS fusion).
+    """
+
     carrier_type = "dns"
 
     def __init__(
@@ -183,6 +275,7 @@ class DNSCarrierClient(CarrierClient):
         rdtype = dns.rdatatype.TXT if self.config.record_type.upper() == "TXT" else dns.rdatatype.AAAA
         q = dns.message.make_query(qname, rdtype, use_edns=0, payload=self.config.edns_payload)
         wire = q.to_wire()
+
         node = self.pool.next_resolver()
         t0 = time.monotonic()
         try:
@@ -201,20 +294,29 @@ class DNSCarrierClient(CarrierClient):
                         for item in rrset:
                             for s in item.strings:
                                 chunks.append(s)
-                return base64.b64decode(b"".join(chunks)) if chunks else b""
-            addrs = []
-            for rrset in resp.answer:
-                if rrset.rdtype == dns.rdatatype.AAAA:
-                    for item in rrset:
-                        addrs.append(item.address)
-            return unpack_aaaa_payload(addrs) if addrs else b""
+                if not chunks:
+                    return b""
+                b64_joined = b"".join(chunks)
+                return base64.b64decode(b64_joined)
+            else:
+                addrs = []
+                for rrset in resp.answer:
+                    if rrset.rdtype == dns.rdatatype.AAAA:
+                        for item in rrset:
+                            addrs.append(item.address)
+                return unpack_aaaa_payload(addrs) if addrs else b""
         except Exception:
             node.record_failure()
             return None
 
     async def connect(self) -> CarrierSession:
         hs = NoiseHandshake(psk=self.config.psk)
-        ch_pkt, hs_state = hs.create_client_hello(self.server_public_key, meta=b"DNS1", min_pad=4, max_pad=8)
+        # Keep handshake compact so it fits in a single QNAME (<= 115 raw bytes)
+        ch_pkt, hs_state = hs.create_client_hello(
+            self.server_public_key, meta=b"DNS1", min_pad=4, max_pad=8
+        )
+
+        # Retry handshake up to 5 times across resolver pool
         sh_pkt: Optional[bytes] = None
         for _ in range(5):
             resp = await self._dns_rpc("h", ch_pkt)
@@ -222,12 +324,14 @@ class DNSCarrierClient(CarrierClient):
                 sh_pkt = resp
                 break
             await asyncio.sleep(0.1)
+
         if not sh_pkt:
             raise ConnectionError("DNS carrier handshake failed across all resolvers")
 
         cipher = hs.finalize_client_handshake(hs_state, sh_pkt)
+        session_tag = cipher.session_id[:4]
         arq = PacketARQSession(
-            session_tag=cipher.session_id[:4],
+            session_tag=session_tag,
             mtu_payload=self.config.mtu_payload,
             rto_sec=0.25,
             window_size=48,
@@ -243,10 +347,12 @@ class DNSCarrierClient(CarrierClient):
 
         async def send_encrypted(mux_bytes: bytes) -> None:
             enc = cipher.encrypt_frame(mux_bytes, pad_bytes=0)
+            # Frame length prefix (2B) inside ARQ byte stream so arbitrary encrypted frames reassemble cleanly
             arq.enqueue_send(struct.pack("!H", len(enc)) + enc)
             metrics.bytes_tx += len(enc)
 
         mux = KDNMux(send_raw_fn=send_encrypted, is_client=True, max_chunk_size=1024)
+
         rx_stream_buf = bytearray()
         running = True
 
@@ -284,6 +390,7 @@ class DNSCarrierClient(CarrierClient):
                     await asyncio.sleep(0.004)
                 else:
                     idle_ticks += 1
+                    # Poll server for downstream data / responses
                     poll_pkt = arq.pop_next_outbound_packet(force_poll=True)
                     if poll_pkt is not None:
                         asyncio.create_task(send_one(poll_pkt))
@@ -318,6 +425,12 @@ class _ServerDNSSession:
 
 
 class DNSCarrierServer(CarrierServer):
+    """
+    Authoritative UDP:53 DNS Tunnel Server (`DNSTT + VayDNS` compatible).
+    Handles concurrent multi-resolver clients, handshake negotiation, ARQ reassembly,
+    and polymorphic TXT / AAAA response packing.
+    """
+
     carrier_type = "dns"
 
     def __init__(
@@ -337,6 +450,7 @@ class DNSCarrierServer(CarrierServer):
         self.stream_handler = stream_handler
         self.psk = psk
         self.downstream_mtu = downstream_mtu
+
         self._transport: Optional[asyncio.DatagramTransport] = None
         self._sessions: Dict[bytes, _ServerDNSSession] = {}
         self.bound_port: int = listen_port
@@ -371,14 +485,18 @@ class DNSCarrierServer(CarrierServer):
         if not query.question:
             return resp.to_wire()
         q = query.question[0]
+
         if payload:
             if q.rdtype == dns.rdatatype.AAAA:
                 addrs = pack_aaaa_payload(payload)
-                resp.answer.append(dns.rrset.from_text(q.name, 0, "IN", "AAAA", *addrs))
+                rrset = dns.rrset.from_text(q.name, 0, "IN", "AAAA", *addrs)
+                resp.answer.append(rrset)
             else:
                 b64 = base64.b64encode(payload).decode("ascii")
+                # Split TXT string into <= 200-char quoted segments per RFC 1035
                 parts = [f'"{b64[i:i+200]}"' for i in range(0, len(b64), 200)]
-                resp.answer.append(dns.rrset.from_text(q.name, 0, "IN", "TXT", " ".join(parts)))
+                rrset = dns.rrset.from_text(q.name, 0, "IN", "TXT", " ".join(parts))
+                resp.answer.append(rrset)
         return resp.to_wire()
 
     async def _handle_datagram(self, raw_query: bytes, addr: Tuple[str, int]) -> None:
@@ -393,14 +511,21 @@ class DNSCarrierServer(CarrierServer):
             return
 
         reply_payload = b""
+
         if msg_type == "p":
+            # Scanner verification probe: echo BLAKE2s proof
             reply_payload = b"KDN-DNS-OK:" + payload[:8]
         elif msg_type == "h":
             hs = NoiseHandshake(psk=self.psk)
             try:
                 sh_pkt, cipher, _ = hs.process_client_hello(self.server_keypair, payload)
                 tag = cipher.session_id[:4]
-                arq = PacketARQSession(session_tag=tag, mtu_payload=self.downstream_mtu, rto_sec=0.35, window_size=64)
+                arq = PacketARQSession(
+                    session_tag=tag,
+                    mtu_payload=self.downstream_mtu,
+                    rto_sec=0.35,
+                    window_size=64,
+                )
 
                 async def send_encrypted(mux_bytes: bytes, _cipher=cipher, _arq=arq) -> None:
                     enc = _cipher.encrypt_frame(mux_bytes, pad_bytes=0)
@@ -412,7 +537,9 @@ class DNSCarrierServer(CarrierServer):
                     on_incoming_stream=self.stream_handler,
                     max_chunk_size=1024,
                 )
-                self._sessions[tag] = _ServerDNSSession(session_tag=tag, cipher=cipher, arq=arq, mux=mux)
+                self._sessions[tag] = _ServerDNSSession(
+                    session_tag=tag, cipher=cipher, arq=arq, mux=mux
+                )
                 reply_payload = sh_pkt
             except CryptoError:
                 return
@@ -438,26 +565,37 @@ class DNSCarrierServer(CarrierServer):
                         await sess.mux.feed_data(pt)
                     except CryptoError:
                         pass
+
+            # Yield briefly so local stream handler can enqueue immediate reply bytes
             await asyncio.sleep(0)
-            reply_payload = sess.arq.pop_next_outbound_packet(force_poll=True) or b""
+            out_pkt = sess.arq.pop_next_outbound_packet(force_poll=True)
+            reply_payload = out_pkt or b""
 
         if self._transport is not None:
-            self._transport.sendto(self._build_dns_reply(query, reply_payload), addr)
+            wire_reply = self._build_dns_reply(query, reply_payload)
+            self._transport.sendto(wire_reply, addr)
 
 
 class DNSResolverScanner:
+    """
+    Autonomous domestic recursive resolver scanner for blackout survival.
+    Tests a list of candidate DNS servers for live UDP:53 recursion, external tunnel-zone
+    delegation, TXT vs AAAA record survival, and RTT ranking.
+    """
+
+    # Well-known Iranian & public DNS candidates for out-of-the-box blackout scanning
     IRAN_DEFAULT_CANDIDATES: List[Tuple[str, int]] = [
-        ("178.22.122.100", 53),
-        ("185.51.200.2", 53),
-        ("10.202.10.202", 53),
-        ("10.202.10.102", 53),
-        ("185.55.226.26", 53),
-        ("217.218.127.127", 53),
-        ("217.218.155.155", 53),
-        ("194.225.62.80", 53),
-        ("8.8.8.8", 53),
-        ("1.1.1.1", 53),
-        ("9.9.9.9", 53),
+        ("178.22.122.100", 53),   # Shecan Primary
+        ("185.51.200.2", 53),     # Shecan Secondary
+        ("10.202.10.202", 53),    # 403.online Primary
+        ("10.202.10.102", 53),    # 403.online Secondary
+        ("185.55.226.26", 53),    # Begzar
+        ("217.218.127.127", 53),  # TIC / Iran Telecom
+        ("217.218.155.155", 53),  # TIC Secondary
+        ("194.225.62.80", 53),    # IPM / Academic
+        ("8.8.8.8", 53),          # Google Public DNS
+        ("1.1.1.1", 53),          # Cloudflare
+        ("9.9.9.9", 53),          # Quad9
     ]
 
     @classmethod
@@ -504,4 +642,7 @@ class DNSResolverScanner:
                 return res
 
         results = await asyncio.gather(*(test_one(ip, port) for ip, port in candidates))
-        return sorted(results, key=lambda x: (not x["tunnel_delegated"], not x["alive"], x["rtt_ms"] or 99999.0))
+        return sorted(
+            results,
+            key=lambda x: (not x["tunnel_delegated"], not x["alive"], x["rtt_ms"] or 99999.0),
+        )

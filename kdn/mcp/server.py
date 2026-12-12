@@ -1,0 +1,329 @@
+"""KDN Model Context Protocol (MCP) Server (`kdn.mcp.server`)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from typing import Any, Dict, List, Optional
+
+from kdn import __version__
+from kdn.carriers import (
+    DNSResolverScanner,
+    FakeHTTPCarrierClient,
+    FakeHTTPCarrierServer,
+    FakeHTTPConfig,
+    MeshNode,
+    encode_qname,
+)
+from kdn.crypto import KeyPair
+from kdn.evasion import TLSFragmenter
+from kdn.platforms import (
+    AndroidRootPlatformDriver,
+    LinuxPlatformDriver,
+    WindowsPlatformDriver,
+    detect_host_environment,
+    execute_plan,
+)
+from kdn.probe import BlackoutAutopsyProbe
+
+
+MCP_PROTOCOL_VERSION = "2024-11-05"
+
+
+TOOLS_SCHEMA: List[Dict[str, Any]] = [
+    {
+        "name": "kdn_env_inspect",
+        "description": "Inspect host OS (Linux, Windows, Android), root/Magisk/KernelSU availability, and installed low-level networking binaries.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "kdn_blackout_probe",
+        "description": "Run the 5-regime Blackout Autopsy Probe and auto-synthesize an optimal KDN bypass chain.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "timeout": {"type": "number", "default": 2.0},
+                "offline_simulation": {"type": "string", "enum": ["nin-blackout", "dns-only", "dpi-sni", "total-cut", "open"]},
+            },
+        },
+    },
+    {
+        "name": "kdn_dns_scan",
+        "description": "Scan candidate recursive DNS resolvers (UDP:53) for liveness, tunnel delegation, TXT/AAAA survival, and RTT ranking.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tunnel_domain": {"type": "string"},
+                "resolvers": {"type": "array", "items": {"type": "string"}},
+                "timeout": {"type": "number", "default": 1.5},
+            },
+        },
+    },
+    {
+        "name": "kdn_keygen",
+        "description": "Generate an X25519 static keypair for a KDN Exit Server or Mesh Node.",
+        "inputSchema": {"type": "object", "properties": {"seed_phrase": {"type": "string"}}},
+    },
+    {
+        "name": "kdn_craft_tls_fragment",
+        "description": "Compute exact L4 SNI byte-boundary or TLS 0x16 record-split (mirage) fragmentation chunks and jitter delays.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "sni_hostname": {"type": "string", "default": "cloudflare.com"},
+                "strategy": {"type": "string", "enum": ["sni-split", "tls-record-split", "random-chunks"], "default": "sni-split"},
+                "min_len": {"type": "integer", "default": 4},
+                "max_len": {"type": "integer", "default": 20},
+                "min_delay_ms": {"type": "number", "default": 8.0},
+                "max_delay_ms": {"type": "number", "default": 20.0},
+            },
+        },
+    },
+    {
+        "name": "kdn_craft_dns_qname",
+        "description": "Encode a payload into a cache-busted Base32 RFC 1035 DNS QNAME and check the 101-byte VayDNS clamp.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload_utf8": {"type": "string", "default": "kdn-hello"},
+                "tunnel_domain": {"type": "string", "default": "t.kdn.local"},
+                "msg_type": {"type": "string", "enum": ["d", "h", "p"], "default": "d"},
+            },
+            "required": ["payload_utf8", "tunnel_domain"],
+        },
+    },
+    {
+        "name": "kdn_os_hook_plan",
+        "description": "Generate (and optionally apply when dry_run=false) low-level Linux, Windows, or Rooted Android kernel networking hooks.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"]},
+                "operation": {
+                    "type": "string",
+                    "enum": [
+                        "tproxy", "chinvat", "mss_ttl",
+                        "win_proxy", "windivert", "win_nrpt",
+                        "android_uid_tproxy", "android_hotspot_gateway", "android_wifi_p2p_adb",
+                    ],
+                },
+                "dry_run": {"type": "boolean", "default": True},
+                "params": {"type": "object", "default": {}},
+            },
+            "required": ["target_os", "operation"],
+        },
+    },
+    {
+        "name": "kdn_self_test_loopback",
+        "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP and 3-hop KDN-Mesh.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+]
+
+
+def _build_synthetic_client_hello(sni: str) -> bytes:
+    sni_b = sni.encode("ascii")
+    sni_entry = b"\x00" + len(sni_b).to_bytes(2, "big") + sni_b
+    sni_ext_body = len(sni_entry).to_bytes(2, "big") + sni_entry
+    ext_block = b"\x00\x00" + len(sni_ext_body).to_bytes(2, "big") + sni_ext_body
+    ch_body = b"\x03\x03" + (b"\x42" * 32) + b"\x00\x00\x02\x13\x01\x01\x00" + len(ext_block).to_bytes(2, "big") + ext_block
+    hs = b"\x01" + len(ch_body).to_bytes(3, "big") + ch_body
+    return b"\x16\x03\x01" + len(hs).to_bytes(2, "big") + hs
+
+
+class KDNMCPServer:
+    async def handle_jsonrpc(self, req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        req_id = req.get("id")
+        method = req.get("method", "")
+        params = req.get("params") or {}
+
+        if method == "initialize":
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "protocolVersion": MCP_PROTOCOL_VERSION,
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "kdn-engine-mcp", "version": __version__},
+                },
+            }
+        if method == "notifications/initialized":
+            return None
+        if method == "tools/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS_SCHEMA}}
+        if method == "tools/call":
+            tool_name = params.get("name", "")
+            args = params.get("arguments") or {}
+            try:
+                result_obj = await self.dispatch_tool(tool_name, args)
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps(result_obj, indent=2)}], "isError": False},
+                }
+            except Exception as exc:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps({"error": str(exc)})}], "isError": True},
+                }
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+    async def dispatch_tool(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        if name == "kdn_env_inspect":
+            return detect_host_environment()
+        if name == "kdn_blackout_probe":
+            return await BlackoutAutopsyProbe.run(
+                timeout=float(args.get("timeout", 2.0)),
+                offline_simulation=args.get("offline_simulation"),
+            )
+        if name == "kdn_dns_scan":
+            raw_list = args.get("resolvers")
+            if raw_list:
+                cands = [(item.rsplit(":", 1)[0], int(item.rsplit(":", 1)[1])) if ":" in item else (item, 53) for item in raw_list]
+            else:
+                cands = DNSResolverScanner.IRAN_DEFAULT_CANDIDATES
+            results = await DNSResolverScanner.scan(
+                candidates=cands, tunnel_domain=args.get("tunnel_domain"), timeout=float(args.get("timeout", 1.5))
+            )
+            return {"tested": len(results), "results": results}
+        if name == "kdn_keygen":
+            seed = args.get("seed_phrase")
+            kp = KeyPair.from_seed(seed) if seed else KeyPair.generate()
+            return {"public_key_hex": kp.public_hex, "private_key_hex": kp.private_hex, "deterministic": bool(seed)}
+        if name == "kdn_craft_tls_fragment":
+            sni = args.get("sni_hostname", "cloudflare.com")
+            ch = _build_synthetic_client_hello(sni)
+            plan = TLSFragmenter(
+                strategy=args.get("strategy", "sni-split"),
+                min_len=int(args.get("min_len", 4)),
+                max_len=int(args.get("max_len", 20)),
+                min_delay_ms=float(args.get("min_delay_ms", 8.0)),
+                max_delay_ms=float(args.get("max_delay_ms", 20.0)),
+            ).plan_fragments(ch)
+            return {
+                "sni_detected": plan.sni_detected,
+                "strategy": plan.strategy,
+                "original_bytes": len(ch),
+                "fragment_count": len(plan.chunks),
+                "chunk_sizes": [len(c) for c in plan.chunks],
+                "delays_ms": plan.delays_ms,
+                "chunks_hex_preview": [c.hex()[:32] for c in plan.chunks],
+            }
+        if name == "kdn_craft_dns_qname":
+            qname = encode_qname(args["payload_utf8"].encode("utf-8"), args["tunnel_domain"], msg_type=args.get("msg_type", "d"))
+            return {
+                "qname": qname,
+                "wire_length": len(qname) + 2,
+                "within_vaydns_101b_clamp": (len(qname) + 2) <= 101,
+                "within_rfc1035_253b_limit": len(qname) <= 253,
+            }
+        if name == "kdn_os_hook_plan":
+            op = args["operation"]
+            p = args.get("params") or {}
+            dry_run = bool(args.get("dry_run", True))
+            if op == "tproxy":
+                plan = LinuxPlatformDriver.build_tproxy_plan(tproxy_port=int(p.get("tproxy_port", 12345)))
+            elif op == "chinvat":
+                plan = LinuxPlatformDriver.build_chinvat_dns_bridge_plan(
+                    stealth_port=int(p.get("stealth_port", 2053)),
+                    datacenter_resolver_ip=p.get("datacenter_resolver_ip", "2.188.21.20"),
+                )
+            elif op == "mss_ttl":
+                plan = LinuxPlatformDriver.build_mss_ttl_evasion_plan(
+                    iface=p.get("iface", "eth0"), mss=int(p.get("mss", 1280)), ttl=int(p.get("ttl", 64))
+                )
+            elif op == "win_proxy":
+                plan = WindowsPlatformDriver.build_system_proxy_plan(http_port=int(p.get("http_port", 8118)))
+            elif op == "windivert":
+                plan = WindowsPlatformDriver.build_windivert_dpi_evasion_plan(
+                    sni_split_bytes=int(p.get("sni_split_bytes", 3)), fake_ttl=int(p.get("fake_ttl", 5))
+                )
+            elif op == "win_nrpt":
+                plan = WindowsPlatformDriver.build_nrpt_dns_pin_plan(dns_server=p.get("dns_server", "127.0.0.1"))
+            elif op == "android_uid_tproxy":
+                plan = AndroidRootPlatformDriver.build_per_uid_tproxy_plan(
+                    kdn_uid=int(p.get("kdn_uid", 10250)), tproxy_port=int(p.get("tproxy_port", 12345))
+                )
+            elif op == "android_hotspot_gateway":
+                plan = AndroidRootPlatformDriver.build_hotspot_gateway_repeater_plan(
+                    hotspot_iface=p.get("hotspot_iface", "wlan1")
+                )
+            elif op == "android_wifi_p2p_adb":
+                plan = AndroidRootPlatformDriver.build_wifi_p2p_mesh_and_adb_plan(socks_port=int(p.get("socks_port", 1080)))
+            else:
+                raise ValueError(f"Unsupported operation: {op}")
+            return execute_plan(plan, dry_run=dry_run, use_android_su=(args["target_os"] == "android-root"))
+        if name == "kdn_self_test_loopback":
+            return await self._run_self_test()
+        raise ValueError(f"Unknown MCP tool: {name}")
+
+    async def _run_self_test(self) -> Dict[str, Any]:
+        from kdn.apps import KDNExitDispatcher
+
+        kp = KeyPair.generate()
+        dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+        results: Dict[str, Any] = {}
+
+        f_srv = FakeHTTPCarrierServer(FakeHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream)
+        await f_srv.start()
+        try:
+            sess = await FakeHTTPCarrierClient(
+                FakeHTTPConfig(host="127.0.0.1", port=f_srv.bound_port), kp.public_bytes
+            ).connect()
+            st = await sess.open_stream("subsys:echo")
+            await st.write(b"KDN-FAKEHTTP-OK")
+            echoed = await st.readexactly(15)
+            await st.close()
+            await sess.close()
+            results["fakehttp"] = {"ok": echoed == b"KDN-FAKEHTTP-OK", "bytes": len(echoed)}
+        finally:
+            await f_srv.stop()
+
+        exit_node = MeshNode(keypair=kp, capabilities=["EXIT_WAN_FULL"], stream_handler=dispatcher.handle_stream)
+        relay_node = MeshNode(capabilities=["RELAY"])
+        origin_node = MeshNode(capabilities=["CLIENT"])
+        await exit_node.start()
+        await relay_node.start()
+        try:
+            sess = await origin_node.dial_multi_hop_circuit(
+                [("127.0.0.1", relay_node.bound_port), ("127.0.0.1", exit_node.bound_port)],
+                exit_public_key=kp.public_bytes,
+            )
+            st = await sess.open_stream("subsys:echo")
+            await st.write(b"KDN-MESH-3HOP")
+            echoed = await st.readexactly(13)
+            await st.close()
+            await sess.close()
+            results["mesh_3hop"] = {"ok": echoed == b"KDN-MESH-3HOP", "circuits_relayed": relay_node.circuits_relayed}
+        finally:
+            await relay_node.stop()
+            await exit_node.stop()
+
+        return {"all_passed": all(v["ok"] for v in results.values()), "tests": results}
+
+    async def serve_stdio(self) -> None:
+        loop = asyncio.get_running_loop()
+        reader = asyncio.StreamReader()
+        protocol = asyncio.StreamReaderProtocol(reader)
+        await loop.connect_read_pipe(lambda: protocol, sys.stdin)
+        while True:
+            line = await reader.readline()
+            if not line:
+                break
+            text = line.decode("utf-8", errors="ignore").strip()
+            if not text:
+                continue
+            try:
+                req = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            resp = await self.handle_jsonrpc(req)
+            if resp is not None:
+                sys.stdout.write(json.dumps(resp) + "\n")
+                sys.stdout.flush()
+
+
+def main() -> None:
+    asyncio.run(KDNMCPServer().serve_stdio())

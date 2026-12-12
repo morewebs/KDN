@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=65.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kdn-engine"
+version = "1.0.0"
+description = "Project KDN: Agent-Drivable Low-Level Blackout Bypass, Covert Multi-Route Carrier, Mesh & DPI Evasion Engine (Linux, Windows, Rooted Android)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Project KDN Contributors"}
+]
+keywords = [
+    "censorship-bypass",
+    "dns-tunnel",
+    "dnstt",
+    "vaydns",
+    "dpi-evasion",
+    "mesh-network",
+    "mcp",
+    "local-ai",
+    "android-root",
+    "networking-engine",
+]
+dependencies = [
+    "cryptography>=40.0.0",
+    "dnspython>=2.3.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "PyYAML>=6.0",
+    "pydantic>=2.0.0",
+    "httpx>=0.24.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "websockets>=11.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+]
+
+[project.scripts]
+kdn = "kdn.cli.main:cli"
+kdn-mcp = "kdn.mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["kdn*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

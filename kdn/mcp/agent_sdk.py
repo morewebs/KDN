@@ -368,3 +368,28 @@ class AutonomousBlackoutAgent:
         if resolvers is not None:
             args["resolvers"] = resolvers
         return await self._call_mcp_tool("kdn_dns_benchmark", args)
+
+    async def synthesize_sidecar(
+        self,
+        server_host: str = "203.0.113.10",
+        server_port: int = 443,
+        sni: str = "www.microsoft.com",
+        mode: str = "reality-xhttp",
+        xhttp_mode: str = "packet-up",
+        enable_tls_fragment: bool = True,
+        enable_tun: bool = False,
+        seed: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Synthesize Xray-core (REALITY+XHTTP/Vision) & sing-box sidecar configs via MCP."""
+        args: Dict[str, Any] = {
+            "server_host": server_host,
+            "server_port": server_port,
+            "sni": sni,
+            "mode": mode,
+            "xhttp_mode": xhttp_mode,
+            "enable_tls_fragment": enable_tls_fragment,
+            "enable_tun": enable_tun,
+        }
+        if seed is not None:
+            args["seed"] = seed
+        return await self._call_mcp_tool("kdn_synthesize_sidecar", args)

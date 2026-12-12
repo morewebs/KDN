@@ -577,5 +577,65 @@ def cmd_dns_bench(
     _emit(plan.to_dict(), ctx.obj["json"], title="KDN Adaptive DNS Resolver Optimizer")
 
 
+
+@cli.command("xray-synth")
+@click.option("--server", "server_host", default="203.0.113.10", help="Exit server IP or hostname.")
+@click.option("--port", "server_port", default=443, type=int, help="Exit server port.")
+@click.option("--sni", default="www.microsoft.com", help="REALITY camouflage SNI target.")
+@click.option(
+    "--mode",
+    type=click.Choice(["reality-xhttp", "reality-vision", "singbox-reality"]),
+    default="reality-xhttp",
+    help="Sidecar protocol profile.",
+)
+@click.option(
+    "--xhttp-mode",
+    type=click.Choice(["auto", "packet-up", "stream-up", "stream-one"]),
+    default="packet-up",
+    help="XHTTP transport mode.",
+)
+@click.option("--fingerprint", default="chrome", help="uTLS browser fingerprint.")
+@click.option("--fragment/--no-fragment", "enable_tls_fragment", default=True, help="Enable TLS ClientHello fragment dialer.")
+@click.option("--tun/--no-tun", "enable_tun", default=False, help="Include sing-box TUN inbound for system-wide routing.")
+@click.option("--seed", default=None, help="Optional deterministic seed for reproducible X25519 keys.")
+@click.option("--out-dir", default=None, help="Optional directory to export JSON configs and vless:// URI.")
+@click.pass_context
+def cmd_xray_synth(
+    ctx: click.Context,
+    server_host: str,
+    server_port: int,
+    sni: str,
+    mode: str,
+    xhttp_mode: str,
+    fingerprint: str,
+    enable_tls_fragment: bool,
+    enable_tun: bool,
+    seed: Optional[str],
+    out_dir: Optional[str],
+) -> None:
+    """Synthesize Xray-core (REALITY + XHTTP/Vision) & sing-box sidecar configs and vless:// URI."""
+    from ..carriers.xray_bridge import (
+        SidecarProfile,
+        XraySingboxBridge,
+        generate_reality_identity,
+    )
+
+    profile = SidecarProfile(
+        server_host=server_host,
+        server_port=server_port,
+        sni=sni,
+        mode=mode,
+        xhttp_mode=xhttp_mode,
+        fingerprint=fingerprint,
+        enable_tls_fragment=enable_tls_fragment,
+        enable_tun=enable_tun,
+    )
+    ident = generate_reality_identity(seed=seed)
+    bundle = XraySingboxBridge.synthesize_bundle(profile=profile, identity=ident)
+    out = bundle.to_dict()
+    if out_dir:
+        out["exported_files"] = XraySingboxBridge.export_bundle_to_dir(bundle, out_dir)
+    _emit(out, ctx.obj["json"], title=f"KDN Sidecar Synthesizer ({mode})")
+
 if __name__ == "__main__":
     cli()

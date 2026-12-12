@@ -109,8 +109,8 @@ class BenchRequest(BaseModel):
 class MagiskRequest(BaseModel):
     module_id: str = "kdn_blackout_engine"
     module_name: str = "Project KDN Blackout Bypass Engine"
-    version: str = "v1.7.0"
-    version_code: int = 170
+    version: str = "v1.8.0"
+    version_code: int = 180
     kdn_uid: int = 10250
     tproxy_port: int = 12345
     dns_port: int = 5353
@@ -140,6 +140,20 @@ class MasqueCraftRequest(BaseModel):
     payload_text: str = "KDN-MASQUE-PROBE"
     min_initial_bytes: int = Field(default=1200, ge=1200, le=1452)
     grease_capsules: bool = True
+
+
+
+
+class SidecarSynthRequest(BaseModel):
+    server_host: str = Field(default="203.0.113.10")
+    server_port: int = Field(default=443, ge=1, le=65535)
+    sni: str = Field(default="www.microsoft.com")
+    mode: str = Field(default="reality-xhttp")
+    fingerprint: str = Field(default="chrome")
+    xhttp_mode: str = Field(default="packet-up")
+    enable_tls_fragment: bool = Field(default=True)
+    enable_tun: bool = Field(default=False)
+    seed: Optional[str] = Field(default=None)
 
 
 class PlaybookRequest(BaseModel):
@@ -352,3 +366,21 @@ async def telemetry_sse_stream(
                 await asyncio.sleep(interval_ms / 1000.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@telemetry_router.post("/sidecar/synth")
+async def synthesize_sidecar(req: Optional[SidecarSynthRequest] = None) -> JSONResponse:
+    """Synthesize Xray-core (REALITY + XHTTP/Vision) & sing-box sidecar configs via MCP."""
+    params = req or SidecarSynthRequest()
+    payload = params.model_dump(exclude_none=True)
+    out = await _mcp_server.dispatch_tool("kdn_synthesize_sidecar", payload)
+    telemetry_recorder.record(
+        "sidecar_synth",
+        {
+            "mode": out.get("mode"),
+            "sni": params.sni,
+            "server_host": params.server_host,
+            "valid": out.get("validation", {}).get("valid", False),
+        },
+    )
+    return JSONResponse(out)

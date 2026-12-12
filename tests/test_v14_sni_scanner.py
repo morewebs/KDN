@@ -126,8 +126,8 @@ async def test_scan_sni_candidates_separation_and_sorting() -> None:
     alerted = {"alert.blocked.test"}
     reset = {"rst.blocked.test"}
     delays = {
-        "slow.digikala.com": 0.06,
-        "speed.cloudflare.com": 0.02,
+        "slow.digikala.com": 0.14,
+        "speed.cloudflare.com": 0.06,
     }
 
     candidates = [
@@ -144,7 +144,7 @@ async def test_scan_sni_candidates_separation_and_sorting() -> None:
             target_host="127.0.0.1",
             target_port=port,
             candidates=candidates,
-            concurrency=4,
+            concurrency=5,
             timeout=2.0,
         )
 

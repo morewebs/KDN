@@ -1,11 +1,17 @@
 """
-KDN Live GUI Telemetry & API v2 Router (`kdn.gui.telemetry`)
+KDN Live GUI Telemetry & API v3 Router (`kdn.gui.telemetry`)
 ============================================================
 
-FastAPI `APIRouter(prefix="/api/v2", tags=["telemetry"])` providing live
-JSON-RPC 2.0 MCP bridging, real-time carrier loopback benchmarking,
-Rooted Android Magisk/KernelSU module generation, host status inspection,
-and Server-Sent Events (SSE) telemetry streaming.
+FastAPI `APIRouter(prefix="/api/v2", tags=["telemetry"])` providing:
+- Live JSON-RPC 2.0 MCP bridging (`/api/v2/mcp`)
+- Real-time 7-carrier encrypted loopback benchmarking (`/api/v2/bench`)
+- Adaptive Domestic DNS Resolver Benchmarker & Chinvat/VayDNS Optimizer (`/api/v2/dns/bench`)
+- 6-Strategy DPI Evasion Matrix runner (`/api/v2/evasion/matrix`)
+- QUIC v1/v2 + RFC 9298 MASQUE CONNECT-UDP packet crafter (`/api/v2/masque/craft`)
+- Autonomous Local AI Blackout Playbook executor (`/api/v2/playbook`)
+- Rooted Android Magisk/KernelSU module generation (`/api/v2/magisk`)
+- Bounded in-memory telemetry ring buffer (`/api/v2/telemetry/history`)
+- Live host status & Server-Sent Events (SSE) telemetry stream (`/api/v2/status`, `/api/v2/telemetry/stream`)
 """
 
 from __future__ import annotations
@@ -13,21 +19,78 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections import deque
 from dataclasses import asdict
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Deque, Dict, List, Optional
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from kdn import __engine_name__, __version__
+from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
-from kdn.probe import ALL_BENCH_CARRIERS, CarrierBenchmarkHarness
+from kdn.probe import (
+    ALL_BENCH_CARRIERS,
+    AdaptiveDNSBenchmarker,
+    CarrierBenchmarkHarness,
+    EvasionMatrixRunner,
+)
+
+
+class TelemetryRecorder:
+    """Thread/async-safe bounded in-memory telemetry ring buffer for the KDN GUI Workbench."""
+
+    def __init__(self, maxlen: int = 50) -> None:
+        self._started_at: float = time.monotonic()
+        self._events: Deque[Dict[str, Any]] = deque(maxlen=maxlen)
+        self.total_runs: int = 0
+        self.last_fastest_carrier: Optional[str] = None
+        self.last_winning_evasion: Optional[str] = None
+        self.last_dns_working_count: Optional[int] = None
+        self.last_playbook_regime: Optional[str] = None
+
+    def record(self, kind: str, summary: Dict[str, Any]) -> Dict[str, Any]:
+        self.total_runs += 1
+        entry = {
+            "id": self.total_runs,
+            "kind": kind,
+            "timestamp": int(time.time()),
+            "summary": summary,
+        }
+        self._events.append(entry)
+        return entry
+
+    def summary(self) -> Dict[str, Any]:
+        return {
+            "uptime_sec": round(time.monotonic() - self._started_at, 2),
+            "total_runs": self.total_runs,
+            "recent_events_count": len(self._events),
+            "last_fastest_carrier": self.last_fastest_carrier,
+            "last_winning_evasion": self.last_winning_evasion,
+            "last_dns_working_count": self.last_dns_working_count,
+            "last_playbook_regime": self.last_playbook_regime,
+        }
+
+    def history(self) -> Dict[str, Any]:
+        return {
+            "summary": self.summary(),
+            "events": list(self._events),
+        }
+
+    def clear(self) -> None:
+        self._events.clear()
+        self.total_runs = 0
+        self.last_fastest_carrier = None
+        self.last_winning_evasion = None
+        self.last_dns_working_count = None
+        self.last_playbook_regime = None
 
 
 telemetry_router = APIRouter(prefix="/api/v2", tags=["telemetry"])
 _mcp_server = KDNMCPServer()
+telemetry_recorder = TelemetryRecorder(maxlen=50)
 
 
 class BenchRequest(BaseModel):
@@ -46,8 +109,8 @@ class BenchRequest(BaseModel):
 class MagiskRequest(BaseModel):
     module_id: str = "kdn_blackout_engine"
     module_name: str = "Project KDN Blackout Bypass Engine"
-    version: str = "v1.1.0"
-    version_code: int = 110
+    version: str = "v1.7.0"
+    version_code: int = 170
     kdn_uid: int = 10250
     tproxy_port: int = 12345
     dns_port: int = 5353
@@ -56,6 +119,34 @@ class MagiskRequest(BaseModel):
     enable_hotspot_gateway: bool = True
     hotspot_iface: str = "wlan1"
     normalize_ttl: int = 64
+
+
+class DNSBenchRequest(BaseModel):
+    tunnel_domain: str = "t.kdn.local"
+    resolvers: Optional[List[str]] = None
+    burst_count: int = Field(default=6, ge=1, le=32)
+    timeout: float = Field(default=1.5, ge=0.2, le=10.0)
+
+
+class EvasionMatrixRequest(BaseModel):
+    target: str = "simulation://iran-filternet"
+
+
+class MasqueCraftRequest(BaseModel):
+    quic_version: str = "v2"
+    authority: str = "cloudflare-dns.com"
+    target_host: str = "1.1.1.1"
+    target_port: int = Field(default=443, ge=1, le=65535)
+    payload_text: str = "KDN-MASQUE-PROBE"
+    min_initial_bytes: int = Field(default=1200, ge=1200, le=1452)
+    grease_capsules: bool = True
+
+
+class PlaybookRequest(BaseModel):
+    offline_simulation: Optional[str] = "nin-blackout"
+    run_benchmark: bool = True
+    benchmark_payload_bytes: int = Field(default=1024, ge=64, le=65536)
+    target_os_override: Optional[str] = None
 
 
 def _build_status_payload() -> Dict[str, Any]:
@@ -67,12 +158,13 @@ def _build_status_payload() -> Dict[str, Any]:
         "mcp_tool_count": len(TOOLS_SCHEMA),
         "mcp_tools": [t["name"] for t in TOOLS_SCHEMA],
         "carriers": list(ALL_BENCH_CARRIERS),
+        "telemetry_summary": telemetry_recorder.summary(),
     }
 
 
 @telemetry_router.get("/status")
 async def get_status() -> JSONResponse:
-    """Return live host environment, KDN version, MCP tool count, and carrier catalog."""
+    """Return live host environment, KDN version, MCP tool count, carrier catalog, and telemetry summary."""
     return JSONResponse(_build_status_payload())
 
 
@@ -93,7 +185,113 @@ async def run_benchmark(req: Optional[BenchRequest] = None) -> JSONResponse:
         carriers=params.carriers,
         payload_bytes=params.payload_bytes,
     )
+    telemetry_recorder.last_fastest_carrier = report.get("fastest_carrier")
+    telemetry_recorder.record(
+        "carrier_bench",
+        {
+            "carriers_tested": report.get("carriers_tested"),
+            "all_passed": report.get("all_passed"),
+            "fastest_carrier": report.get("fastest_carrier"),
+        },
+    )
     return JSONResponse(report)
+
+
+@telemetry_router.post("/dns/bench")
+async def run_dns_benchmark(req: Optional[DNSBenchRequest] = None) -> JSONResponse:
+    """Run the Adaptive Domestic DNS Resolver Benchmarker & Chinvat/VayDNS Optimizer."""
+    params = req or DNSBenchRequest()
+    cands = None
+    if params.resolvers:
+        cands = [
+            (r.rsplit(":", 1)[0], int(r.rsplit(":", 1)[1])) if ":" in r else (r, 53)
+            for r in params.resolvers
+        ]
+    plan = await AdaptiveDNSBenchmarker.benchmark_pool(
+        candidates=cands,
+        tunnel_domain=params.tunnel_domain,
+        timeout=params.timeout,
+        burst_count=params.burst_count,
+    )
+    out = plan.to_dict()
+    telemetry_recorder.last_dns_working_count = out["working_count"]
+    telemetry_recorder.record(
+        "dns_bench",
+        {
+            "tunnel_domain": out["tunnel_domain"],
+            "tested_count": out["tested_count"],
+            "working_count": out["working_count"],
+            "recommended_record_type": out["recommended_record_type"],
+            "recommended_mtu_payload": out["recommended_mtu_payload"],
+            "chinvat_fallback_needed": out["chinvat_fallback_needed"],
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/evasion/matrix")
+async def run_evasion_matrix(req: Optional[EvasionMatrixRequest] = None) -> JSONResponse:
+    """Run KDN's 6-strategy DPI Evasion Matrix and rank the fastest winning bypass."""
+    params = req or EvasionMatrixRequest()
+    report = await EvasionMatrixRunner().run(target=params.target)
+    out = report.to_dict()
+    telemetry_recorder.last_winning_evasion = out.get("recommended_strategy")
+    telemetry_recorder.record(
+        "evasion_matrix",
+        {
+            "target": out.get("target"),
+            "passed_count": out.get("passed_count"),
+            "recommended_strategy": out.get("recommended_strategy"),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/masque/craft")
+async def craft_quic_masque(req: Optional[MasqueCraftRequest] = None) -> JSONResponse:
+    """Craft and inspect a QUIC v1/v2 Initial datagram + RFC 9298 MASQUE CONNECT-UDP capsule."""
+    params = req or MasqueCraftRequest()
+    out = await _mcp_server.dispatch_tool(
+        "kdn_craft_quic_masque",
+        params.model_dump(),
+    )
+    telemetry_recorder.record(
+        "masque_craft",
+        {
+            "quic_version": out.get("quic_version"),
+            "h3_datagram_bytes": out.get("h3_datagram_bytes"),
+            "meets_rfc9000_initial_min": (out.get("initial_inspection") or {}).get(
+                "meets_rfc9000_initial_min"
+            ),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/playbook")
+async def run_autonomous_playbook(req: Optional[PlaybookRequest] = None) -> JSONResponse:
+    """Execute the AutonomousBlackoutAgent playbook and return the full decision trace."""
+    params = req or PlaybookRequest()
+    agent = AutonomousBlackoutAgent(mcp_server=_mcp_server)
+    trace = await agent.run_playbook(
+        offline_simulation=params.offline_simulation,
+        run_benchmark=params.run_benchmark,
+        benchmark_payload_bytes=params.benchmark_payload_bytes,
+        target_os_override=params.target_os_override,
+    )
+    telemetry_recorder.last_playbook_regime = trace.get("regime")
+    if trace.get("benchmark"):
+        telemetry_recorder.last_fastest_carrier = trace["benchmark"].get("fastest_carrier")
+    telemetry_recorder.record(
+        "autonomous_playbook",
+        {
+            "regime": trace.get("regime"),
+            "target_os": trace.get("target_os"),
+            "steps_executed": len(trace.get("steps") or []),
+            "primary_carrier": (trace.get("recommended_plan") or {}).get("primary_carrier"),
+        },
+    )
+    return JSONResponse(trace)
 
 
 @telemetry_router.post("/magisk")
@@ -115,6 +313,14 @@ async def generate_magisk_module(req: Optional[MagiskRequest] = None) -> JSONRes
         normalize_ttl=params.normalize_ttl,
     )
     files = build_magisk_module_files(cfg)
+    telemetry_recorder.record(
+        "magisk_build",
+        {
+            "kdn_uid": cfg.kdn_uid,
+            "hotspot_iface": cfg.hotspot_iface,
+            "file_count": len(files),
+        },
+    )
     return JSONResponse(
         {
             "config": asdict(cfg),
@@ -122,6 +328,12 @@ async def generate_magisk_module(req: Optional[MagiskRequest] = None) -> JSONRes
             "files": files,
         }
     )
+
+
+@telemetry_router.get("/telemetry/history")
+async def get_telemetry_history() -> JSONResponse:
+    """Return bounded telemetry event history and aggregate counters."""
+    return JSONResponse(telemetry_recorder.history())
 
 
 @telemetry_router.get("/telemetry/stream")

@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.6.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.7.0</span>
       </div>
     </div>
   </header>
@@ -39,6 +39,7 @@
       <button data-tab="fakehttp" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">4. FakeHTTP Smuggler</button>
       <button data-tab="os" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">5. OS & Android Root</button>
       <button data-tab="mcp" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">6. Local AI MCP Console</button>
+      <button data-tab="telemetry" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">7. Live Telemetry v3</button>
     </nav>
 
     <!-- TAB 1: BLACKOUT AUTOPSY -->
@@ -225,6 +226,63 @@
           <div>
             <div class="text-xs font-semibold text-emerald-400 uppercase mb-2">MCP Server Response</div>
             <pre id="mcpRespBox" class="bg-slate-950 border border-slate-800 rounded-lg p-3 mono text-xs text-emerald-300 h-64 overflow-auto whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: LIVE TELEMETRY v3 & INTERACTIVE OPS DASHBOARD -->
+    <section id="tab-telemetry" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Live Telemetry v3 — Real-Time SSE, Carrier Benchmarks &amp; DPI Matrix</h2>
+            <p class="text-xs text-slate-400">Streams live engine telemetry over <code class="mono text-sky-300">/api/v2/telemetry/stream</code> (SSE) and runs live encrypted loopback benchmarks, 6-strategy DPI Evasion Matrix, QUIC v2 MASQUE crafting, and Autonomous Playbooks.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="toggleSseBtn" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Connect SSE Stream</button>
+            <button id="runLiveBenchBtn" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">Run Carrier Benchmark</button>
+            <button id="runLiveMatrixBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Run Evasion Matrix</button>
+            <button id="runLiveMasqueBtn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">Craft QUIC v2 MASQUE</button>
+            <button id="runLivePlaybookBtn" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">Run AI Playbook</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="liveTelemetryCards">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-xs text-slate-400">SSE Status</div>
+            <div id="telSseState" class="text-sm font-bold text-slate-300 mono mt-1">IDLE</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-xs text-slate-400">Engine / Tools</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v1.7.0</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-xs text-slate-400">Total Ops Runs</div>
+            <div id="telTotalRuns" class="text-sm font-bold text-emerald-400 mono mt-1">0</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-xs text-slate-400">Fastest Carrier</div>
+            <div id="telFastestCarrier" class="text-sm font-bold text-amber-300 mono mt-1">-</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-xs text-slate-400">Winning Evasion</div>
+            <div id="telWinningEvasion" class="text-sm font-bold text-indigo-300 mono mt-1">-</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
+            <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
+            <div id="liveBenchBars" class="space-y-2 mb-3"></div>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v1.7.0 backend.</pre>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Telemetry Event History &amp; SSE Ticker</span>
+              <button id="refreshHistoryBtn" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Refresh</button>
+            </div>
+            <pre id="liveHistoryLog" class="mono text-xs text-emerald-300 h-64 overflow-auto whitespace-pre-wrap">Waiting for telemetry events...</pre>
           </div>
         </div>
       </div>
@@ -618,6 +676,144 @@ Content-Type: text/plain
       document.getElementById('mcpRespBox').textContent = JSON.stringify(resp, null, 2);
       })();
     });
+
+    // 7. Live Telemetry v3 (SSE + Live Benchmark / Matrix / MASQUE / Playbook)
+    let sseSource = null;
+
+    function updateTelemetryCards(statusPayload) {
+      if (!statusPayload) return;
+      const ts = statusPayload.telemetry_summary || {};
+      document.getElementById('telEngineInfo').textContent =
+        `v${statusPayload.version || '1.7.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+      document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
+      document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
+      document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
+    }
+
+    async function refreshTelemetryHistory() {
+      try {
+        const resp = await fetch('/api/v2/telemetry/history');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        updateTelemetryCards({ version: '1.7.0', mcp_tool_count: 16, telemetry_summary: data.summary });
+        document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
+      } catch (_) {
+        document.getElementById('liveHistoryLog').textContent =
+          'Offline preview mode (start `kdn gui` to stream live /api/v2/telemetry/history).';
+      }
+    }
+
+    document.getElementById('toggleSseBtn').addEventListener('click', () => {
+      const btn = document.getElementById('toggleSseBtn');
+      const stateEl = document.getElementById('telSseState');
+      if (sseSource) {
+        sseSource.close();
+        sseSource = null;
+        btn.textContent = 'Connect SSE Stream';
+        stateEl.textContent = 'DISCONNECTED';
+        return;
+      }
+      try {
+        sseSource = new EventSource('/api/v2/telemetry/stream?interval_ms=2000&max_events=25');
+        stateEl.textContent = 'STREAMING';
+        btn.textContent = 'Disconnect SSE';
+        sseSource.addEventListener('status', (ev) => {
+          const payload = JSON.parse(ev.data);
+          updateTelemetryCards(payload);
+          document.getElementById('liveHistoryLog').textContent =
+            `[SSE #${payload.seq}] ${new Date(payload.timestamp * 1000).toISOString()}\n` +
+            JSON.stringify(payload.telemetry_summary, null, 2);
+        });
+        sseSource.onerror = () => {
+          stateEl.textContent = 'CLOSED';
+          btn.textContent = 'Connect SSE Stream';
+          if (sseSource) { sseSource.close(); sseSource = null; }
+        };
+      } catch (e) {
+        stateEl.textContent = 'OFFLINE';
+      }
+    });
+
+    document.getElementById('runLiveBenchBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      const bars = document.getElementById('liveBenchBars');
+      out.textContent = 'Running live encrypted loopback benchmark...';
+      try {
+        const resp = await fetch('/api/v2/bench', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ carriers: ['fakehttp', 'amnezia-udp', 'quic-masque'], payload_bytes: 2048 })
+        });
+        const data = await resp.json();
+        const maxKbps = Math.max(1, ...(data.results || []).map(r => r.throughput_kbps || 0));
+        bars.innerHTML = (data.results || []).map(r => {
+          const pct = Math.max(8, Math.round(((r.throughput_kbps || 0) / maxKbps) * 100));
+          return `<div class="text-xs mono">
+            <div class="flex justify-between text-slate-300"><span>${r.carrier}</span><span>${r.throughput_kbps} kbps · ${r.rtt_ms}ms</span></div>
+            <div class="w-full bg-slate-900 rounded h-2 mt-0.5"><div class="bg-sky-500 h-2 rounded" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('');
+        out.textContent = JSON.stringify(data, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runLiveMatrixBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running 6-strategy DPI Evasion Matrix...';
+      try {
+        const resp = await fetch('/api/v2/evasion/matrix', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target: 'simulation://iran-filternet' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify(data, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runLiveMasqueBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      try {
+        const resp = await fetch('/api/v2/masque/craft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quic_version: 'v2', authority: 'cloudflare-dns.com', grease_capsules: true })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify(data, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runLivePlaybookBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Executing AutonomousBlackoutAgent playbook...';
+      try {
+        const resp = await fetch('/api/v2/playbook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ offline_simulation: 'nin-blackout', run_benchmark: true, benchmark_payload_bytes: 1024 })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify(data, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('refreshHistoryBtn').addEventListener('click', refreshTelemetryHistory);
 
     // Initialize all panels on load
     renderAutopsy();

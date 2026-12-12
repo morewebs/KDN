@@ -53,6 +53,21 @@ from .stego_icmp import (
     icmp_checksum,
 )
 
+from .tor_bridge import (
+    ParsedBridgeLine,
+    SUPPORTED_TOR_TRANSPORTS,
+    TorBridgeSpec,
+    compute_rfc6455_accept_key,
+    craft_webtunnel_upgrade_request,
+    generate_obfs4_cert,
+    generate_tor_fingerprint,
+    generate_webtunnel_secret_path,
+    parse_bridge_line,
+    synthesize_tor_bundle,
+    validate_bridge_line,
+    verify_webtunnel_upgrade,
+)
+
 __all__ = [
     "AmneziaUDPCarrierClient",
     "AmneziaUDPCarrierServer",
@@ -116,4 +131,16 @@ __all__ = [
     "decode_icmp_echo_frame",
     "encode_icmp_echo_frame",
     "icmp_checksum",
+    "ParsedBridgeLine",
+    "SUPPORTED_TOR_TRANSPORTS",
+    "TorBridgeSpec",
+    "compute_rfc6455_accept_key",
+    "craft_webtunnel_upgrade_request",
+    "generate_obfs4_cert",
+    "generate_tor_fingerprint",
+    "generate_webtunnel_secret_path",
+    "parse_bridge_line",
+    "synthesize_tor_bundle",
+    "validate_bridge_line",
+    "verify_webtunnel_upgrade",
 ]

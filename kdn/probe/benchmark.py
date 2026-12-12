@@ -1,0 +1,207 @@
+"""
+KDN Live Carrier Benchmark Harness (`kdn.probe.benchmark`)
+==========================================================
+
+Quantitatively benchmarks all KDN covert carriers (`fakehttp`, `splithttp`, `amnezia-udp`,
+`dns-txt`, `dns-aaaa`, `mesh-3hop`) over real local TCP/UDP sockets, reporting:
+- `handshake_ms`: End-to-end Noise_NK+PSK handshake establishment time
+- `rtt_ms`: Multiplexed PING/PONG round-trip latency
+- `throughput_kbps`: Verified encrypted echo throughput (KB/s)
+- `ok`: Byte-for-byte payload integrity verification
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Any, Dict, List, Optional
+
+from kdn.apps import KDNExitDispatcher
+from kdn.carriers import (
+    AmneziaUDPCarrierClient,
+    AmneziaUDPCarrierServer,
+    AmneziaUDPConfig,
+    DNSCarrierClient,
+    DNSCarrierConfig,
+    DNSCarrierServer,
+    FakeHTTPCarrierClient,
+    FakeHTTPCarrierServer,
+    FakeHTTPConfig,
+    MeshNode,
+    SplitHTTPCarrierClient,
+    SplitHTTPCarrierServer,
+    SplitHTTPConfig,
+)
+from kdn.crypto import KeyPair
+
+
+ALL_BENCH_CARRIERS = ("fakehttp", "splithttp", "amnezia-udp", "dns-txt", "dns-aaaa", "mesh-3hop")
+
+
+class CarrierBenchmarkHarness:
+    """Runs live loopback cryptographic benchmarks across selected KDN carriers."""
+
+    @classmethod
+    async def run(
+        cls,
+        carriers: Optional[List[str]] = None,
+        payload_bytes: int = 4096,
+    ) -> Dict[str, Any]:
+        selected = [c for c in (carriers or list(ALL_BENCH_CARRIERS)) if c in ALL_BENCH_CARRIERS]
+        results: List[Dict[str, Any]] = []
+        for name in selected:
+            if name == "fakehttp":
+                results.append(await cls._bench_fakehttp(payload_bytes))
+            elif name == "splithttp":
+                results.append(await cls._bench_splithttp(payload_bytes))
+            elif name == "amnezia-udp":
+                results.append(await cls._bench_amnezia_udp(payload_bytes))
+            elif name == "dns-txt":
+                results.append(await cls._bench_dns("TXT", min(payload_bytes, 256)))
+            elif name == "dns-aaaa":
+                results.append(await cls._bench_dns("AAAA", min(payload_bytes, 256)))
+            elif name == "mesh-3hop":
+                results.append(await cls._bench_mesh(payload_bytes))
+
+        ranked = sorted(
+            results,
+            key=lambda r: (not r["ok"], -float(r.get("throughput_kbps", 0.0))),
+        )
+        return {
+            "all_passed": all(r["ok"] for r in results),
+            "carriers_tested": len(results),
+            "fastest_carrier": ranked[0]["carrier"] if ranked and ranked[0]["ok"] else None,
+            "results": ranked,
+        }
+
+    @staticmethod
+    async def _measure_session(carrier: str, sess: Any, handshake_ms: float, nbytes: int) -> Dict[str, Any]:
+        rtt_ms = await sess.probe_rtt(timeout=5.0)
+        payload = (b"KDN-BENCH-DATA-0123456789ABCDEF" * ((nbytes // 31) + 1))[:nbytes]
+        t0 = time.monotonic()
+        st = await sess.open_stream("subsys:echo", timeout=8.0)
+        await st.write(payload)
+        echoed = await asyncio.wait_for(st.readexactly(len(payload)), timeout=8.0)
+        elapsed = max(1e-6, time.monotonic() - t0)
+        await st.close()
+        # Full round-trip transfers 2 * nbytes across the encrypted tunnel
+        kbps = ((2.0 * len(payload)) / 1024.0) / elapsed
+        return {
+            "carrier": carrier,
+            "ok": echoed == payload,
+            "payload_bytes": len(payload),
+            "handshake_ms": round(handshake_ms, 2),
+            "rtt_ms": round(rtt_ms, 2),
+            "throughput_kbps": round(kbps, 1),
+        }
+
+    @classmethod
+    async def _bench_fakehttp(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = FakeHTTPCarrierServer(FakeHTTPConfig(host="127.0.0.1", port=0), kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = FakeHTTPCarrierClient(
+                FakeHTTPConfig(host="127.0.0.1", port=srv.bound_port, spoof_host="cdn.aparat.com"),
+                kp.public_bytes,
+            )
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("fakehttp", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_splithttp(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = SplitHTTPCarrierServer(SplitHTTPConfig(host="127.0.0.1", port=0), kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = SplitHTTPCarrierClient(
+                SplitHTTPConfig(host="127.0.0.1", port=srv.bound_port, frag_delay_ms=0.5),
+                kp.public_bytes,
+            )
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("splithttp", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_amnezia_udp(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = AmneziaUDPCarrierServer(AmneziaUDPConfig(host="127.0.0.1", port=0), kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = AmneziaUDPCarrierClient(
+                AmneziaUDPConfig(host="127.0.0.1", port=srv.bound_port),
+                kp.public_bytes,
+            )
+            sess = await cli.connect(timeout=5.0)
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("amnezia-udp", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_dns(cls, record_type: str, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = DNSCarrierServer("127.0.0.1", 0, "t.kdn.local", kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cfg = DNSCarrierConfig(
+                tunnel_domain="t.kdn.local",
+                resolvers=[("127.0.0.1", srv.bound_port)],
+                record_type=record_type,
+                poll_interval_ms=10,
+            )
+            cli = DNSCarrierClient(cfg, kp.public_bytes)
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session(f"dns-{record_type.lower()}", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_mesh(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        exit_node = MeshNode(keypair=kp, capabilities=["EXIT_WAN_FULL"], stream_handler=disp.handle_stream)
+        relay = MeshNode(capabilities=["RELAY"])
+        origin = MeshNode(capabilities=["CLIENT"])
+        await exit_node.start()
+        await relay.start()
+        try:
+            t0 = time.monotonic()
+            sess = await origin.dial_multi_hop_circuit(
+                [("127.0.0.1", relay.bound_port), ("127.0.0.1", exit_node.bound_port)],
+                exit_public_key=kp.public_bytes,
+            )
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("mesh-3hop", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await relay.stop()
+            await exit_node.stop()

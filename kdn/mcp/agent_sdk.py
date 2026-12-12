@@ -1,0 +1,270 @@
+"""
+Zero-Dependency Local AI Agent SDK for Project KDN (`kdn.mcp.agent_sdk`)
+========================================================================
+
+Converts KDN's MCP `TOOLS_SCHEMA` into OpenAI / vLLM / llama.cpp and Ollama
+function-calling schemas using only Python's standard library, and provides
+`AutonomousBlackoutAgent` for end-to-end blackout diagnosis, OS hook planning,
+and live carrier verification through `KDNMCPServer`.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any, Dict, List, Optional
+
+from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
+from kdn.probe import ALL_BENCH_CARRIERS
+
+
+_CARRIER_TO_BENCH_MAP: Dict[str, str] = {
+    "fakehttp": "fakehttp",
+    "splithttp": "splithttp",
+    "amnezia-udp": "amnezia-udp",
+    "dns-txt": "dns-txt",
+    "dns-aaaa": "dns-aaaa",
+    "mesh-3hop": "mesh-3hop",
+    "mesh": "mesh-3hop",
+}
+
+
+def export_openai_tool_schemas() -> List[Dict[str, Any]]:
+    """
+    Convert `TOOLS_SCHEMA` from `kdn.mcp.server` into OpenAI / vLLM / llama.cpp
+    chat-completions function-calling tool definitions.
+    """
+    schemas: List[Dict[str, Any]] = []
+    for tool in TOOLS_SCHEMA:
+        parameters = copy.deepcopy(
+            tool.get("inputSchema", {"type": "object", "properties": {}})
+        )
+        schemas.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": tool["name"],
+                    "description": tool["description"],
+                    "parameters": parameters,
+                },
+            }
+        )
+    return schemas
+
+
+def export_ollama_tool_schemas() -> List[Dict[str, Any]]:
+    """
+    Convert `TOOLS_SCHEMA` from `kdn.mcp.server` into Ollama `/api/chat`
+    tool-calling schemas.
+    """
+    return export_openai_tool_schemas()
+
+
+async def dispatch_agent_tool_call(
+    tool_call: Dict[str, Any],
+    server: Optional[KDNMCPServer] = None,
+) -> Dict[str, Any]:
+    """
+    Execute an OpenAI- or Ollama-formatted `tool_call` object against `KDNMCPServer`.
+    Supports both JSON-encoded string `arguments` (OpenAI/vLLM) and dict `arguments` (Ollama).
+    """
+    mcp = server or KDNMCPServer()
+    fn = tool_call.get("function", tool_call)
+    name = str(fn.get("name", ""))
+    raw_args = fn.get("arguments", {})
+    if isinstance(raw_args, str):
+        args = json.loads(raw_args) if raw_args.strip() else {}
+    elif isinstance(raw_args, dict):
+        args = raw_args
+    else:
+        args = {}
+
+    result = await mcp.dispatch_tool(name, args)
+    return {
+        "role": "tool",
+        "name": name,
+        "tool_call_id": tool_call.get("id"),
+        "content": json.dumps(result),
+        "parsed": result,
+    }
+
+
+class AutonomousBlackoutAgent:
+    """
+    Zero-dependency autonomous agent that orchestrates KDN MCP tools to:
+    1. Inspect the host OS and networking capabilities (`kdn_env_inspect`)
+    2. Diagnose the current censorship/blackout regime (`kdn_blackout_probe`)
+    3. Synthesize the matching OS kernel hook plan (`kdn_os_hook_plan`)
+    4. Optionally benchmark the recommended carrier(s) (`kdn_benchmark_carriers`)
+    5. Produce a structured decision trace with ready-to-run commands.
+    """
+
+    def __init__(self, mcp_server: Optional[KDNMCPServer] = None) -> None:
+        self._mcp = mcp_server or KDNMCPServer()
+        self._rpc_seq = 0
+
+    async def _call_mcp_tool(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        self._rpc_seq += 1
+        req = {
+            "jsonrpc": "2.0",
+            "id": self._rpc_seq,
+            "method": "tools/call",
+            "params": {
+                "name": name,
+                "arguments": arguments or {},
+            },
+        }
+        resp = await self._mcp.handle_jsonrpc(req)
+        if not resp or "result" not in resp:
+            raise RuntimeError(f"MCP call failed for {name}: {resp}")
+        result_block = resp["result"]
+        text = result_block["content"][0]["text"]
+        parsed = json.loads(text)
+        if result_block.get("isError"):
+            raise RuntimeError(f"MCP tool {name} returned error: {parsed}")
+        return parsed
+
+    @staticmethod
+    def _resolve_target_os(env: Dict[str, Any], override: Optional[str] = None) -> str:
+        if override in ("linux", "windows", "android-root"):
+            return override
+        os_name = str(env.get("os", "")).lower()
+        if env.get("is_android") or os_name == "android":
+            return "android-root"
+        if os_name == "windows":
+            return "windows"
+        return "linux"
+
+    @staticmethod
+    def _select_hook_operation(target_os: str, regime: str, recommended_plan: Dict[str, Any]) -> str:
+        evasion = recommended_plan.get("evasion") or {}
+        if target_os == "android-root":
+            if regime == "TOTAL_RF_BLACKOUT":
+                return "android_wifi_p2p_adb"
+            return "android_uid_tproxy"
+        if target_os == "windows":
+            if regime in ("NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL"):
+                return "win_nrpt"
+            return "windivert"
+        # Default: linux
+        if evasion.get("chinvat_bridge") or regime in ("NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL"):
+            return "chinvat"
+        return "tproxy"
+
+    @staticmethod
+    def _select_benchmark_carriers(recommended_plan: Dict[str, Any]) -> List[str]:
+        evasion = recommended_plan.get("evasion") or {}
+        dns_record_type = str(evasion.get("dns_record_type", "TXT")).upper()
+        dns_bench = "dns-aaaa" if dns_record_type == "AAAA" else "dns-txt"
+
+        candidates = [
+            recommended_plan.get("primary_carrier"),
+            recommended_plan.get("backup_carrier"),
+        ]
+        selected: List[str] = []
+        for raw in candidates:
+            if not raw:
+                continue
+            key = str(raw).lower()
+            mapped = dns_bench if key == "dns" else _CARRIER_TO_BENCH_MAP.get(key)
+            if mapped and mapped in ALL_BENCH_CARRIERS and mapped not in selected:
+                selected.append(mapped)
+
+        if not selected:
+            selected = ["fakehttp", "dns-txt"]
+        return selected
+
+    async def run_playbook(
+        self,
+        offline_simulation: Optional[str] = None,
+        run_benchmark: bool = True,
+        benchmark_payload_bytes: int = 1024,
+        target_os_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Execute the autonomous blackout response playbook via `KDNMCPServer`."""
+        steps: List[Dict[str, Any]] = []
+
+        # Step 1: Inspect host environment
+        env_result = await self._call_mcp_tool("kdn_env_inspect", {})
+        steps.append(
+            {
+                "step": 1,
+                "tool": "kdn_env_inspect",
+                "arguments": {},
+                "result": env_result,
+            }
+        )
+
+        # Step 2: Run blackout autopsy probe
+        probe_args: Dict[str, Any] = {}
+        if offline_simulation is not None:
+            probe_args["offline_simulation"] = offline_simulation
+        probe_result = await self._call_mcp_tool("kdn_blackout_probe", probe_args)
+        steps.append(
+            {
+                "step": 2,
+                "tool": "kdn_blackout_probe",
+                "arguments": probe_args,
+                "result": probe_result,
+            }
+        )
+
+        regime = str(probe_result.get("regime", "UNKNOWN"))
+        recommended_plan = dict(probe_result.get("recommended_plan") or {})
+
+        # Step 3: Generate matching OS hook plan
+        target_os = self._resolve_target_os(env_result, override=target_os_override)
+        hook_op = self._select_hook_operation(target_os, regime, recommended_plan)
+        hook_args = {
+            "target_os": target_os,
+            "operation": hook_op,
+            "dry_run": True,
+        }
+        hook_result = await self._call_mcp_tool("kdn_os_hook_plan", hook_args)
+        steps.append(
+            {
+                "step": 3,
+                "tool": "kdn_os_hook_plan",
+                "arguments": hook_args,
+                "result": hook_result,
+            }
+        )
+
+        # Step 4: Optionally benchmark recommended carrier(s)
+        bench_result: Optional[Dict[str, Any]] = None
+        if run_benchmark:
+            bench_carriers = self._select_benchmark_carriers(recommended_plan)
+            bench_args = {
+                "carriers": bench_carriers,
+                "payload_bytes": benchmark_payload_bytes,
+            }
+            bench_result = await self._call_mcp_tool("kdn_benchmark_carriers", bench_args)
+            steps.append(
+                {
+                    "step": 4,
+                    "tool": "kdn_benchmark_carriers",
+                    "arguments": bench_args,
+                    "result": bench_result,
+                }
+            )
+
+        # Step 5: Assemble ready-to-run commands
+        ready_commands: List[str] = []
+        plan_cmds = (hook_result.get("plan") or {}).get("commands") or []
+        for cmd in plan_cmds:
+            if isinstance(cmd, str) and cmd.strip():
+                ready_commands.append(cmd)
+        cli_hint = recommended_plan.get("cli_hint")
+        if isinstance(cli_hint, str) and cli_hint.strip():
+            ready_commands.append(cli_hint)
+
+        return {
+            "steps": steps,
+            "environment": env_result,
+            "target_os": target_os,
+            "regime": regime,
+            "recommended_plan": recommended_plan,
+            "os_hook_plan": hook_result,
+            "benchmark": bench_result,
+            "ready_commands": ready_commands,
+        }

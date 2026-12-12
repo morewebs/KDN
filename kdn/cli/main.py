@@ -1,4 +1,12 @@
-"""KDN Agent-Drivable CLI (`kdn.cli.main`)."""
+"""
+KDN Agent-Drivable CLI (`kdn.cli.main`)
+=======================================
+
+Designed for dual use:
+- **Human Operators**: Rich tables, color-coded blackout regimes, interactive commands.
+- **Local AI Agents**: Global `--json` flag emitting pure deterministic JSON on stdout
+  with clean exit codes so any local LLM tool-runner can drive KDN reliably.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +23,9 @@ from rich.table import Table
 from kdn import __version__
 from kdn.apps import HTTPConnectProxyServer, KDNExitDispatcher, SOCKS5ProxyServer
 from kdn.carriers import (
+    AmneziaUDPCarrierClient,
+    AmneziaUDPCarrierServer,
+    AmneziaUDPConfig,
     DNSCarrierClient,
     DNSCarrierConfig,
     DNSCarrierServer,
@@ -30,8 +41,16 @@ from kdn.carriers import (
 from kdn.crypto import KeyPair
 from kdn.evasion import TLSFragmenter
 from kdn.mcp.server import KDNMCPServer, _build_synthetic_client_hello
-from kdn.platforms import detect_host_environment
-from kdn.probe import BlackoutAutopsyProbe
+from kdn.platforms import (
+    MagiskModuleConfig,
+    write_magisk_module,
+    AndroidRootPlatformDriver,
+    LinuxPlatformDriver,
+    WindowsPlatformDriver,
+    detect_host_environment,
+    execute_plan,
+)
+from kdn.probe import ALL_BENCH_CARRIERS, BlackoutAutopsyProbe, CarrierBenchmarkHarness
 from kdn.router import MultiRouteBonder
 
 
@@ -59,7 +78,8 @@ def cli(ctx: click.Context, as_json: bool) -> None:
 @click.pass_context
 def cmd_env(ctx: click.Context) -> None:
     """Inspect OS, Android root (Magisk/KernelSU), and kernel networking binaries."""
-    _emit(detect_host_environment(), ctx.obj["json"], title="KDN Host Environment")
+    info = detect_host_environment()
+    _emit(info, ctx.obj["json"], title="KDN Host Environment")
 
 
 @cli.command("keygen")
@@ -69,15 +89,24 @@ def cmd_keygen(ctx: click.Context, seed: Optional[str]) -> None:
     """Generate an X25519 keypair for a KDN Exit Server or Mesh Node."""
     kp = KeyPair.from_seed(seed) if seed else KeyPair.generate()
     _emit(
-        {"public_key_hex": kp.public_hex, "private_key_hex": kp.private_hex, "deterministic": bool(seed)},
+        {
+            "public_key_hex": kp.public_hex,
+            "private_key_hex": kp.private_hex,
+            "deterministic": bool(seed),
+        },
         ctx.obj["json"],
         title="KDN X25519 KeyPair",
     )
 
 
 @cli.command("probe")
-@click.option("--timeout", default=2.0, type=float)
-@click.option("--simulate", type=click.Choice(["nin-blackout", "dns-only", "dpi-sni", "total-cut", "open"]), default=None)
+@click.option("--timeout", default=2.0, type=float, help="Per-probe timeout in seconds.")
+@click.option(
+    "--simulate",
+    type=click.Choice(["nin-blackout", "dns-only", "dpi-sni", "total-cut", "open"]),
+    default=None,
+    help="Simulate a censorship regime offline for testing/training.",
+)
 @click.pass_context
 def cmd_probe(ctx: click.Context, timeout: float, simulate: Optional[str]) -> None:
     """Run the Blackout Autopsy Probe and synthesize an optimal bypass plan."""
@@ -86,17 +115,16 @@ def cmd_probe(ctx: click.Context, timeout: float, simulate: Optional[str]) -> No
 
 
 @cli.command("dns-scan")
-@click.option("--tunnel-domain", default=None)
-@click.option("--resolver", "resolvers", multiple=True)
+@click.option("--tunnel-domain", default=None, help="Authoritative KDN tunnel zone (e.g., t.example.com).")
+@click.option("--resolver", "resolvers", multiple=True, help="Candidate resolver IP[:port] (repeatable).")
 @click.option("--timeout", default=1.5, type=float)
 @click.pass_context
 def cmd_dns_scan(ctx: click.Context, tunnel_domain: Optional[str], resolvers: Tuple[str, ...], timeout: float) -> None:
     """Scan recursive DNS resolvers for VayDNS/DNSTT multi-resolver striping."""
-    cands = (
-        [(r.rsplit(":", 1)[0], int(r.rsplit(":", 1)[1])) if ":" in r else (r, 53) for r in resolvers]
-        if resolvers
-        else DNSResolverScanner.IRAN_DEFAULT_CANDIDATES
-    )
+    if resolvers:
+        cands = [(r.rsplit(":", 1)[0], int(r.rsplit(":", 1)[1])) if ":" in r else (r, 53) for r in resolvers]
+    else:
+        cands = DNSResolverScanner.IRAN_DEFAULT_CANDIDATES
     results = asyncio.run(DNSResolverScanner.scan(cands, tunnel_domain=tunnel_domain, timeout=timeout))
     if ctx.obj["json"]:
         click.echo(json.dumps({"tested": len(results), "results": results}, indent=2))
@@ -119,8 +147,12 @@ def cmd_dns_scan(ctx: click.Context, tunnel_domain: Optional[str], resolvers: Tu
 
 
 @cli.command("craft-tls")
-@click.option("--sni", default="cloudflare.com")
-@click.option("--strategy", type=click.Choice(["sni-split", "tls-record-split", "random-chunks"]), default="sni-split")
+@click.option("--sni", default="cloudflare.com", help="Target SNI hostname to inspect & fragment.")
+@click.option(
+    "--strategy",
+    type=click.Choice(["sni-split", "tls-record-split", "random-chunks"]),
+    default="sni-split",
+)
 @click.option("--min-len", default=4, type=int)
 @click.option("--max-len", default=20, type=int)
 @click.pass_context
@@ -143,14 +175,18 @@ def cmd_craft_tls(ctx: click.Context, sni: str, strategy: str, min_len: int, max
 
 
 @cli.command("craft-dns")
-@click.option("--payload", required=True)
-@click.option("--domain", default="t.kdn.local")
+@click.option("--payload", required=True, help="UTF-8 payload to pack into RFC 1035 Base32 QNAME.")
+@click.option("--domain", default="t.kdn.local", help="Authoritative tunnel domain.")
 @click.pass_context
 def cmd_craft_dns(ctx: click.Context, payload: str, domain: str) -> None:
     """Encode payload into a cache-busted VayDNS/DNSTT QNAME and check 101B clamp."""
     qname = encode_qname(payload.encode("utf-8"), domain, msg_type="d")
     _emit(
-        {"qname": qname, "wire_length": len(qname) + 2, "within_vaydns_101b_clamp": (len(qname) + 2) <= 101},
+        {
+            "qname": qname,
+            "wire_length": len(qname) + 2,
+            "within_vaydns_101b_clamp": (len(qname) + 2) <= 101,
+        },
         ctx.obj["json"],
         title="KDN DNS QNAME Encoder",
     )
@@ -167,12 +203,13 @@ def cmd_craft_dns(ctx: click.Context, payload: str, domain: str) -> None:
     ]),
     required=True,
 )
-@click.option("--apply", "do_apply", is_flag=True)
+@click.option("--apply", "do_apply", is_flag=True, help="Execute commands live (default is safe dry-run).")
 @click.pass_context
 def cmd_os_hook(ctx: click.Context, target_os: str, op: str, do_apply: bool) -> None:
     """Generate or apply Linux, Windows, or Rooted Android kernel networking hooks."""
+    mcp = KDNMCPServer()
     res = asyncio.run(
-        KDNMCPServer().dispatch_tool(
+        mcp.dispatch_tool(
             "kdn_os_hook_plan",
             {"target_os": target_os, "operation": op, "dry_run": not do_apply},
         )
@@ -181,13 +218,20 @@ def cmd_os_hook(ctx: click.Context, target_os: str, op: str, do_apply: bool) -> 
 
 
 @cli.command("server")
-@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp"]), default="fakehttp")
+@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp"]), default="fakehttp")
 @click.option("--host", default="0.0.0.0")
 @click.option("--port", default=8080, type=int)
-@click.option("--seed", default="kdn-demo-server")
-@click.option("--tunnel-domain", default="t.kdn.local")
-@click.option("--allow-ssh-exec", is_flag=True)
-def cmd_server(carrier: str, host: str, port: int, seed: str, tunnel_domain: str, allow_ssh_exec: bool) -> None:
+@click.option("--seed", default="kdn-demo-server", help="Deterministic X25519 key seed phrase.")
+@click.option("--tunnel-domain", default="t.kdn.local", help="Authoritative domain for DNS carrier.")
+@click.option("--allow-ssh-exec", is_flag=True, help="Enable native KDN ssh-exec subsystem.")
+def cmd_server(
+    carrier: str,
+    host: str,
+    port: int,
+    seed: str,
+    tunnel_domain: str,
+    allow_ssh_exec: bool,
+) -> None:
     """Start a KDN Exit Server (FakeHTTP, Multi-Resolver DNS, or SplitHTTP)."""
     kp = KeyPair.from_seed(seed)
     dispatcher = KDNExitDispatcher(allow_tcp_egress=True, allow_ssh_exec=allow_ssh_exec)
@@ -197,10 +241,15 @@ def cmd_server(carrier: str, host: str, port: int, seed: str, tunnel_domain: str
             srv = FakeHTTPCarrierServer(FakeHTTPConfig(host=host, port=port), kp, dispatcher.handle_stream)
         elif carrier == "dns":
             srv = DNSCarrierServer(host, port, tunnel_domain, kp, dispatcher.handle_stream)
+        elif carrier == "amnezia-udp":
+            srv = AmneziaUDPCarrierServer(AmneziaUDPConfig(host=host, port=port), kp, dispatcher.handle_stream)
         else:
             srv = SplitHTTPCarrierServer(SplitHTTPConfig(host=host, port=port), kp, dispatcher.handle_stream)
         await srv.start()
-        console.print(f"[bold green]KDN Exit Server ({carrier}) listening on {host}:{port}[/bold green]\nPublic Key: [cyan]{kp.public_hex}[/cyan]")
+        console.print(
+            f"[bold green]KDN Exit Server ({carrier}) listening on {host}:{port}[/bold green]\n"
+            f"Server Public Key (hex): [cyan]{kp.public_hex}[/cyan]"
+        )
         try:
             while True:
                 await asyncio.sleep(3600)
@@ -211,11 +260,11 @@ def cmd_server(carrier: str, host: str, port: int, seed: str, tunnel_domain: str
 
 
 @cli.command("up")
-@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp"]), default="fakehttp")
+@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp"]), default="fakehttp")
 @click.option("--remote-host", default="127.0.0.1")
 @click.option("--remote-port", default=8080, type=int)
-@click.option("--server-pubkey", required=True)
-@click.option("--spoof-host", default="cdn.aparat.com")
+@click.option("--server-pubkey", required=True, help="Hex-encoded X25519 server public key.")
+@click.option("--spoof-host", default="cdn.aparat.com", help="Whitelisted domestic Host header.")
 @click.option("--tunnel-domain", default="t.kdn.local")
 @click.option("--socks-port", default=1080, type=int)
 @click.option("--http-port", default=8118, type=int)
@@ -234,15 +283,26 @@ def cmd_up(
 
     async def _run() -> None:
         if carrier == "fakehttp":
-            client = FakeHTTPCarrierClient(FakeHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub)
+            client = FakeHTTPCarrierClient(
+                FakeHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
+            )
         elif carrier == "dns":
-            client = DNSCarrierClient(DNSCarrierConfig(tunnel_domain=tunnel_domain, resolvers=[(remote_host, remote_port)]), pub)
+            client = DNSCarrierClient(
+                DNSCarrierConfig(tunnel_domain=tunnel_domain, resolvers=[(remote_host, remote_port)]), pub
+            )
+        elif carrier == "amnezia-udp":
+            client = AmneziaUDPCarrierClient(
+                AmneziaUDPConfig(host=remote_host, port=remote_port), pub
+            )
         else:
-            client = SplitHTTPCarrierClient(SplitHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub)
+            client = SplitHTTPCarrierClient(
+                SplitHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
+            )
         sess = await client.connect()
         bonder = MultiRouteBonder(policy="fastest")
         bonder.add_route(sess)
         bonder.start_health_monitor()
+
         socks = SOCKS5ProxyServer(bonder, host="127.0.0.1", port=socks_port)
         http_p = HTTPConnectProxyServer(bonder, host="127.0.0.1", port=http_port)
         await socks.start()
@@ -266,7 +326,8 @@ def cmd_up(
 @cli.command("mcp")
 def cmd_mcp() -> None:
     """Launch the KDN Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio."""
-    asyncio.run(KDNMCPServer().serve_stdio())
+    server = KDNMCPServer()
+    asyncio.run(server.serve_stdio())
 
 
 @cli.command("gui")
@@ -285,10 +346,61 @@ def cmd_gui(host: str, port: int) -> None:
 @click.pass_context
 def cmd_selftest(ctx: click.Context) -> None:
     """Run live encrypted loopback self-tests across FakeHTTP and 3-hop KDN-Mesh."""
-    res = asyncio.run(KDNMCPServer().dispatch_tool("kdn_self_test_loopback", {}))
+    mcp = KDNMCPServer()
+    res = asyncio.run(mcp.dispatch_tool("kdn_self_test_loopback", {}))
     _emit(res, ctx.obj["json"], title="KDN Live Loopback Self-Test")
     if not res.get("all_passed"):
         sys.exit(1)
+
+
+
+
+@cli.command("bench")
+@click.option(
+    "--carrier",
+    "carriers",
+    multiple=True,
+    type=click.Choice(list(ALL_BENCH_CARRIERS)),
+    help="Specific carrier(s) to benchmark (defaults to all 6).",
+)
+@click.option("--bytes", "payload_bytes", default=4096, type=int, help="Payload size per carrier.")
+@click.pass_context
+def cmd_bench(ctx: click.Context, carriers: Tuple[str, ...], payload_bytes: int) -> None:
+    """Benchmark live handshake, RTT, and encrypted throughput across KDN carriers."""
+    selected = list(carriers) if carriers else None
+    report = asyncio.run(CarrierBenchmarkHarness.run(carriers=selected, payload_bytes=payload_bytes))
+    _emit(report, ctx.obj["json"], title="KDN Live Carrier Benchmark")
+    if not report.get("all_passed"):
+        sys.exit(1)
+
+
+@cli.command("magisk-build")
+@click.option("--out", "out_dir", required=True, help="Directory to write Magisk / KernelSU module files.")
+@click.option("--kdn-uid", default=10250, type=int)
+@click.option("--tproxy-port", default=12345, type=int)
+@click.option("--dns-port", default=5353, type=int)
+@click.option("--hotspot-iface", default="wlan1")
+@click.option("--no-hotspot", is_flag=True, help="Disable Wi-Fi Hotspot Censorship-Bypass Gateway.")
+@click.pass_context
+def cmd_magisk_build(
+    ctx: click.Context,
+    out_dir: str,
+    kdn_uid: int,
+    tproxy_port: int,
+    dns_port: int,
+    hotspot_iface: str,
+    no_hotspot: bool,
+) -> None:
+    """Generate a ready-to-flash Rooted Android Magisk / KernelSU module."""
+    cfg = MagiskModuleConfig(
+        kdn_uid=kdn_uid,
+        tproxy_port=tproxy_port,
+        dns_port=dns_port,
+        hotspot_iface=hotspot_iface,
+        enable_hotspot_gateway=not no_hotspot,
+    )
+    written = write_magisk_module(out_dir, cfg)
+    _emit({"output_dir": out_dir, "files": written}, ctx.obj["json"], title="KDN Magisk / KernelSU Module")
 
 
 if __name__ == "__main__":

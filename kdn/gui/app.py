@@ -1,4 +1,12 @@
-"""KDN Local Experimentation GUI Backend (`kdn.gui.app`)."""
+"""
+KDN Local Experimentation GUI Backend (`kdn.gui.app`)
+=====================================================
+
+FastAPI backend serving the interactive KDN Dark-Ops Experimentation Workbench
+for packet crafting, Blackout Autopsy probing, multi-resolver DNS striping,
+TLS ClientHello SNI fragmentation visualization, Rooted Android / Linux / Windows
+kernel hook generation, and direct MCP JSON-RPC console testing.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +22,7 @@ from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 
 app = FastAPI(title="Project KDN Workbench", version=__version__)
 _mcp = KDNMCPServer()
+
 STATIC_HTML = Path(__file__).parent / "static" / "index.html"
 
 
@@ -42,3 +51,6 @@ async def run_tool(tool_name: str, args: Dict[str, Any]) -> JSONResponse:
         return JSONResponse({"ok": True, "result": res})
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+from kdn.gui.telemetry import telemetry_router
+app.include_router(telemetry_router)

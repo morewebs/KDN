@@ -109,8 +109,8 @@ class BenchRequest(BaseModel):
 class MagiskRequest(BaseModel):
     module_id: str = "kdn_blackout_engine"
     module_name: str = "Project KDN Blackout Bypass Engine"
-    version: str = "v1.9.0"
-    version_code: int = 190
+    version: str = "v2.0.0"
+    version_code: int = 200
     kdn_uid: int = 10250
     tproxy_port: int = 12345
     dns_port: int = 5353
@@ -435,3 +435,52 @@ async def package_magisk_module_zip(req: Optional[MagiskPackageRequest] = None) 
         },
     )
     return JSONResponse(out)
+
+
+class FailoverDrillRequest(BaseModel):
+    scenario: str = "iran-nin-escalation"
+    policy: str = "failover"
+    failure_threshold: int = Field(default=2, ge=1, le=10)
+    cooldown_sec: float = Field(default=30.0, ge=1.0, le=600.0)
+
+
+_last_daemon_state: Dict[str, Any] = {
+    "last_drill_scenario": None,
+    "last_final_carrier": None,
+    "last_switch_count": 0,
+    "last_evasion_escalations": 0,
+    "last_recovery_events": 0,
+}
+
+
+@telemetry_router.post("/daemon/drill")
+async def run_daemon_failover_drill(req: Optional[FailoverDrillRequest] = None) -> JSONResponse:
+    """Run KDN's Self-Healing Multi-Route Failover Daemon drill via MCP."""
+    params = req or FailoverDrillRequest()
+    out = await _mcp_server.dispatch_tool("kdn_failover_drill", params.model_dump())
+    _last_daemon_state.update(
+        {
+            "last_drill_scenario": out.get("scenario"),
+            "last_final_carrier": out.get("final_carrier"),
+            "last_switch_count": out.get("switch_count", 0),
+            "last_evasion_escalations": out.get("evasion_escalations", 0),
+            "last_recovery_events": out.get("recovery_events", 0),
+            "circuits": out.get("circuits"),
+        }
+    )
+    telemetry_recorder.record(
+        "failover_drill",
+        {
+            "scenario": out.get("scenario"),
+            "final_carrier": out.get("final_carrier"),
+            "switch_count": out.get("switch_count", 0),
+            "recovery_events": out.get("recovery_events", 0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/daemon/state")
+async def get_daemon_state() -> JSONResponse:
+    """Return latest Self-Healing Failover Daemon circuit-breaker state."""
+    return JSONResponse(_last_daemon_state)

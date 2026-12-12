@@ -731,5 +731,47 @@ def cmd_magisk_zip(
     out = package_magisk_zip(out_zip, cfg)
     _emit(out, ctx.obj["json"], title="KDN Magisk/KernelSU Flashable ZIP Packager")
 
+
+
+@cli.command("daemon")
+@click.option(
+    "--scenario",
+    type=click.Choice([
+        "iran-nin-escalation",
+        "udp-quic-throttle",
+        "dns-txt-block",
+        "recovery-flap-guard",
+        "total-blackout",
+    ]),
+    default="iran-nin-escalation",
+    help="Deterministic blackout failover drill scenario.",
+)
+@click.option(
+    "--policy",
+    type=click.Choice(["failover", "fastest", "stealth"]),
+    default="failover",
+    help="Multi-route circuit-breaker selection policy.",
+)
+@click.option("--failure-threshold", default=2, type=int, help="Consecutive misses before tripping OPEN.")
+@click.option("--cooldown", "cooldown_sec", default=30.0, type=float, help="Seconds before OPEN -> HALF_OPEN.")
+@click.pass_context
+def cmd_daemon(
+    ctx: click.Context,
+    scenario: str,
+    policy: str,
+    failure_threshold: int,
+    cooldown_sec: float,
+) -> None:
+    """Run the Self-Healing Multi-Route Failover Daemon & Circuit-Breaker Watchdog drill."""
+    from ..router.failover_daemon import FailoverDaemonConfig, run_failover_drill
+
+    cfg = FailoverDaemonConfig(
+        policy=policy,
+        failure_threshold=failure_threshold,
+        cooldown_sec=cooldown_sec,
+    )
+    out = run_failover_drill(scenario=scenario, config=cfg)
+    _emit(out, ctx.obj["json"], title=f"KDN Failover Daemon Drill ({scenario})")
+
 if __name__ == "__main__":
     cli()

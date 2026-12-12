@@ -370,6 +370,37 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_failover_drill",
+        "description": (
+            "Run KDN's Self-Healing Multi-Route Failover Daemon & Circuit-Breaker Watchdog drill "
+            "(iran-nin-escalation, udp-quic-throttle, dns-txt-block, recovery-flap-guard, total-blackout) "
+            "to verify automatic DPI evasion escalation, hysteresis anti-flapping, and carrier failover."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nin-escalation",
+                        "udp-quic-throttle",
+                        "dns-txt-block",
+                        "recovery-flap-guard",
+                        "total-blackout",
+                    ],
+                    "default": "iran-nin-escalation",
+                },
+                "policy": {
+                    "type": "string",
+                    "enum": ["failover", "fastest", "stealth"],
+                    "default": "failover",
+                },
+                "failure_threshold": {"type": "integer", "default": 2},
+                "cooldown_sec": {"type": "number", "default": 30.0},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -767,6 +798,19 @@ class KDNMCPServer:
                 report = package_magisk_zip(_Path(td) / "kdn-magisk-module.zip", cfg)
                 report["ephemeral"] = True
                 return report
+
+        if name == "kdn_failover_drill":
+            from ..router.failover_daemon import FailoverDaemonConfig, run_failover_drill
+
+            cfg = FailoverDaemonConfig(
+                policy=str(args.get("policy", "failover")),
+                failure_threshold=int(args.get("failure_threshold", 2)),
+                cooldown_sec=float(args.get("cooldown_sec", 30.0)),
+            )
+            return run_failover_drill(
+                scenario=str(args.get("scenario", "iran-nin-escalation")),
+                config=cfg,
+            )
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

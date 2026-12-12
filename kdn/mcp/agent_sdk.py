@@ -434,3 +434,21 @@ class AutonomousBlackoutAgent:
         if output_zip is not None:
             args["output_zip"] = output_zip
         return await self._call_mcp_tool("kdn_package_magisk_zip", args)
+
+    async def run_failover_drill(
+        self,
+        scenario: str = "iran-nin-escalation",
+        policy: str = "failover",
+        failure_threshold: int = 2,
+        cooldown_sec: float = 30.0,
+    ) -> Dict[str, Any]:
+        """Run the Self-Healing Multi-Route Failover Daemon drill via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_failover_drill",
+            {
+                "scenario": scenario,
+                "policy": policy,
+                "failure_threshold": failure_threshold,
+                "cooldown_sec": cooldown_sec,
+            },
+        )

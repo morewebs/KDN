@@ -1,3 +1,10 @@
+from .android_magisk import MagiskModuleConfig, build_magisk_module_files, write_magisk_module
+from .android_termux import (
+    AndroidTermuxConfig,
+    generate_ipv6_leak_guard_commands,
+    generate_termux_bootstrap_script,
+    parse_hotspot_arp_neighbors,
+)
 from .drivers import (
     AndroidRootPlatformDriver,
     CommandPlan,
@@ -6,12 +13,31 @@ from .drivers import (
     detect_host_environment,
     execute_plan,
 )
+from .windows_windivert import (
+    build_ipv4_tcp_packet,
+    generate_windivert_ps1_script,
+    ipv4_checksum,
+    slice_ipv4_tcp_client_hello,
+    tcp_checksum,
+)
 
 __all__ = [
     "AndroidRootPlatformDriver",
+    "AndroidTermuxConfig",
     "CommandPlan",
     "LinuxPlatformDriver",
+    "MagiskModuleConfig",
     "WindowsPlatformDriver",
+    "build_ipv4_tcp_packet",
+    "build_magisk_module_files",
     "detect_host_environment",
     "execute_plan",
+    "generate_ipv6_leak_guard_commands",
+    "generate_termux_bootstrap_script",
+    "generate_windivert_ps1_script",
+    "ipv4_checksum",
+    "parse_hotspot_arp_neighbors",
+    "slice_ipv4_tcp_client_hello",
+    "tcp_checksum",
+    "write_magisk_module",
 ]

@@ -478,3 +478,13 @@ class AutonomousBlackoutAgent:
         if bridge_line is not None:
             args["bridge_line"] = bridge_line
         return await self._call_mcp_tool("kdn_synthesize_tor_bridge", args)
+
+    async def verify_live_failover(
+        self,
+        payload_bytes: int = 512,
+    ) -> Dict[str, Any]:
+        """Run live dual-carrier encrypted loopback failover verification via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_live_failover_test",
+            {"payload_bytes": payload_bytes},
+        )

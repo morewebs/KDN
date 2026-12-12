@@ -31,6 +31,7 @@ from kdn import __engine_name__, __version__
 from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
+from kdn.router.live_runtime import FailoverEventBus, run_live_failover_loopback_test
 from kdn.probe import (
     ALL_BENCH_CARRIERS,
     AdaptiveDNSBenchmarker,
@@ -91,6 +92,7 @@ class TelemetryRecorder:
 telemetry_router = APIRouter(prefix="/api/v2", tags=["telemetry"])
 _mcp_server = KDNMCPServer()
 telemetry_recorder = TelemetryRecorder(maxlen=50)
+failover_event_bus = FailoverEventBus(maxlen=100)
 
 
 class BenchRequest(BaseModel):
@@ -173,6 +175,8 @@ def _build_status_payload() -> Dict[str, Any]:
         "mcp_tools": [t["name"] for t in TOOLS_SCHEMA],
         "carriers": list(ALL_BENCH_CARRIERS),
         "telemetry_summary": telemetry_recorder.summary(),
+        "failover_events_count": failover_event_bus.published_count,
+        "last_failover_event": failover_event_bus.last_event(),
     }
 
 
@@ -468,6 +472,8 @@ async def run_daemon_failover_drill(req: Optional[FailoverDrillRequest] = None) 
             "circuits": out.get("circuits"),
         }
     )
+    for ev in out.get("events") or []:
+        failover_event_bus.publish(ev)
     telemetry_recorder.record(
         "failover_drill",
         {
@@ -531,3 +537,56 @@ async def validate_tor_bridge_route(req: TorBridgeValidateRequest) -> JSONRespon
         },
     )
     return JSONResponse(out)
+
+
+class LiveFailoverTestRequest(BaseModel):
+    payload_bytes: int = Field(default=512, ge=64, le=65536)
+
+
+@telemetry_router.post("/runtime/failover-test")
+async def run_live_failover_test_route(req: Optional[LiveFailoverTestRequest] = None) -> JSONResponse:
+    """Execute live dual-carrier encrypted loopback failover test and stream events to FailoverEventBus."""
+    params = req or LiveFailoverTestRequest()
+    out = await run_live_failover_loopback_test(
+        payload_bytes=params.payload_bytes,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "live_failover_test",
+        {
+            "passed": out.get("passed", False),
+            "initial_carrier": out.get("initial_carrier"),
+            "failover_carrier": out.get("failover_carrier"),
+            "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/telemetry/failover-stream")
+async def telemetry_failover_sse_stream(
+    replay: int = Query(default=10, ge=0, le=100),
+    max_events: int = Query(default=20, ge=1, le=200),
+    timeout_sec: float = Query(default=5.0, ge=0.1, le=120.0),
+) -> StreamingResponse:
+    """Real-time Server-Sent Events (SSE) stream emitting live `failover` circuit-breaker events."""
+
+    async def event_generator() -> AsyncIterator[str]:
+        emitted = 0
+        async for ev in failover_event_bus.subscribe(
+            replay=replay,
+            max_events=max_events,
+            timeout_sec=timeout_sec,
+        ):
+            emitted += 1
+            yield f"event: failover\ndata: {json.dumps(ev)}\n\n"
+        if emitted == 0:
+            hb = {
+                "event_type": "heartbeat",
+                "published_count": failover_event_bus.published_count,
+                "timestamp": round(time.time(), 3),
+            }
+            yield f"event: heartbeat\ndata: {json.dumps(hb)}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

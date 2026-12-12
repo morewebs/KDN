@@ -58,6 +58,7 @@ from kdn.platforms import (
 )
 from kdn.probe import (
     ALL_BENCH_CARRIERS,
+    AdaptiveDNSBenchmarker,
     BlackoutAutopsyProbe,
     CarrierBenchmarkHarness,
     EvasionMatrixRunner,
@@ -379,7 +380,7 @@ def cmd_selftest(ctx: click.Context) -> None:
     "carriers",
     multiple=True,
     type=click.Choice(list(ALL_BENCH_CARRIERS)),
-    help="Specific carrier(s) to benchmark (defaults to all 7).",
+    help="Specific carrier(s) to benchmark (defaults to all 6).",
 )
 @click.option("--bytes", "payload_bytes", default=4096, type=int, help="Payload size per carrier.")
 @click.pass_context
@@ -543,6 +544,37 @@ def cmd_masque_craft(
         )
     )
     _emit(res, ctx.obj["json"], title=f"KDN QUIC/{quic_version.upper()} MASQUE CONNECT-UDP")
+
+
+
+@cli.command("dns-bench")
+@click.option("--tunnel-domain", default="t.kdn.local", help="Authoritative KDN tunnel zone.")
+@click.option("--resolver", "resolvers", multiple=True, help="Candidate resolver IP[:port] (repeatable).")
+@click.option("--burst", "burst_count", default=6, type=int, help="Concurrent burst probes per resolver.")
+@click.option("--timeout", default=1.5, type=float)
+@click.pass_context
+def cmd_dns_bench(
+    ctx: click.Context,
+    tunnel_domain: str,
+    resolvers: Tuple[str, ...],
+    burst_count: int,
+    timeout: float,
+) -> None:
+    """Adaptive DNS resolver benchmarker & Chinvat/VayDNS MTU/concurrency optimizer."""
+    cands = (
+        [(r.rsplit(":", 1)[0], int(r.rsplit(":", 1)[1])) if ":" in r else (r, 53) for r in resolvers]
+        if resolvers
+        else None
+    )
+    plan = asyncio.run(
+        AdaptiveDNSBenchmarker.benchmark_pool(
+            candidates=cands,
+            tunnel_domain=tunnel_domain,
+            timeout=timeout,
+            burst_count=burst_count,
+        )
+    )
+    _emit(plan.to_dict(), ctx.obj["json"], title="KDN Adaptive DNS Resolver Optimizer")
 
 
 if __name__ == "__main__":

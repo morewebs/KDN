@@ -63,6 +63,7 @@ from kdn.platforms import (
 )
 from kdn.probe import (
     ALL_BENCH_CARRIERS,
+    AdaptiveDNSBenchmarker,
     BlackoutAutopsyProbe,
     CarrierBenchmarkHarness,
     EvasionMatrixRunner,
@@ -180,7 +181,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "kdn_benchmark_carriers",
-        "description": "Run live encrypted loopback benchmarks across KDN carriers (fakehttp, splithttp, amnezia-udp, quic-masque, dns-txt, dns-aaaa, mesh-3hop), measuring handshake_ms, rtt_ms, and throughput_kbps.",
+        "description": "Run live encrypted loopback benchmarks across KDN carriers (fakehttp, splithttp, amnezia-udp, dns-txt, dns-aaaa, mesh-3hop), measuring handshake_ms, rtt_ms, and throughput_kbps.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -275,6 +276,19 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 "payload_text": {"type": "string", "default": "KDN-MASQUE-PROBE"},
                 "min_initial_bytes": {"type": "integer", "default": 1200},
                 "grease_capsules": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
+        "name": "kdn_dns_benchmark",
+        "description": "Profile domestic/public recursive DNS resolvers across TXT vs AAAA survival, QNAME byte-clamp staircase (95..240B), EDNS0, Iran Filternet poisoning (10.10.34.34-36), and concurrent burst loss, returning a tuned VayDNS/Chinvat DNSOptimizerPlan.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tunnel_domain": {"type": "string", "default": "t.kdn.local"},
+                "resolvers": {"type": "array", "items": {"type": "string"}},
+                "burst_count": {"type": "integer", "default": 6},
+                "timeout": {"type": "number", "default": 1.5},
             },
         },
     },
@@ -597,6 +611,25 @@ class KDNMCPServer:
                 "grease_capsules": grease,
                 "initial_preview_hex": initial_pkt[:48].hex(),
             }
+
+        if name == "kdn_dns_benchmark":
+            raw_list = args.get("resolvers")
+            cands = None
+            if raw_list:
+                cands = []
+                for item in raw_list:
+                    if ":" in item:
+                        h, port_s = item.rsplit(":", 1)
+                        cands.append((h, int(port_s)))
+                    else:
+                        cands.append((item, 53))
+            plan = await AdaptiveDNSBenchmarker.benchmark_pool(
+                candidates=cands,
+                tunnel_domain=str(args.get("tunnel_domain", "t.kdn.local")),
+                timeout=float(args.get("timeout", 1.5)),
+                burst_count=int(args.get("burst_count", 6)),
+            )
+            return plan.to_dict()
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

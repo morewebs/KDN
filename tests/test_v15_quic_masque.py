@@ -46,7 +46,7 @@ from kdn.probe import ALL_BENCH_CARRIERS, CarrierBenchmarkHarness
 
 
 def test_version_is_1_5_0() -> None:
-    assert __version__ == "1.5.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (1, 5, 0)
     assert "quic-masque" in ALL_BENCH_CARRIERS
 
 

@@ -351,3 +351,20 @@ class AutonomousBlackoutAgent:
                 "nfqueue_num": nfqueue_num,
             },
         )
+
+    async def benchmark_dns_resolvers(
+        self,
+        tunnel_domain: str = "t.kdn.local",
+        resolvers: Optional[List[str]] = None,
+        burst_count: int = 6,
+        timeout: float = 1.5,
+    ) -> Dict[str, Any]:
+        """Run the adaptive domestic DNS resolver benchmarker & VayDNS/Chinvat optimizer via MCP."""
+        args: Dict[str, Any] = {
+            "tunnel_domain": tunnel_domain,
+            "burst_count": burst_count,
+            "timeout": timeout,
+        }
+        if resolvers is not None:
+            args["resolvers"] = resolvers
+        return await self._call_mcp_tool("kdn_dns_benchmark", args)

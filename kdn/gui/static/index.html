@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.9.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.0.0</span>
       </div>
     </div>
   </header>
@@ -248,6 +248,7 @@
           <button id="runSidecarSynthBtn" class="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">Synth Xray / sing-box</button>
           <button id="runWinDivertSimBtn" class="px-3 py-1.5 rounded bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">WinDivert Live Sim</button>
           <button id="runMagiskZipBtn" class="px-3 py-1.5 rounded bg-teal-600 hover:bg-teal-500 text-xs font-semibold text-white">Verify Magisk .zip</button>
+          <button id="runFailoverDrillBtn" class="px-3 py-1.5 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-semibold text-white">Run Failover Drill</button>
           </div>
         </div>
 
@@ -258,7 +259,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v1.9.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.0.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -278,7 +279,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v1.9.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.0.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -687,7 +688,7 @@ Content-Type: text/plain
       if (!statusPayload) return;
       const ts = statusPayload.telemetry_summary || {};
       document.getElementById('telEngineInfo').textContent =
-        `v${statusPayload.version || '1.7.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+        `v${statusPayload.version || '2.0.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
       document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
       document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
       document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
@@ -698,7 +699,7 @@ Content-Type: text/plain
         const resp = await fetch('/api/v2/telemetry/history');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        updateTelemetryCards({ version: '1.7.0', mcp_tool_count: 16, telemetry_summary: data.summary });
+        updateTelemetryCards({ version: '2.0.0', mcp_tool_count: 20, telemetry_summary: data.summary });
         document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
       } catch (_) {
         document.getElementById('liveHistoryLog').textContent =
@@ -865,6 +866,33 @@ Content-Type: text/plain
         const data = await resp.json();
         document.getElementById('liveBenchBars').innerHTML = '';
         out.textContent = JSON.stringify({ sha256: data.sha256, size_bytes: data.size_bytes, file_count: data.file_count, verification: data.verification }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+
+    document.getElementById('runFailoverDrillBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running Self-Healing Multi-Route Failover Daemon drill (iran-nin-escalation)...';
+      try {
+        const resp = await fetch('/api/v2/daemon/drill', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario: 'iran-nin-escalation', policy: 'failover' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          scenario: data.scenario,
+          initial_carrier: data.initial_carrier,
+          final_carrier: data.final_carrier,
+          switch_count: data.switch_count,
+          evasion_escalations: data.evasion_escalations,
+          recovery_events: data.recovery_events,
+          recommended_cli: data.recommended_cli
+        }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {
         out.textContent = 'Live backend unavailable: ' + e.message;

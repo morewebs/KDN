@@ -325,6 +325,51 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_windivert_live_plan",
+        "description": (
+            "Generate a Windows WinDivert 2.2 multi-port packet filter, PowerShell launcher, "
+            "and run a cross-platform WinDivertLiveEngine simulation (wrong-seq / low-ttl / hybrid / sni-split) "
+            "verifying domestic .ir SNI whitelist passthrough and decoy injection counters."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["wrong-seq", "low-ttl", "hybrid", "sni-split"],
+                    "default": "wrong-seq",
+                },
+                "target_ports": {
+                    "type": "array",
+                    "items": {"type": "integer"},
+                    "default": [443, 8443, 2053],
+                },
+                "fake_sni": {"type": "string", "default": "cdn.aparat.com"},
+                "fake_ttl": {"type": "integer", "default": 3},
+                "profile": {"type": "string", "enum": ["firefox", "chrome", "legacy"], "default": "firefox"},
+                "sample_snis": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
+    {
+        "name": "kdn_package_magisk_zip",
+        "description": (
+            "Package and auto-verify a flashable Rooted Android Magisk / KernelSU .zip module "
+            "(META-INF/update-binary, updater-script, customize.sh, action.sh, service.sh, Unix LF & 0755 mode checks)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "output_zip": {"type": "string", "description": "Optional output .zip path; uses a temporary path if omitted."},
+                "kdn_uid": {"type": "integer", "default": 10250},
+                "tproxy_port": {"type": "integer", "default": 12345},
+                "dns_port": {"type": "integer", "default": 5353},
+                "hotspot_iface": {"type": "string", "default": "wlan1"},
+                "enable_hotspot_gateway": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -689,6 +734,39 @@ class KDNMCPServer:
                 include_server=bool(args.get("include_server", True)),
             )
             return bundle.to_dict()
+
+        if name == "kdn_windivert_live_plan":
+            from ..evasion.windivert_live import WinDivertLiveConfig, run_windivert_simulation
+
+            ports = tuple(int(x) for x in (args.get("target_ports") or [443, 8443, 2053]))
+            cfg = WinDivertLiveConfig(
+                mode=str(args.get("mode", "wrong-seq")),
+                target_ports=ports,
+                fake_sni=str(args.get("fake_sni", "cdn.aparat.com")),
+                fake_ttl=int(args.get("fake_ttl", 3)),
+                profile=str(args.get("profile", "firefox")),
+            )
+            return run_windivert_simulation(cfg, sample_snis=args.get("sample_snis"))
+
+        if name == "kdn_package_magisk_zip":
+            import tempfile
+            from pathlib import Path as _Path
+            from ..platforms.android_magisk import package_magisk_zip
+
+            cfg = MagiskModuleConfig(
+                kdn_uid=int(args.get("kdn_uid", 10250)),
+                tproxy_port=int(args.get("tproxy_port", 12345)),
+                dns_port=int(args.get("dns_port", 5353)),
+                hotspot_iface=str(args.get("hotspot_iface", "wlan1")),
+                enable_hotspot_gateway=bool(args.get("enable_hotspot_gateway", True)),
+            )
+            out_zip = args.get("output_zip")
+            if out_zip:
+                return package_magisk_zip(out_zip, cfg)
+            with tempfile.TemporaryDirectory(prefix="kdn_magisk_") as td:
+                report = package_magisk_zip(_Path(td) / "kdn-magisk-module.zip", cfg)
+                report["ephemeral"] = True
+                return report
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

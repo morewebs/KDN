@@ -109,8 +109,8 @@ class BenchRequest(BaseModel):
 class MagiskRequest(BaseModel):
     module_id: str = "kdn_blackout_engine"
     module_name: str = "Project KDN Blackout Bypass Engine"
-    version: str = "v1.8.0"
-    version_code: int = 180
+    version: str = "v1.9.0"
+    version_code: int = 190
     kdn_uid: int = 10250
     tproxy_port: int = 12345
     dns_port: int = 5353
@@ -381,6 +381,57 @@ async def synthesize_sidecar(req: Optional[SidecarSynthRequest] = None) -> JSONR
             "sni": params.sni,
             "server_host": params.server_host,
             "valid": out.get("validation", {}).get("valid", False),
+        },
+    )
+    return JSONResponse(out)
+
+
+class WinDivertSimRequest(BaseModel):
+    mode: str = "wrong-seq"
+    target_ports: List[int] = Field(default_factory=lambda: [443, 8443, 2053])
+    fake_sni: str = "cdn.aparat.com"
+    fake_ttl: int = Field(default=3, ge=1, le=64)
+    profile: str = "firefox"
+
+
+class MagiskPackageRequest(BaseModel):
+    kdn_uid: int = 10250
+    tproxy_port: int = 12345
+    dns_port: int = 5353
+    hotspot_iface: str = "wlan1"
+    enable_hotspot_gateway: bool = True
+
+
+@telemetry_router.post("/windivert/simulate")
+async def simulate_windivert_live(req: Optional[WinDivertSimRequest] = None) -> JSONResponse:
+    """Run Windows WinDivert live packet-splitting & wrong-SEQ simulation via MCP."""
+    params = req or WinDivertSimRequest()
+    out = await _mcp_server.dispatch_tool("kdn_windivert_live_plan", params.model_dump())
+    stats = out.get("stats") or {}
+    telemetry_recorder.record(
+        "windivert_sim",
+        {
+            "mode": params.mode,
+            "tls_hellos_intercepted": stats.get("tls_hellos_intercepted", 0),
+            "packets_injected": stats.get("packets_injected", 0),
+            "sni_bypassed_whitelist": stats.get("sni_bypassed_whitelist", 0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/magisk/package")
+async def package_magisk_module_zip(req: Optional[MagiskPackageRequest] = None) -> JSONResponse:
+    """Package and auto-verify a flashable Rooted Android Magisk/KernelSU .zip archive."""
+    params = req or MagiskPackageRequest()
+    out = await _mcp_server.dispatch_tool("kdn_package_magisk_zip", params.model_dump())
+    ver = out.get("verification") or {}
+    telemetry_recorder.record(
+        "magisk_zip",
+        {
+            "file_count": out.get("file_count", 0),
+            "valid": ver.get("valid", False),
+            "sha256_prefix": (out.get("sha256") or "")[:12],
         },
     )
     return JSONResponse(out)

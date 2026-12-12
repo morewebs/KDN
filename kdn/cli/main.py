@@ -637,5 +637,99 @@ def cmd_xray_synth(
         out["exported_files"] = XraySingboxBridge.export_bundle_to_dir(bundle, out_dir)
     _emit(out, ctx.obj["json"], title=f"KDN Sidecar Synthesizer ({mode})")
 
+
+
+@cli.command("windivert-live")
+@click.option(
+    "--mode",
+    type=click.Choice(["wrong-seq", "low-ttl", "hybrid", "sni-split"]),
+    default="wrong-seq",
+    help="WinDivert DPI evasion injection mode.",
+)
+@click.option("--ports", default="443,8443,2053", help="Comma-separated outbound TCP destination ports.")
+@click.option("--fake-sni", default="cdn.aparat.com", help="Benign domestic decoy SNI hostname.")
+@click.option("--fake-ttl", default=3, type=int, help="TTL for decoy packets.")
+@click.option("--profile", type=click.Choice(["firefox", "chrome", "legacy"]), default="firefox")
+@click.option("--simulate/--live", default=True, help="Run cross-platform loopback simulation (default) or live Windows WinDivert.")
+@click.pass_context
+def cmd_windivert_live(
+    ctx: click.Context,
+    mode: str,
+    ports: str,
+    fake_sni: str,
+    fake_ttl: int,
+    profile: str,
+    simulate: bool,
+) -> None:
+    """Windows WinDivert live packet-splitting & wrong-SEQ DPI evasion engine."""
+    from ..evasion.windivert_live import (
+        PyDivertTransport,
+        WinDivertLiveConfig,
+        WinDivertLiveEngine,
+        build_windivert_filter,
+        run_windivert_simulation,
+    )
+
+    port_tuple = tuple(int(x.strip()) for x in ports.split(",") if x.strip())
+    cfg = WinDivertLiveConfig(
+        mode=mode,
+        target_ports=port_tuple,
+        fake_sni=fake_sni,
+        fake_ttl=fake_ttl,
+        profile=profile,
+    )
+    if simulate:
+        out = run_windivert_simulation(cfg)
+        _emit(out, ctx.obj["json"], title=f"KDN WinDivert Live Simulation ({mode})")
+        return
+
+    filter_expr = build_windivert_filter(cfg)
+    engine = WinDivertLiveEngine(cfg)
+    with PyDivertTransport(filter_expr) as transport:
+        stats = engine.run(transport, sleep_delays=True)
+    _emit(stats.to_dict(), ctx.obj["json"], title="KDN WinDivert Live Capture")
+
+
+@cli.command("magisk-zip")
+@click.option("--out-zip", default="kdn-magisk-v1.9.0.zip", help="Output path for flashable Magisk/KernelSU .zip archive.")
+@click.option("--uid", "kdn_uid", default=10250, type=int, help="Android UID excluded from TPROXY loop.")
+@click.option("--tproxy-port", default=12345, type=int)
+@click.option("--dns-port", default=5353, type=int)
+@click.option("--hotspot-iface", default="wlan1")
+@click.option("--hotspot/--no-hotspot", "enable_hotspot", default=True)
+@click.option("--verify-only", is_flag=True, default=False, help="Verify an existing Magisk .zip without rebuilding.")
+@click.pass_context
+def cmd_magisk_zip(
+    ctx: click.Context,
+    out_zip: str,
+    kdn_uid: int,
+    tproxy_port: int,
+    dns_port: int,
+    hotspot_iface: str,
+    enable_hotspot: bool,
+    verify_only: bool,
+) -> None:
+    """Package and auto-verify a flashable Rooted Android Magisk/KernelSU .zip module."""
+    from ..platforms.android_magisk import (
+        MagiskModuleConfig,
+        package_magisk_zip,
+        verify_magisk_zip,
+    )
+
+    if verify_only:
+        out = verify_magisk_zip(out_zip)
+        _emit(out, ctx.obj["json"], title="KDN Magisk/KernelSU ZIP Verifier")
+        return
+
+    cfg = MagiskModuleConfig(
+        kdn_uid=kdn_uid,
+        tproxy_port=tproxy_port,
+        dns_port=dns_port,
+        hotspot_iface=hotspot_iface,
+        enable_hotspot_gateway=enable_hotspot,
+    )
+    out = package_magisk_zip(out_zip, cfg)
+    _emit(out, ctx.obj["json"], title="KDN Magisk/KernelSU Flashable ZIP Packager")
+
 if __name__ == "__main__":
     cli()

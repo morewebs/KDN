@@ -393,3 +393,44 @@ class AutonomousBlackoutAgent:
         if seed is not None:
             args["seed"] = seed
         return await self._call_mcp_tool("kdn_synthesize_sidecar", args)
+
+    async def run_windivert_simulation(
+        self,
+        mode: str = "wrong-seq",
+        target_ports: Optional[List[int]] = None,
+        fake_sni: str = "cdn.aparat.com",
+        fake_ttl: int = 3,
+        profile: str = "firefox",
+    ) -> Dict[str, Any]:
+        """Run Windows WinDivert live packet-splitting & wrong-SEQ simulation via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_windivert_live_plan",
+            {
+                "mode": mode,
+                "target_ports": target_ports or [443, 8443, 2053],
+                "fake_sni": fake_sni,
+                "fake_ttl": fake_ttl,
+                "profile": profile,
+            },
+        )
+
+    async def package_magisk_zip(
+        self,
+        output_zip: Optional[str] = None,
+        kdn_uid: int = 10250,
+        tproxy_port: int = 12345,
+        dns_port: int = 5353,
+        hotspot_iface: str = "wlan1",
+        enable_hotspot_gateway: bool = True,
+    ) -> Dict[str, Any]:
+        """Package and auto-verify a flashable Rooted Android Magisk/KernelSU .zip via MCP."""
+        args: Dict[str, Any] = {
+            "kdn_uid": kdn_uid,
+            "tproxy_port": tproxy_port,
+            "dns_port": dns_port,
+            "hotspot_iface": hotspot_iface,
+            "enable_hotspot_gateway": enable_hotspot_gateway,
+        }
+        if output_zip is not None:
+            args["output_zip"] = output_zip
+        return await self._call_mcp_tool("kdn_package_magisk_zip", args)

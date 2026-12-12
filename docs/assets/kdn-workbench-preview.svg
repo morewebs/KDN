@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470">
+  <defs>
+    <linearGradient id="guiBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060a12"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="bar1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="bar2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="bar3" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="bar4" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <clipPath id="guiClip">
+      <rect x="0" y="0" width="1200" height="470" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#guiClip)">
+    <rect width="1200" height="470" fill="url(#guiBg)"/>
+
+    <!-- Window Chrome -->
+    <rect x="0" y="0" width="1200" height="42" fill="#0f172a"/>
+    <circle cx="22" cy="21" r="6" fill="#f43f5e"/>
+    <circle cx="42" cy="21" r="6" fill="#f59e0b"/>
+    <circle cx="62" cy="21" r="6" fill="#10b981"/>
+    <rect x="380" y="9" width="440" height="24" rx="6" fill="#090f1d" stroke="#1e293b"/>
+    <text x="600" y="25" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">http://127.0.0.1:7337 · KDN Workbench v1.7.0</text>
+    <line x1="0" y1="42" x2="1200" y2="42" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- Top Navigation Tabs -->
+    <g transform="translate(28, 56)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">
+      <rect x="0" y="0" width="110" height="30" rx="7" fill="#0f172a" stroke="#1e293b"/>
+      <text x="55" y="19" text-anchor="middle" fill="#64748b">Autopsy Probe</text>
+
+      <rect x="118" y="0" width="108" height="30" rx="7" fill="#0f172a" stroke="#1e293b"/>
+      <text x="172" y="19" text-anchor="middle" fill="#64748b">DNS / VayDNS</text>
+
+      <rect x="234" y="0" width="118" height="30" rx="7" fill="#0f172a" stroke="#1e293b"/>
+      <text x="293" y="19" text-anchor="middle" fill="#64748b">TLS / SNI Spoof</text>
+
+      <rect x="360" y="0" width="108" height="30" rx="7" fill="#0f172a" stroke="#1e293b"/>
+      <text x="414" y="19" text-anchor="middle" fill="#64748b">OS &amp; Magisk</text>
+
+      <rect x="476" y="0" width="110" height="30" rx="7" fill="#0f172a" stroke="#1e293b"/>
+      <text x="531" y="19" text-anchor="middle" fill="#64748b">MCP Console</text>
+
+      <!-- Active Tab 7 -->
+      <rect x="594" y="0" width="164" height="30" rx="7" fill="#083344" stroke="#22d3ee" stroke-width="1.2"/>
+      <circle cx="611" cy="15" r="4" fill="#10b981"/>
+      <text x="682" y="19" text-anchor="middle" fill="#67e8f9" font-weight="700">Live Telemetry v3</text>
+
+      <!-- Live SSE Status Badge on Right -->
+      <rect x="972" y="0" width="172" height="30" rx="7" fill="#062c24" stroke="#10b981" stroke-opacity="0.7"/>
+      <circle cx="990" cy="15" r="4.5" fill="#10b981"/>
+      <text x="1064" y="19" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">SSE STREAM · LIVE</text>
+    </g>
+
+    <!-- KPI Cards Row -->
+    <g transform="translate(28, 102)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+      <!-- KPI 1 -->
+      <rect x="0" y="0" width="218" height="78" rx="10" fill="#0d1626" stroke="#1e293b"/>
+      <text x="16" y="24" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">ENGINE &amp; MCP TOOLS</text>
+      <text x="16" y="54" fill="#f8fafc" font-size="22" font-weight="800">v1.7.0 · 16</text>
+      <text x="16" y="70" fill="#22d3ee" font-family="ui-monospace, Menlo, monospace" font-size="10">84/84 pytest passing</text>
+
+      <!-- KPI 2 -->
+      <rect x="232" y="0" width="218" height="78" rx="10" fill="#0d1626" stroke="#1e293b"/>
+      <text x="248" y="24" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">FASTEST CARRIER</text>
+      <text x="248" y="54" fill="#6ee7b7" font-size="20" font-weight="800">QUIC-MASQUE</text>
+      <text x="248" y="70" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">RFC 9298 · DCID rotated</text>
+
+      <!-- KPI 3 -->
+      <rect x="464" y="0" width="218" height="78" rx="10" fill="#0d1626" stroke="#1e293b"/>
+      <text x="480" y="24" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">WINNING EVASION</text>
+      <text x="480" y="54" fill="#c4b5fd" font-size="18" font-weight="800">wrong-seq-sni</text>
+      <text x="480" y="70" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">6-strategy matrix winner</text>
+
+      <!-- KPI 4 -->
+      <rect x="696" y="0" width="218" height="78" rx="10" fill="#0d1626" stroke="#1e293b"/>
+      <text x="712" y="24" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">DOMESTIC DNS POOL</text>
+      <text x="712" y="54" fill="#fcd34d" font-size="22" font-weight="800">6 / 8 Active</text>
+      <text x="712" y="70" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">Chinvat + VayDNS WDRR</text>
+
+      <!-- KPI 5 -->
+      <rect x="928" y="0" width="216" height="78" rx="10" fill="#0d1626" stroke="#1e293b"/>
+      <text x="944" y="24" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">PLAYBOOK REGIME</text>
+      <text x="944" y="54" fill="#fb923c" font-size="17" font-weight="800">NIN_INTRANET</text>
+      <text x="944" y="70" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">Auto-failover armed</text>
+    </g>
+
+    <!-- Bottom Left Panel: Live Carrier Throughput Chart -->
+    <g transform="translate(28, 196)">
+      <rect x="0" y="0" width="584" height="248" rx="12" fill="#0d1626" stroke="#1e293b"/>
+      <text x="20" y="28" fill="#f8fafc" font-family="ui-sans-serif, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Live Carrier Throughput Benchmark</text>
+      <text x="564" y="28" text-anchor="end" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="10.5">POST /api/v2/bench</text>
+      <line x1="20" y1="40" x2="564" y2="40" stroke="#1e293b"/>
+
+      <!-- Bar 1 -->
+      <text x="20" y="68" fill="#e2e8f0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600">QUIC v2 MASQUE</text>
+      <rect x="164" y="54" width="330" height="20" rx="5" fill="url(#bar1)"/>
+      <text x="506" y="68" fill="#67e8f9" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">94.2 MB/s</text>
+
+      <!-- Bar 2 -->
+      <text x="20" y="108" fill="#e2e8f0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600">KDN-FakeHTTP</text>
+      <rect x="164" y="94" width="286" height="20" rx="5" fill="url(#bar2)"/>
+      <text x="462" y="108" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">81.6 MB/s</text>
+
+      <!-- Bar 3 -->
+      <text x="20" y="148" fill="#e2e8f0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600">AmneziaWG UDP</text>
+      <rect x="164" y="134" width="258" height="20" rx="5" fill="url(#bar3)"/>
+      <text x="434" y="148" fill="#c4b5fd" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">73.8 MB/s</text>
+
+      <!-- Bar 4 -->
+      <text x="20" y="188" fill="#e2e8f0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600">KDN-gRPC (H2)</text>
+      <rect x="164" y="174" width="212" height="20" rx="5" fill="url(#bar4)"/>
+      <text x="388" y="188" fill="#fcd34d" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">60.4 MB/s</text>
+
+      <!-- Action Buttons Footer -->
+      <g transform="translate(20, 210)" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">
+        <rect x="0" y="0" width="126" height="26" rx="6" fill="#083344" stroke="#22d3ee"/>
+        <text x="63" y="17" text-anchor="middle" fill="#67e8f9">Run Bench</text>
+
+        <rect x="136" y="0" width="142" height="26" rx="6" fill="#1e1b4b" stroke="#8b5cf6"/>
+        <text x="207" y="17" text-anchor="middle" fill="#c4b5fd">Evasion Matrix</text>
+
+        <rect x="288" y="0" width="124" height="26" rx="6" fill="#064e3b" stroke="#10b981"/>
+        <text x="350" y="17" text-anchor="middle" fill="#6ee7b7">Craft MASQUE</text>
+
+        <rect x="422" y="0" width="122" height="26" rx="6" fill="#451a03" stroke="#f59e0b"/>
+        <text x="483" y="17" text-anchor="middle" fill="#fcd34d">AI Playbook</text>
+      </g>
+    </g>
+
+    <!-- Bottom Right Panel: Telemetry Event History & SSE Ticker -->
+    <g transform="translate(628, 196)">
+      <rect x="0" y="0" width="544" height="248" rx="12" fill="#0d1626" stroke="#1e293b"/>
+      <text x="20" y="28" fill="#f8fafc" font-family="ui-sans-serif, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Telemetry Ring Buffer &amp; SSE Event Ticker</text>
+      <text x="524" y="28" text-anchor="end" fill="#64748b" font-family="ui-monospace, Menlo, monospace" font-size="10.5">GET /api/v2/telemetry/history</text>
+      <line x1="20" y1="40" x2="524" y2="40" stroke="#1e293b"/>
+
+      <g transform="translate(20, 56)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8">
+        <!-- Event 1 -->
+        <rect x="0" y="0" width="504" height="30" rx="6" fill="#081220" stroke="#1e293b"/>
+        <text x="10" y="19" fill="#10b981" font-weight="700">[PLAYBOOK]</text>
+        <text x="94" y="19" fill="#e2e8f0">NIN_INTRANET -&gt; FakeHTTP + Chinvat relay</text>
+
+        <!-- Event 2 -->
+        <rect x="0" y="38" width="504" height="30" rx="6" fill="#081220" stroke="#1e293b"/>
+        <text x="10" y="57" fill="#22d3ee" font-weight="700">[EVASION] </text>
+        <text x="94" y="57" fill="#e2e8f0">Matrix winner: wrong-seq-sni (score 0.96)</text>
+
+        <!-- Event 3 -->
+        <rect x="0" y="76" width="504" height="30" rx="6" fill="#081220" stroke="#1e293b"/>
+        <text x="10" y="95" fill="#fcd34d" font-weight="700">[DNS_POOL]</text>
+        <text x="94" y="95" fill="#e2e8f0">6/8 resolvers healthy · median RTT 34.2ms</text>
+
+        <!-- Event 4 -->
+        <rect x="0" y="114" width="504" height="30" rx="6" fill="#081220" stroke="#1e293b"/>
+        <text x="10" y="133" fill="#c4b5fd" font-weight="700">[MASQUE]  </text>
+        <text x="94" y="133" fill="#e2e8f0">QUIC v2 Initial 1280B · RFC 9298 ready</text>
+
+        <!-- Event 5 -->
+        <rect x="0" y="152" width="504" height="30" rx="6" fill="#081220" stroke="#1e293b"/>
+        <text x="10" y="171" fill="#34d399" font-weight="700">[SSE_TICK]</text>
+        <text x="94" y="171" fill="#94a3b8">interval=2000ms · ring=50 · total_runs=14</text>
+      </g>
+    </g>
+
+    <rect x="0.75" y="0.75" width="1198.5" height="468.5" rx="15.25" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+  </g>
+</svg>

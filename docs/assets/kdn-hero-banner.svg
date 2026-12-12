@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="50%" stop-color="#0b1324"/>
+      <stop offset="100%" stop-color="#07111f"/>
+    </linearGradient>
+    <radialGradient id="cyanGlow" cx="78%" cy="46%" r="42%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#060913" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emeraldGlow" cx="18%" cy="82%" r="36%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#060913" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="65%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#67e8f9"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="nodeLine1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="nodeLine2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.8"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.75" stroke-opacity="0.5"/>
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="1200" height="360" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Base Background -->
+    <rect width="1200" height="360" fill="url(#bgGrad)"/>
+    <rect width="1200" height="360" fill="url(#grid)"/>
+    <rect width="1200" height="360" fill="url(#cyanGlow)"/>
+    <rect width="1200" height="360" fill="url(#emeraldGlow)"/>
+
+    <!-- Right-side Covert Network Mesh Topology Visual -->
+    <g transform="translate(740, 32)">
+      <!-- Outer Radar Rings -->
+      <circle cx="230" cy="148" r="142" fill="none" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 6"/>
+      <circle cx="230" cy="148" r="98" fill="none" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="3 5"/>
+      <circle cx="230" cy="148" r="54" fill="none" stroke="#0e7490" stroke-width="1" stroke-opacity="0.6"/>
+
+      <!-- DPI Wall Barrier (subtle vertical dashed shield) -->
+      <line x1="175" y1="22" x2="175" y2="274" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="6 5" stroke-opacity="0.55"/>
+      <rect x="139" y="12" width="72" height="20" rx="4" fill="#1f1221" stroke="#f43f5e" stroke-opacity="0.5" stroke-width="1"/>
+      <text x="175" y="25" text-anchor="middle" fill="#fda4af" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600">DPI / NIN</text>
+
+      <!-- Multi-Route Covert Paths bypassing DPI Wall -->
+      <path d="M 32 148 C 95 62, 165 44, 240 62 C 300 76, 350 96, 404 148" fill="none" stroke="url(#nodeLine1)" stroke-width="2.2"/>
+      <path d="M 32 148 C 102 108, 160 112, 230 148 C 296 182, 344 176, 404 148" fill="none" stroke="url(#nodeLine2)" stroke-width="2" stroke-dasharray="7 4"/>
+      <path d="M 32 148 C 95 232, 175 246, 255 228 C 315 214, 358 188, 404 148" fill="none" stroke="#10b981" stroke-width="2" stroke-opacity="0.75"/>
+
+      <!-- Animated-style Packet Pulses -->
+      <circle cx="118" cy="79" r="3.5" fill="#22d3ee" filter="url(#glow)"/>
+      <circle cx="255" cy="66" r="3.5" fill="#10b981" filter="url(#glow)"/>
+      <circle cx="148" cy="222" r="3.5" fill="#34d399" filter="url(#glow)"/>
+      <circle cx="298" cy="171" r="3" fill="#f59e0b" filter="url(#glow)"/>
+
+      <!-- Carrier Mini-Tags along Routes -->
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600">
+        <rect x="208" y="42" width="96" height="21" rx="5" fill="#0b192c" stroke="#22d3ee" stroke-width="1" stroke-opacity="0.75"/>
+        <text x="256" y="56" text-anchor="middle" fill="#67e8f9">QUIC / MASQUE</text>
+
+        <rect x="202" y="136" width="84" height="21" rx="5" fill="#13162c" stroke="#8b5cf6" stroke-width="1" stroke-opacity="0.75"/>
+        <text x="244" y="150" text-anchor="middle" fill="#c4b5fd">FakeHTTP/TLS</text>
+
+        <rect x="210" y="222" width="102" height="21" rx="5" fill="#081f1b" stroke="#10b981" stroke-width="1" stroke-opacity="0.75"/>
+        <text x="261" y="236" text-anchor="middle" fill="#6ee7b7">VayDNS / Mesh</text>
+      </g>
+
+      <!-- Source Node (Client + Local AI) -->
+      <circle cx="32" cy="148" r="24" fill="#0c1a2e" stroke="#22d3ee" stroke-width="2" filter="url(#glow)"/>
+      <circle cx="32" cy="148" r="14" fill="#082f49"/>
+      <text x="32" y="152" text-anchor="middle" fill="#67e8f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">KDN</text>
+      <text x="32" y="187" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="600">AGENT / CLIENT</text>
+
+      <!-- Destination Node (Exit / Open Net) -->
+      <circle cx="404" cy="148" r="24" fill="#08221e" stroke="#10b981" stroke-width="2" filter="url(#glow)"/>
+      <circle cx="404" cy="148" r="14" fill="#064e3b"/>
+      <text x="404" y="152" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">EXIT</text>
+      <text x="404" y="187" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="600">OPEN INTERNET</text>
+    </g>
+
+    <!-- Left Content Block -->
+    <g transform="translate(56, 48)">
+      <!-- Top Status Pill -->
+      <rect x="0" y="0" width="232" height="28" rx="14" fill="#0c1e35" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1"/>
+      <circle cx="16" cy="14" r="4.5" fill="#10b981" filter="url(#glow)"/>
+      <text x="29" y="18" fill="#67e8f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.6">RELEASE v1.7.0 · LIVE</text>
+
+      <!-- Main Title -->
+      <text x="0" y="90" fill="url(#titleGrad)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.2">PROJECT KDN</text>
+
+      <!-- Accent Divider -->
+      <rect x="0" y="106" width="260" height="3.5" rx="2" fill="url(#accentLine)"/>
+
+      <!-- Subtitle -->
+      <text x="0" y="142" fill="#e2e8f0" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="600">Kinetic Darknet &amp; National Blackout Bypass Engine</text>
+
+      <!-- Description -->
+      <text x="0" y="172" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14">Agent-drivable covert carriers, zero-fingerprint Noise+ChaCha20 crypto, DPI</text>
+      <text x="0" y="193" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14">evasion, off-grid DTN mesh &amp; kernel hooks for Windows, Linux &amp; Rooted Android.</text>
+
+      <!-- Capability Badges Row -->
+      <g transform="translate(0, 224)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">
+        <rect x="0" y="0" width="142" height="30" rx="8" fill="#0d1b2a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
+        <text x="71" y="19" text-anchor="middle" fill="#7dd3fc">8 Covert Carriers</text>
+
+        <rect x="152" y="0" width="136" height="30" rx="8" fill="#0d1f1c" stroke="#10b981" stroke-opacity="0.45" stroke-width="1"/>
+        <text x="220" y="19" text-anchor="middle" fill="#6ee7b7">16 Local AI MCPs</text>
+
+        <rect x="298" y="0" width="150" height="30" rx="8" fill="#171429" stroke="#8b5cf6" stroke-opacity="0.5" stroke-width="1"/>
+        <text x="373" y="19" text-anchor="middle" fill="#c4b5fd">Telemetry v3 SSE</text>
+
+        <rect x="458" y="0" width="152" height="30" rx="8" fill="#1f180d" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1"/>
+        <text x="534" y="19" text-anchor="middle" fill="#fcd34d">Win · Linux · Root</text>
+      </g>
+    </g>
+
+    <!-- Subtle Frame Border -->
+    <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="17.25" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+  </g>
+</svg>

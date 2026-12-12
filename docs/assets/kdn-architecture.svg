@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540">
+  <defs>
+    <linearGradient id="archBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="100%" stop-color="#0c1322"/>
+    </linearGradient>
+    <linearGradient id="layerCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0b2239"/>
+      <stop offset="100%" stop-color="#0d1b2d"/>
+    </linearGradient>
+    <linearGradient id="layerViolet" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#191333"/>
+      <stop offset="100%" stop-color="#11162a"/>
+    </linearGradient>
+    <linearGradient id="layerEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#08241e"/>
+      <stop offset="100%" stop-color="#0b1a22"/>
+    </linearGradient>
+    <linearGradient id="layerAmber" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22190c"/>
+      <stop offset="100%" stop-color="#151524"/>
+    </linearGradient>
+    <pattern id="archGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#1e293b" stroke-width="0.6" stroke-opacity="0.45"/>
+    </pattern>
+    <clipPath id="archClip">
+      <rect x="0" y="0" width="1200" height="540" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#archClip)">
+    <rect width="1200" height="540" fill="url(#archBg)"/>
+    <rect width="1200" height="540" fill="url(#archGrid)"/>
+
+    <!-- Header Bar -->
+    <text x="36" y="38" fill="#f8fafc" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" letter-spacing="0.3">PROJECT KDN · 4-LAYER PROTOCOL &amp; AGENT ARCHITECTURE</text>
+    <text x="1164" y="38" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">kdn v1.7.0 · ZERO-MAGIC WIRE STACK</text>
+    <line x1="36" y1="52" x2="1164" y2="52" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- LAYER 1: CONTROL & APPLICATION PROXIES -->
+    <g transform="translate(36, 68)">
+      <rect x="0" y="0" width="1128" height="92" rx="12" fill="url(#layerCyan)" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.2"/>
+      <rect x="14" y="12" width="174" height="22" rx="6" fill="#082f49" stroke="#22d3ee" stroke-opacity="0.6"/>
+      <text x="101" y="27" text-anchor="middle" fill="#67e8f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">L1 · APPS &amp; AI CONTROL</text>
+
+      <!-- 4 Cards in Layer 1 -->
+      <g transform="translate(14, 42)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+        <rect x="0" y="0" width="266" height="38" rx="8" fill="#081221" stroke="#1e3a5f"/>
+        <text x="14" y="16" fill="#e2e8f0" font-size="12" font-weight="700">SOCKS5 &amp; HTTP CONNECT</text>
+        <text x="14" y="31" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">kdn/apps/proxies.py · :1080 / :8118</text>
+
+        <rect x="278" y="0" width="266" height="38" rx="8" fill="#081221" stroke="#1e3a5f"/>
+        <text x="292" y="16" fill="#e2e8f0" font-size="12" font-weight="700">KDN-SSH &amp; Chunked SFTP</text>
+        <text x="292" y="31" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">SHA-256 resumable transfers</text>
+
+        <rect x="556" y="0" width="266" height="38" rx="8" fill="#081221" stroke="#1e3a5f"/>
+        <text x="570" y="16" fill="#e2e8f0" font-size="12" font-weight="700">Local AI MCP &amp; Agent SDK</text>
+        <text x="570" y="31" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">16 JSON-RPC 2.0 tools · Autonomous</text>
+
+        <rect x="834" y="0" width="266" height="38" rx="8" fill="#081221" stroke="#1e3a5f"/>
+        <text x="848" y="16" fill="#e2e8f0" font-size="12" font-weight="700">GUI Workbench Telemetry v3</text>
+        <text x="848" y="31" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="10">FastAPI + Live SSE stream · :7337</text>
+      </g>
+    </g>
+
+    <!-- Connectors L1 -> L2 -->
+    <g stroke="#22d3ee" stroke-width="1.6" stroke-opacity="0.7">
+      <line x1="220" y1="160" x2="220" y2="180"/>
+      <line x1="600" y1="160" x2="600" y2="180"/>
+      <line x1="980" y1="160" x2="980" y2="180"/>
+    </g>
+    <polygon points="215,178 225,178 220,185" fill="#22d3ee"/>
+    <polygon points="595,178 605,178 600,185" fill="#22d3ee"/>
+    <polygon points="975,178 985,178 980,185" fill="#22d3ee"/>
+
+    <!-- LAYER 2: CRYPTO, MUX & MULTI-ROUTE BONDING -->
+    <g transform="translate(36, 186)">
+      <rect x="0" y="0" width="1128" height="92" rx="12" fill="url(#layerViolet)" stroke="#8b5cf6" stroke-opacity="0.5" stroke-width="1.2"/>
+      <rect x="14" y="12" width="224" height="22" rx="6" fill="#2e1065" stroke="#8b5cf6" stroke-opacity="0.7"/>
+      <text x="126" y="27" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">L2 · CRYPTO, MUX &amp; BONDING</text>
+
+      <g transform="translate(14, 42)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+        <rect x="0" y="0" width="358" height="38" rx="8" fill="#0d0e1f" stroke="#4c1d95"/>
+        <text x="14" y="16" fill="#e2e8f0" font-size="12" font-weight="700">Zero-Fingerprint Noise_NK+PSK Crypto</text>
+        <text x="14" y="31" fill="#a78bfa" font-family="ui-monospace, Menlo, monospace" font-size="10">X25519 · HKDF-SHA256 · ChaCha20-Poly1305</text>
+
+        <rect x="371" y="0" width="358" height="38" rx="8" fill="#0d0e1f" stroke="#4c1d95"/>
+        <text x="385" y="16" fill="#e2e8f0" font-size="12" font-weight="700">KDNMux + Selective-Repeat ARQ</text>
+        <text x="385" y="31" fill="#a78bfa" font-family="ui-monospace, Menlo, monospace" font-size="10">128-pkt anti-replay · Zero static magic</text>
+
+        <rect x="742" y="0" width="358" height="38" rx="8" fill="#0d0e1f" stroke="#4c1d95"/>
+        <text x="756" y="16" fill="#e2e8f0" font-size="12" font-weight="700">MultiRouteBonder &amp; Autopsy Router</text>
+        <text x="756" y="31" fill="#a78bfa" font-family="ui-monospace, Menlo, monospace" font-size="10">Auto failover · WDRR striping · Playbook</text>
+      </g>
+    </g>
+
+    <!-- Connectors L2 -> L3 -->
+    <g stroke="#8b5cf6" stroke-width="1.6" stroke-opacity="0.7">
+      <line x1="160" y1="278" x2="160" y2="298"/>
+      <line x1="453" y1="278" x2="453" y2="298"/>
+      <line x1="747" y1="278" x2="747" y2="298"/>
+      <line x1="1040" y1="278" x2="1040" y2="298"/>
+    </g>
+    <polygon points="155,296 165,296 160,303" fill="#8b5cf6"/>
+    <polygon points="448,296 458,296 453,303" fill="#8b5cf6"/>
+    <polygon points="742,296 752,296 747,303" fill="#8b5cf6"/>
+    <polygon points="1035,296 1045,296 1040,303" fill="#8b5cf6"/>
+
+    <!-- LAYER 3: 8 COVERT CARRIERS (2 ROWS OF 4) -->
+    <g transform="translate(36, 304)">
+      <rect x="0" y="0" width="1128" height="122" rx="12" fill="url(#layerEmerald)" stroke="#10b981" stroke-opacity="0.48" stroke-width="1.2"/>
+      <rect x="14" y="10" width="188" height="22" rx="6" fill="#064e3b" stroke="#10b981" stroke-opacity="0.65"/>
+      <text x="108" y="25" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">L3 · 8 COVERT CARRIERS</text>
+
+      <!-- Row 1 of Carriers -->
+      <g transform="translate(14, 38)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+        <rect x="0" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="12" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">KDN-FakeHTTP</text>
+        <text x="12" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Domestic CDN Host Mimicry + Decoy</text>
+
+        <rect x="278" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="290" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">KDN-DNS (DNSTT + VayDNS)</text>
+        <text x="290" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">101B clamp · TXT/AAAA · WDRR pool</text>
+
+        <rect x="556" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="568" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">KDN-SplitHTTP &amp; TLS</text>
+        <text x="568" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Asymmetric SSE + Frag ClientHello</text>
+
+        <rect x="834" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="846" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">QUIC v1/v2 &amp; MASQUE</text>
+        <text x="846" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">RFC 9298 CONNECT-UDP · DCID rotate</text>
+      </g>
+
+      <!-- Row 2 of Carriers -->
+      <g transform="translate(14, 79)" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+        <rect x="0" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="12" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">AmneziaWG Obfuscated UDP</text>
+        <text x="12" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Jc/Jmin/Jmax junk · H1-H4 headers</text>
+
+        <rect x="278" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="290" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">KDN-gRPC (HTTP/2)</text>
+        <text x="290" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Bi-directional gRPC stream framing</text>
+
+        <rect x="556" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="568" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">StegoICMP Echo Tunnel</text>
+        <text x="568" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Covert Type 8/0 payload encoding</text>
+
+        <rect x="834" y="0" width="266" height="34" rx="7" fill="#061717" stroke="#065f46"/>
+        <text x="846" y="14" fill="#ecfdf5" font-size="11.5" font-weight="700">KDN-Mesh + DTN Spool</text>
+        <text x="846" y="27" fill="#6ee7b7" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Off-grid LAN / Wi-Fi Direct / ADB</text>
+      </g>
+    </g>
+
+    <!-- Connectors L3 -> L4 -->
+    <g stroke="#10b981" stroke-width="1.6" stroke-opacity="0.7">
+      <line x1="318" y1="426" x2="318" y2="444"/>
+      <line x1="882" y1="426" x2="882" y2="444"/>
+    </g>
+    <polygon points="313,442 323,442 318,449" fill="#10b981"/>
+    <polygon points="877,442 887,442 882,449" fill="#10b981"/>
+
+    <!-- LAYER 4: DPI EVASION & OS KERNEL DRIVERS -->
+    <g transform="translate(36, 450)">
+      <rect x="0" y="0" width="554" height="72" rx="12" fill="url(#layerAmber)" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.2"/>
+      <text x="16" y="22" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">L4A · DPI EVASION &amp; RECONNAISSANCE</text>
+      <text x="16" y="42" fill="#e2e8f0" font-family="ui-sans-serif, Segoe UI, sans-serif" font-size="11.5" font-weight="600">Wrong-SEQ SNI Spoof · TLS 0x16 Split · 6-Strategy Evasion Matrix</text>
+      <text x="16" y="59" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="10">Zero-Root SNI Scanner · Adaptive Domestic DNS Benchmarker</text>
+
+      <rect x="574" y="0" width="554" height="72" rx="12" fill="url(#layerAmber)" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.2"/>
+      <text x="590" y="22" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">L4B · OS KERNEL HOOKS (WIN · LINUX · ROOTED ANDROID)</text>
+      <text x="590" y="42" fill="#e2e8f0" font-family="ui-sans-serif, Segoe UI, sans-serif" font-size="11.5" font-weight="600">Linux nftables + Chinvat · Windows WinDivert L3/L4 + NRPT</text>
+      <text x="590" y="59" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="10">Rooted Android su · Magisk/KernelSU · netd fwmark · Hotspot Repeater</text>
+    </g>
+
+    <rect x="0.75" y="0.75" width="1198.5" height="538.5" rx="15.25" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+  </g>
+</svg>

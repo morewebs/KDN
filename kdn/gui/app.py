@@ -1,0 +1,44 @@
+"""KDN Local Experimentation GUI Backend (`kdn.gui.app`)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict
+
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from kdn import __version__
+from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
+
+
+app = FastAPI(title="Project KDN Workbench", version=__version__)
+_mcp = KDNMCPServer()
+STATIC_HTML = Path(__file__).parent / "static" / "index.html"
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index() -> HTMLResponse:
+    if STATIC_HTML.exists():
+        return HTMLResponse(STATIC_HTML.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>Project KDN Workbench</h1><p>Static UI not found.</p>")
+
+
+@app.get("/api/tools")
+async def list_tools() -> JSONResponse:
+    return JSONResponse({"version": __version__, "tools": TOOLS_SCHEMA})
+
+
+@app.post("/api/mcp/rpc")
+async def mcp_rpc(payload: Dict[str, Any]) -> JSONResponse:
+    resp = await _mcp.handle_jsonrpc(payload)
+    return JSONResponse(resp or {"status": "accepted"})
+
+
+@app.post("/api/tool/{tool_name}")
+async def run_tool(tool_name: str, args: Dict[str, Any]) -> JSONResponse:
+    try:
+        res = await _mcp.dispatch_tool(tool_name, args)
+        return JSONResponse({"ok": True, "result": res})
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)

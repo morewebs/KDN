@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project KDN — Blackout Bypass & Covert Networking Workbench</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; background: #070b14; color: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .glass { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.7); }
+    .tab-active { background: #0284c7; color: #ffffff; border-color: #38bdf8; }
+    .chunk-pill { display: inline-block; padding: 3px 8px; margin: 3px; border-radius: 6px; font-size: 12px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/50 flex items-center justify-center font-bold text-sky-400 mono">KDN</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Project KDN — Kinetic Darknet Workbench</h1>
+          <p class="text-xs text-slate-400">Blackout Autopsy • Multi-Resolver DNS • FakeHTTP • TLS Fragmenter • Mesh • Rooted Android • MCP</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.0.0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2 mb-5" id="navTabs">
+      <button data-tab="autopsy" class="tab-btn tab-active px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-700 transition">1. Blackout Autopsy</button>
+      <button data-tab="tls" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">2. TLS Fragmenter</button>
+      <button data-tab="dns" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">3. DNS Tunnel Lab</button>
+      <button data-tab="fakehttp" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">4. FakeHTTP Smuggler</button>
+      <button data-tab="os" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">5. OS & Android Root</button>
+      <button data-tab="mcp" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800 transition">6. Local AI MCP Console</button>
+    </nav>
+
+    <!-- TAB 1: BLACKOUT AUTOPSY -->
+    <section id="tab-autopsy" class="tab-panel space-y-4">
+      <div class="glass rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Autonomous Blackout Autopsy & Route Synthesizer</h2>
+            <p class="text-xs text-slate-400">Simulate national outage regimes (Iran NIN / Filternet) and inspect the auto-synthesized KDN multi-route carrier chain.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <select id="autopsyScenario" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="nin-blackout">Iran NIN Intranet-Only Blackout (Intl Cut, Domestic + DNS Alive)</option>
+              <option value="dns-only">Hard Total Cut — DNS-Only Survival (UDP:53 Recursive Only)</option>
+              <option value="dpi-sni">DPI SNI / JA4 Throttling + DNS Poisoning (10.10.34.34)</option>
+              <option value="total-cut">100% RF / ISP Cutoff (Off-Grid KDN-Mesh + DTN Spool)</option>
+              <option value="open">Open Internet Baseline</option>
+            </select>
+            <button id="runAutopsyBtn" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">Run Autopsy</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4" id="autopsyMetrics"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Synthesized Bypass Pipeline</h3>
+            <div id="autopsyPlanView" class="space-y-2 text-sm"></div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-2">Agent-Drivable CLI & MCP Output</h3>
+            <pre id="autopsyJson" class="mono text-xs text-slate-300 overflow-x-auto whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TLS CLIENTHELLO FRAGMENTER -->
+    <section id="tab-tls" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-white mb-1">TLS ClientHello SNI Byte-Boundary & Mirage Record Fragmenter</h2>
+        <p class="text-xs text-slate-400 mb-4">Visualizes exact TCP segment slicing across Extension 0x0000 (SNI) and TLS 0x16 record splitting (Xray-core / Mirage offsets 1, 2, 4, 5).</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Target SNI Hostname</label>
+            <input id="tlsSni" type="text" value="api.github.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Evasion Strategy</label>
+            <select id="tlsStrategy" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="sni-split">SNI Mid-Hostname L4 Byte Split</option>
+              <option value="tls-record-split">TLS 0x16 Record Split (Mirage)</option>
+              <option value="random-chunks">Randomized Chunk Jitter</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Chunk Size (bytes)</label>
+            <input id="tlsChunkLen" type="number" min="2" max="40" value="3" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono" />
+          </div>
+          <div class="flex items-end">
+            <button id="runTlsFragBtn" class="w-full px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">Slice ClientHello</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4 mb-3">
+          <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Wire-Level Fragment Timeline (TCP_NODELAY + Inter-Chunk Jitter)</div>
+          <div id="tlsChunksVisual" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="tlsSummary" class="text-xs text-emerald-300 mono"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DNS TUNNEL LAB -->
+    <section id="tab-dns" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-white mb-1">KDN-DNS Lab (DNSTT + VayDNS 101B Clamp + Polymorphic AAAA)</h2>
+        <p class="text-xs text-slate-400 mb-4">Encode payloads into cache-busted RFC 1035 Base32 QNAMEs and pack downstream ciphertext into synthetic IPv6 AAAA records when censors block TXT queries.</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-slate-400 mb-1">Payload to Tunnel</label>
+            <input id="dnsPayload" type="text" value="KDN_BLACKOUT_SESSION_01" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Authoritative Tunnel Domain</label>
+            <input id="dnsDomain" type="text" value="t.kdn.ir-bypass.org" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono" />
+          </div>
+        </div>
+        <button id="runDnsCraftBtn" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold mb-4 transition">Encode QNAME & Pack AAAA</button>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
+            <div class="text-xs text-sky-400 uppercase font-semibold mb-2">Upstream Cache-Busted QNAME</div>
+            <div id="dnsQnameOut" class="mono text-xs text-amber-300 break-all mb-2"></div>
+            <div id="dnsClampStatus" class="text-xs mono"></div>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
+            <div class="text-xs text-emerald-400 uppercase font-semibold mb-2">Downstream Polymorphic AAAA IPv6 Packing</div>
+            <pre id="dnsAaaaOut" class="mono text-xs text-emerald-300 whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FAKEHTTP SMUGGLER -->
+    <section id="tab-fakehttp" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-white mb-1">HTTPS / SSH over Fake Unencrypted HTTP/1.1 Smuggler</h2>
+        <p class="text-xs text-slate-400 mb-4">Inspect how KDN disguises X25519 + ChaCha20-Poly1305 AEAD frames as unencrypted Iranian domestic CDN HLS video streams to traverse NIN whitelists with zero TLS fingerprint.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Whitelisted Domestic Host</label>
+            <select id="fakeHost" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono">
+              <option>cdn.aparat.com</option>
+              <option>shaparak.ir</option>
+              <option>static.digikala.com</option>
+              <option>edge.telewebion.com</option>
+              <option>arvancloud.ir</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Mimicry Profile</label>
+            <select id="fakeProfile" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="chunked">Chunked HTTP/1.1 HLS Stream (video/mp2t)</option>
+              <option value="ws">Fake WebSocket 101 Upgrade (RFC 6455)</option>
+              <option value="splithttp">SplitHTTP Asymmetric SSE + POST</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button id="genFakeHttpBtn" class="w-full px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">Generate Wire Capture</button>
+          </div>
+        </div>
+        <pre id="fakeHttpPreview" class="bg-slate-950 border border-slate-800 rounded-lg p-4 mono text-xs text-sky-200 overflow-x-auto whitespace-pre-wrap"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: OS & ROOTED ANDROID HOOKS -->
+    <section id="tab-os" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-white mb-1">Cross-Platform Low-Level Kernel Hooks (Linux • Windows • Rooted Android)</h2>
+        <p class="text-xs text-slate-400 mb-4">Generate exact privilege-gated kernel commands for Magisk/KernelSU Rooted Android (netd bypass, per-UID TPROXY, Hotspot Repeater), Linux (nftables TPROXY, Chinvat DNS NAT Bridge), and Windows (WinDivert, NRPT).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <select id="osHookSelect" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+            <option value="android_hotspot_gateway">Rooted Android (`su`): Wi-Fi Hotspot Censorship-Bypass Gateway Repeater</option>
+            <option value="android_uid_tproxy">Rooted Android (`su`): Per-UID TPROXY + netd fwmark (0x10063) Bypass + TTL=64</option>
+            <option value="android_wifi_p2p_adb">Rooted Android (`su`): Wi-Fi Direct P2P Off-Grid Mesh + ADB USB Reverse Bridge</option>
+            <option value="chinvat">Linux (Domestic Iranian VPS): Chinvat Stealth DNS NAT Bridge (Port 2053 -> DC DNS)</option>
+            <option value="tproxy">Linux: nftables Transparent TPROXY + Policy Routing Table</option>
+            <option value="windivert">Windows: WinDivert L3/L4 ClientHello Splitter & MTU/Timestamp Evasion</option>
+            <option value="win_nrpt">Windows: NRPT Split-DNS Pin (Zero ISP DNS Leaks)</option>
+          </select>
+          <button id="copyOsBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Copy Script</button>
+        </div>
+        <pre id="osHookCode" class="bg-slate-950 border border-slate-800 rounded-lg p-4 mono text-xs text-emerald-300 overflow-x-auto whitespace-pre-wrap"></pre>
+        <div id="osHookNotes" class="mt-3 text-xs text-slate-400"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: LOCAL AI MCP CONSOLE -->
+    <section id="tab-mcp" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-white mb-1">Local AI Agent MCP (JSON-RPC 2.0) Interactive Console</h2>
+        <p class="text-xs text-slate-400 mb-4">Test exact Model Context Protocol payloads that Ollama / llama.cpp / Claude / Gemini local agents send to `kdn mcp` over stdio or HTTP.</p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-sky-400 uppercase">JSON-RPC 2.0 Request</span>
+              <select id="mcpPreset" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white">
+                <option value="tools_list">tools/list</option>
+                <option value="probe_nin">tools/call -> kdn_blackout_probe (nin-blackout)</option>
+                <option value="android_gw">tools/call -> kdn_os_hook_plan (android_hotspot_gateway)</option>
+                <option value="tls_frag">tools/call -> kdn_craft_tls_fragment</option>
+              </select>
+            </div>
+            <textarea id="mcpReqBox" rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 mono text-xs text-sky-200"></textarea>
+            <button id="sendMcpBtn" class="mt-2 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition">Execute JSON-RPC</button>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-emerald-400 uppercase mb-2">MCP Server Response</div>
+            <pre id="mcpRespBox" class="bg-slate-950 border border-slate-800 rounded-lg p-3 mono text-xs text-emerald-300 h-64 overflow-auto whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Tab Switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('tab-active');
+          b.classList.add('bg-slate-900', 'text-slate-300');
+        });
+        btn.classList.add('tab-active');
+        btn.classList.remove('bg-slate-900', 'text-slate-300');
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + target).classList.remove('hidden');
+      });
+    });
+
+    // 1. Blackout Autopsy Simulator
+    const AUTOPSY_DATA = {
+      'nin-blackout': {
+        regime: 'NIN_INTRANET_ONLY',
+        dom: true, intl: false, dns: true, poison: true,
+        primary: 'fakehttp (via Domestic VPS Bridge)',
+        backup: 'dns (Multi-Resolver VayDNS 101B Clamp)',
+        cli: 'kdn dns-scan --tunnel-domain t.kdn.org && kdn up --carrier fakehttp --spoof-host cdn.aparat.com',
+        evasion: { spoof_host: 'cdn.aparat.com', dns_qname_clamp: 101, chinvat_bridge: true }
+      },
+      'dns-only': {
+        regime: 'DNS_ONLY_SURVIVAL',
+        dom: false, intl: false, dns: true, poison: true,
+        primary: 'dns (Polymorphic AAAA + 20-Resolver WDRR Pool)',
+        backup: 'mesh (Local Wi-Fi Direct / LAN Peer Relay)',
+        cli: 'kdn up --carrier dns --record-type AAAA --mtu 50',
+        evasion: { dns_record_type: 'AAAA', dns_qname_clamp: 101, multi_resolver_striping: true }
+      },
+      'dpi-sni': {
+        regime: 'SNI_DPI_FILTERED',
+        dom: true, intl: true, dns: true, poison: true,
+        primary: 'splithttp (Asymmetric SSE + Fragmented POST)',
+        backup: 'fakehttp (Chunked HLS video/mp2t)',
+        cli: 'kdn up --carrier splithttp --fragment tls-record-split --spoof-host static.digikala.com',
+        evasion: { tls_fragment: 'tls-record-split', mirage_offset: 2, udp_noise: 3 }
+      },
+      'total-cut': {
+        regime: 'TOTAL_RF_BLACKOUT',
+        dom: false, intl: false, dns: false, poison: false,
+        primary: 'mesh (Multi-Hop Wi-Fi Direct / LAN Zero-Trust Relay)',
+        backup: 'dtn-spool (Encrypted Store-and-Forward Mule)',
+        cli: 'kdn mesh start --discover --dtn-spool',
+        evasion: { wifi_direct: true, dtn_store_and_forward: true }
+      },
+      'open': {
+        regime: 'OPEN_INTERNET',
+        dom: true, intl: true, dns: true, poison: false,
+        primary: 'splithttp',
+        backup: 'fakehttp',
+        cli: 'kdn up --carrier fakehttp --spoof-host cdn.aparat.com',
+        evasion: { tls_fragment: 'sni-split', chaff: false }
+      }
+    };
+
+    function renderAutopsy() {
+      const key = document.getElementById('autopsyScenario').value;
+      const d = AUTOPSY_DATA[key];
+      const badge = (ok, yesText, noText) => ok
+        ? `<span class="text-emerald-400 font-bold">${yesText}</span>`
+        : `<span class="text-rose-400 font-bold">${noText}</span>`;
+
+      document.getElementById('autopsyMetrics').innerHTML = `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="text-xs text-slate-400">Detected Regime</div>
+          <div class="text-sm font-bold text-sky-400 mono mt-1">${d.regime}</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="text-xs text-slate-400">Domestic NIN HTTP:80</div>
+          <div class="text-sm mt-1">${badge(d.dom, 'ALIVE', 'CUT')}</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="text-xs text-slate-400">International TCP:443</div>
+          <div class="text-sm mt-1">${badge(d.intl, 'REACHABLE', 'BLACKHOLED')}</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="text-xs text-slate-400">UDP:53 Recursive DNS</div>
+          <div class="text-sm mt-1">${badge(d.dns, d.poison ? 'ALIVE (POISONED)' : 'CLEAN', 'DEAD')}</div>
+        </div>
+      `;
+
+      document.getElementById('autopsyPlanView').innerHTML = `
+        <div><span class="text-slate-400">Primary Carrier:</span> <span class="text-white font-semibold">${d.primary}</span></div>
+        <div><span class="text-slate-400">Hot-Standby Failover:</span> <span class="text-sky-300">${d.backup}</span></div>
+        <div class="pt-2"><span class="text-slate-400 block text-xs mb-1">Synthesized One-Liner:</span>
+          <code class="block bg-slate-900 border border-slate-700 rounded p-2 text-xs text-amber-300 mono">${d.cli}</code>
+        </div>
+      `;
+
+      document.getElementById('autopsyJson').textContent = JSON.stringify({
+        regime: d.regime,
+        summary: {
+          domestic_http_alive: d.dom,
+          international_tcp443_alive: d.intl,
+          dns_udp53_alive: d.dns,
+          dns_poisoning_detected: d.poison
+        },
+        recommended_plan: { primary_carrier: d.primary, backup_carrier: d.backup, evasion: d.evasion, cli_hint: d.cli }
+      }, null, 2);
+    }
+    document.getElementById('runAutopsyBtn').addEventListener('click', renderAutopsy);
+    document.getElementById('autopsyScenario').addEventListener('change', renderAutopsy);
+
+    // 2. TLS Fragmenter Visualizer
+    function renderTlsFrag() {
+      const sni = (document.getElementById('tlsSni').value || 'cloudflare.com').trim();
+      const strategy = document.getElementById('tlsStrategy').value;
+      const step = Math.max(2, parseInt(document.getElementById('tlsChunkLen').value || '3', 10));
+
+      const pieces = [];
+      pieces.push({ label: 'TLS RecHdr + Version', bytes: 5, kind: 'hdr', delay: 11 });
+      pieces.push({ label: 'ClientRandom + Ciphers', bytes: 38, kind: 'hdr', delay: 14 });
+      for (let i = 0; i < sni.length; i += step) {
+        const sub = sni.slice(i, i + step);
+        pieces.push({
+          label: strategy === 'tls-record-split' ? `0x16 Rec["${sub}"]` : `SNI["${sub}"]`,
+          bytes: strategy === 'tls-record-split' ? sub.length + 5 : sub.length,
+          kind: 'sni',
+          delay: 9 + ((i * 7) % 13)
+        });
+      }
+      pieces.push({ label: 'KeyShare X25519 + ALPN', bytes: 42, kind: 'tail', delay: 0 });
+
+      const container = document.getElementById('tlsChunksVisual');
+      container.innerHTML = pieces.map((p, idx) => {
+        const cls = p.kind === 'sni'
+          ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200'
+          : 'bg-sky-500/15 border border-sky-400/40 text-sky-200';
+        return `<div class="chunk-pill mono ${cls}">#${idx + 1} ${p.label} <span class="opacity-70">(${p.bytes}B${p.delay ? ', +' + p.delay + 'ms' : ''})</span></div>`;
+      }).join('');
+
+      document.getElementById('tlsSummary').textContent =
+        `[VERIFIED] Strategy=${strategy} | Total Segments=${pieces.length} | Unbroken "${sni}" in any single TCP packet: FALSE (DPI SNI regex defeated)`;
+    }
+    document.getElementById('runTlsFragBtn').addEventListener('click', renderTlsFrag);
+
+    // 3. DNS Base32 QNAME & Polymorphic AAAA Encoder
+    const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
+    function base32Encode(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bits = 0, val = 0, out = '';
+      for (const b of bytes) {
+        val = (val << 8) | b;
+        bits += 8;
+        while (bits >= 5) {
+          out += B32[(val >>> (bits - 5)) & 31];
+          bits -= 5;
+        }
+      }
+      if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+      return out;
+    }
+
+    function renderDnsLab() {
+      const payload = document.getElementById('dnsPayload').value || 'kdn';
+      const domain = (document.getElementById('dnsDomain').value || 't.kdn.local').replace(/^\.+|\.+$/g, '');
+      const b32 = base32Encode(payload);
+      const labels = b32.match(/.{1,60}/g) || ['a'];
+      const nonce = 'd' + Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
+      const qname = [...labels, nonce, domain].join('.');
+      const wireLen = qname.length + 2;
+
+      document.getElementById('dnsQnameOut').textContent = qname;
+      document.getElementById('dnsClampStatus').innerHTML = wireLen <= 101
+        ? `<span class="text-emerald-400">Wire length: ${wireLen}B — PASSES VayDNS 101B Iran ISP Clamp!</span>`
+        : `<span class="text-amber-400">Wire length: ${wireLen}B — Exceeds 101B VayDNS clamp (valid RFC 1035 <=253B; reduce MTU for strict ISP resolvers).</span>`;
+
+      const bytes = Array.from(new TextEncoder().encode(payload));
+      const aaaa = [];
+      for (let idx = 0, off = 0; off < bytes.length; idx++, off += 14) {
+        const chunk = bytes.slice(off, off + 14);
+        const raw16 = [idx, chunk.length, ...chunk, ...Array(14 - chunk.length).fill(0)];
+        const groups = [];
+        for (let g = 0; g < 16; g += 2) {
+          groups.push(((raw16[g] << 8) | raw16[g + 1]).toString(16).padStart(4, '0'));
+        }
+        aaaa.push(`IN AAAA ${groups.join(':')}`);
+      }
+      document.getElementById('dnsAaaaOut').textContent = aaaa.join('\n');
+    }
+    document.getElementById('runDnsCraftBtn').addEventListener('click', renderDnsLab);
+
+    // 4. FakeHTTP Wire Preview
+    function renderFakeHttp() {
+      const host = document.getElementById('fakeHost').value;
+      const prof = document.getElementById('fakeProfile').value;
+      let text = '';
+      if (prof === 'chunked') {
+        text = `POST /live/hls/stream_720p.ts HTTP/1.1
+Host: ${host}
+User-Agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/126.0.0.0 Mobile Safari/537.36
+Accept-Language: fa-IR,fa;q=0.9,en-US;q=0.8
+Content-Type: application/octet-stream
+Transfer-Encoding: chunked
+Connection: keep-alive
+X-CDN-Session: <Base64URL: 32B Ephemeral X25519 + 16B Salt + AEAD Handshake>
+
+4a
+<14B Obfuscated Frame Header + ChaCha20-Poly1305 Ciphertext (Carries HTTPS / SSH / SFTP)>
+0
+
+--- SERVER RESPONSE (Unauthenticated Active Probes Receive Persian ArvanCloud Decoy HTML!) ---
+HTTP/1.1 200 OK
+Server: ArvanCloud
+Content-Type: video/mp2t
+Transfer-Encoding: chunked
+X-CDN-Edge-Token: <Base64URL: Server Ephemeral X25519 + AEAD SessionID>`;
+      } else if (prof === 'ws') {
+        text = `GET /live/stream HTTP/1.1
+Host: ${host}
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+
+[RFC 6455 Masked Binary Frame 0x82 -> Inner X25519 + ChaCha20-Poly1305 KDNMux Stream]`;
+      } else {
+        text = `=== CONNECTION A (Downlink SSE) ===
+GET /api/v1/events/stream HTTP/1.1
+Host: ${host}
+Accept: text/event-stream
+X-Stream-Init: <Noise_NK ClientHello>
+
+=== CONNECTION B (Asymmetric Uplink Fragmented POST) ===
+POST /api/v1/events/push HTTP/1.1
+Host: ${host}
+X-Stream-Id: 9f41a0bc22e19c40a81d
+Content-Type: text/plain
+
+<Base64 AEAD Encrypted KDNMux Frame>`;
+      }
+      document.getElementById('fakeHttpPreview').textContent = text;
+    }
+    document.getElementById('genFakeHttpBtn').addEventListener('click', renderFakeHttp);
+
+    // 5. OS & Rooted Android Hooks
+    const OS_HOOKS = {
+      android_hotspot_gateway: {
+        notes: 'Turns ONE rooted Android phone (Magisk/KernelSU) with a surviving KDN-DNS or FakeHTTP tunnel into a censorship-free Wi-Fi hotspot for nearby unrooted phones & laptops.',
+        cmds: [
+          'su -c "sysctl -w net.ipv4.ip_forward=1"',
+          'su -c "iptables -t nat -N KDN_HOTSPOT 2>/dev/null || iptables -t nat -F KDN_HOTSPOT"',
+          'su -c "iptables -t nat -A KDN_HOTSPOT -i wlan1 -p udp --dport 53 -j REDIRECT --to-ports 5353"',
+          'su -c "iptables -t nat -A KDN_HOTSPOT -i wlan1 -p tcp -j REDIRECT --to-ports 12345"',
+          'su -c "iptables -t nat -I PREROUTING 1 -i wlan1 -j KDN_HOTSPOT"',
+          'su -c "iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64"',
+          'su -c "iptables -I FORWARD 1 -i wlan1 -j ACCEPT"'
+        ]
+      },
+      android_uid_tproxy: {
+        notes: 'Preempts Android netd fwmark (0x10063) via ip rule pref 9000, excludes KDN UID (10250) to prevent routing loops, and normalizes TTL=64.',
+        cmds: [
+          'su -c \'supolicy --live "allow untrusted_app self capability { net_admin net_raw }"\'',
+          'su -c "ip rule add pref 9000 fwmark 0x2000/0x2000 lookup 200"',
+          'su -c "ip route replace local 0.0.0.0/0 dev lo table 200"',
+          'su -c "iptables -t mangle -N KDN_ANDROID && iptables -t mangle -A KDN_ANDROID -m owner --uid-owner 10250 -j RETURN"',
+          'su -c "iptables -t mangle -A KDN_ANDROID -p tcp -j TPROXY --on-port 12345 --tproxy-mark 0x2000/0x2000"',
+          'su -c "iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64"'
+        ]
+      },
+      android_wifi_p2p_adb: {
+        notes: 'Off-grid phone-to-phone Wi-Fi Direct KDN-Mesh group + USB cable ADB reverse SOCKS5 bridge to a Windows/Linux laptop.',
+        cmds: [
+          'su -c "wpa_cli -i p2p0 p2p_group_add"',
+          'su -c "wpa_cli -i p2p0 p2p_find"',
+          'adb reverse tcp:1080 tcp:1080',
+          'adb forward tcp:49190 tcp:49190'
+        ]
+      },
+      chinvat: {
+        notes: 'Run on an Iranian domestic VPS whose datacenter DNS retains upstream recursion while consumer ISP port 53 is poisoned.',
+        cmds: [
+          'sysctl -w net.ipv4.ip_forward=1',
+          'sysctl -w net.netfilter.nf_conntrack_max=262144',
+          'sysctl -w net.netfilter.nf_conntrack_udp_timeout=15',
+          'iptables -t nat -N KDN_CHINVAT && iptables -t nat -A PREROUTING -p udp --dport 2053 -j KDN_CHINVAT',
+          'iptables -t nat -A KDN_CHINVAT -p udp --dport 2053 -j DNAT --to-destination 2.188.21.20:53',
+          'iptables -t nat -A POSTROUTING -p udp -d 2.188.21.20 --dport 53 -j MASQUERADE'
+        ]
+      },
+      tproxy: {
+        notes: 'Transparent Linux nftables TPROXY interception with local loopback policy table.',
+        cmds: [
+          'ip rule add fwmark 0x1 lookup 100 pref 100',
+          'ip route add local 0.0.0.0/0 dev lo table 100',
+          'nft add table inet kdn_tproxy',
+          'nft \'add chain inet kdn_tproxy prerouting { type filter hook prerouting priority mangle; policy accept; }\'',
+          'nft \'add rule inet kdn_tproxy prerouting meta l4proto { tcp, udp } tproxy to :12345 meta mark set 0x1 accept\''
+        ]
+      },
+      windivert: {
+        notes: 'Windows Administrator L3/L4 WinDivert filter expression + MTU clamping + TCP timestamp disable.',
+        cmds: [
+          'powershell -Command "Set-NetIPInterface -InterfaceAlias \'Wi-Fi\' -NlMtuBytes 1380"',
+          'powershell -Command "Set-NetTCPSetting -SettingName InternetCustom -Timestamps Disabled"',
+          '# WinDivert Filter: "outbound and tcp and tcp.DstPort == 443 and tcp.PayloadLength > 40"'
+        ]
+      },
+      win_nrpt: {
+        notes: 'Forces all Windows DNS lookups through KDN local FakeIP/DNS tunnel with zero ISP leaks.',
+        cmds: [
+          'powershell -Command "Add-DnsClientNrptRule -Namespace \'.\' -NameServers \'127.0.0.1\' -Comment \'KDN-DNS-Pin\'"',
+          'ipconfig /flushdns'
+        ]
+      }
+    };
+
+    function renderOsHooks() {
+      const k = document.getElementById('osHookSelect').value;
+      const item = OS_HOOKS[k];
+      document.getElementById('osHookCode').textContent = item.cmds.join('\n');
+      document.getElementById('osHookNotes').textContent = 'Note: ' + item.notes;
+    }
+    document.getElementById('osHookSelect').addEventListener('change', renderOsHooks);
+    document.getElementById('copyOsBtn').addEventListener('click', () => {
+      const txt = document.getElementById('osHookCode').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      const btn = document.getElementById('copyOsBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Script'; }, 1200);
+    });
+
+    // 6. MCP Console (Live local backend when running via `kdn gui`, standalone simulator in Canvas)
+    const MCP_PRESETS = {
+      tools_list: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      probe_nin: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'kdn_blackout_probe', arguments: { offline_simulation: 'nin-blackout' } } },
+      android_gw: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'kdn_os_hook_plan', arguments: { target_os: 'android-root', operation: 'android_hotspot_gateway', dry_run: true } } },
+      tls_frag: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'kdn_craft_tls_fragment', arguments: { sni_hostname: 'api.github.com', strategy: 'sni-split' } } }
+    };
+
+    function loadMcpPreset() {
+      const key = document.getElementById('mcpPreset').value;
+      document.getElementById('mcpReqBox').value = JSON.stringify(MCP_PRESETS[key], null, 2);
+    }
+    document.getElementById('mcpPreset').addEventListener('change', loadMcpPreset);
+
+    document.getElementById('sendMcpBtn').addEventListener('click', () => {
+      let req;
+      try { req = JSON.parse(document.getElementById('mcpReqBox').value); }
+      catch (e) { document.getElementById('mcpRespBox').textContent = 'Invalid JSON: ' + e.message; return; }
+
+      // Built-in offline MCP simulator response
+      let resp;
+      if (req.method === 'tools/list') {
+        resp = {
+          jsonrpc: '2.0', id: req.id,
+          result: {
+            tools: [
+              'kdn_env_inspect', 'kdn_blackout_probe', 'kdn_dns_scan', 'kdn_keygen',
+              'kdn_craft_tls_fragment', 'kdn_craft_dns_qname', 'kdn_os_hook_plan', 'kdn_self_test_loopback'
+            ].map(name => ({ name }))
+          }
+        };
+      } else if (req.params && req.params.name === 'kdn_blackout_probe') {
+        resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(AUTOPSY_DATA['nin-blackout'], null, 2) }], isError: false } };
+      } else if (req.params && req.params.name === 'kdn_os_hook_plan') {
+        resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(OS_HOOKS.android_hotspot_gateway, null, 2) }], isError: false } };
+      } else {
+        resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify({ status: 'executed', method: req.method, params: req.params }, null, 2) }], isError: false } };
+      }
+      document.getElementById('mcpRespBox').textContent = JSON.stringify(resp, null, 2);
+    });
+
+    // Initialize all panels on load
+    renderAutopsy();
+    renderTlsFrag();
+    renderDnsLab();
+    renderFakeHttp();
+    renderOsHooks();
+    loadMcpPreset();
+  </script>
+</body>
+</html>

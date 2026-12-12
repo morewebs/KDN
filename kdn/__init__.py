@@ -9,5 +9,5 @@ multi-hop mesh relay, live GUI Telemetry v3 workbench, and OS packet hook
 engine for Linux, Windows, and Rooted Android.
 """
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 __engine_name__ = "KDN-Core"

@@ -1,4 +1,12 @@
-from .android_magisk import MagiskModuleConfig, build_magisk_module_files, write_magisk_module
+from .android_magisk import (
+    REQUIRED_MAGISK_ZIP_ENTRIES,
+    MagiskModuleConfig,
+    build_flashable_magisk_tree,
+    build_magisk_module_files,
+    package_magisk_zip,
+    verify_magisk_zip,
+    write_magisk_module,
+)
 from .android_netd import (
     AndroidRouteTableInfo,
     build_exact_fwmark_bypass_commands,
@@ -36,8 +44,10 @@ __all__ = [
     "CommandPlan",
     "LinuxPlatformDriver",
     "MagiskModuleConfig",
+    "REQUIRED_MAGISK_ZIP_ENTRIES",
     "WindowsPlatformDriver",
     "build_exact_fwmark_bypass_commands",
+    "build_flashable_magisk_tree",
     "build_ipv4_tcp_packet",
     "build_magisk_module_files",
     "detect_active_egress_table",
@@ -48,10 +58,12 @@ __all__ = [
     "generate_windivert_ps1_script",
     "ipv4_checksum",
     "normalize_fwmark_32bit",
+    "package_magisk_zip",
     "parse_android_ip_rule_tables",
     "parse_hotspot_arp_neighbors",
     "resolve_termux_ca_bundle",
     "slice_ipv4_tcp_client_hello",
     "tcp_checksum",
+    "verify_magisk_zip",
     "write_magisk_module",
 ]

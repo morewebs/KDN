@@ -31,7 +31,11 @@ from kdn import __engine_name__, __version__
 from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
-from kdn.router.live_runtime import FailoverEventBus, run_live_failover_loopback_test
+from kdn.router.live_runtime import (
+    FailoverEventBus,
+    run_live_dns_striping_failover_test,
+    run_live_failover_loopback_test,
+)
 from kdn.probe import (
     ALL_BENCH_CARRIERS,
     AdaptiveDNSBenchmarker,
@@ -557,6 +561,27 @@ async def run_live_failover_test_route(req: Optional[LiveFailoverTestRequest] = 
             "passed": out.get("passed", False),
             "initial_carrier": out.get("initial_carrier"),
             "failover_carrier": out.get("failover_carrier"),
+            "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.post("/runtime/dns-failover-test")
+async def run_live_dns_failover_test_route(req: Optional[LiveFailoverTestRequest] = None) -> JSONResponse:
+    """Execute 3-tier FakeHTTP -> Striped Multi-Resolver DNS (TXT) -> AAAA + Chinvat failover test."""
+    params = req or LiveFailoverTestRequest(payload_bytes=256)
+    out = await run_live_dns_striping_failover_test(
+        payload_bytes=params.payload_bytes,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "live_dns_striping_failover",
+        {
+            "passed": out.get("passed", False),
+            "striped_resolvers_used": out.get("striped_resolvers_used", 0),
+            "active_dns_record_type": out.get("active_dns_record_type"),
             "switch_count": out.get("switch_count", 0),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },

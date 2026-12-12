@@ -442,6 +442,21 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_dns_striping_failover",
+        "description": (
+            "Run a live 3-tier blackout survival loopback test: FakeHTTP primary -> "
+            "multi-resolver striped KDN-DNS (TXT across 2 local relays) -> polymorphic "
+            "AAAA IPv6 record packing + Chinvat stealth DNS NAT relay promotion, "
+            "verifying zero-drop encrypted continuity and FailoverEventBus events."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload_bytes": {"type": "integer", "default": 256},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -876,6 +891,13 @@ class KDNMCPServer:
 
             return await run_live_failover_loopback_test(
                 payload_bytes=int(args.get("payload_bytes", 512))
+            )
+
+        if name == "kdn_live_dns_striping_failover":
+            from ..router.live_runtime import run_live_dns_striping_failover_test
+
+            return await run_live_dns_striping_failover_test(
+                payload_bytes=int(args.get("payload_bytes", 256))
             )
 
         if name == "kdn_self_test_loopback":

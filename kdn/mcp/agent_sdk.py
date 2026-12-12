@@ -488,3 +488,13 @@ class AutonomousBlackoutAgent:
             "kdn_live_failover_test",
             {"payload_bytes": payload_bytes},
         )
+
+    async def verify_dns_striping_failover(
+        self,
+        payload_bytes: int = 256,
+    ) -> Dict[str, Any]:
+        """Run live 3-tier FakeHTTP -> Striped Multi-Resolver DNS (TXT) -> AAAA + Chinvat test via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_live_dns_striping_failover",
+            {"payload_bytes": payload_bytes},
+        )

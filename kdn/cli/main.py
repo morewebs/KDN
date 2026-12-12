@@ -274,6 +274,20 @@ def cmd_server(
     asyncio.run(_run())
 
 
+def _parse_host_port_list(items: Tuple[str, ...], default_port: int = 53) -> List[Tuple[str, int]]:
+    out: List[Tuple[str, int]] = []
+    for raw in items:
+        s = raw.strip()
+        if not s:
+            continue
+        if ":" in s:
+            h, p = s.rsplit(":", 1)
+            out.append((h.strip(), int(p)))
+        else:
+            out.append((s, default_port))
+    return out
+
+
 def _build_carrier_client(
     carrier: str,
     remote_host: str,
@@ -281,14 +295,29 @@ def _build_carrier_client(
     pub: bytes,
     spoof_host: str,
     tunnel_domain: str,
+    dns_resolvers: Optional[List[Tuple[str, int]]] = None,
+    chinvat_relays: Optional[List[Tuple[str, int]]] = None,
+    dns_record_type: str = "TXT",
+    auto_aaaa_fallback: bool = True,
 ):
     if carrier == "fakehttp":
         return FakeHTTPCarrierClient(
             FakeHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
         )
     if carrier == "dns":
+        res_list: List[Tuple[str, int]] = [(remote_host, remote_port)]
+        for ip, port in (dns_resolvers or []):
+            if (ip, port) not in res_list:
+                res_list.append((ip, port))
         return DNSCarrierClient(
-            DNSCarrierConfig(tunnel_domain=tunnel_domain, resolvers=[(remote_host, remote_port)]), pub
+            DNSCarrierConfig(
+                tunnel_domain=tunnel_domain,
+                resolvers=res_list,
+                chinvat_resolvers=list(chinvat_relays or []),
+                record_type=dns_record_type,
+                auto_aaaa_fallback=auto_aaaa_fallback,
+            ),
+            pub,
         )
     if carrier == "amnezia-udp":
         return AmneziaUDPCarrierClient(
@@ -317,6 +346,10 @@ def _build_carrier_client(
 @click.option("--failover-policy", type=click.Choice(["failover", "fastest", "stealth"]), default="failover")
 @click.option("--probe-interval", default=5.0, type=float, help="Health-probe interval in seconds when --auto-failover is enabled.")
 @click.option("--failure-threshold", default=2, type=int, help="Consecutive misses before tripping a carrier circuit breaker.")
+@click.option("--dns-resolver", "dns_resolvers", multiple=True, help="Additional recursive DNS resolver 'ip[:port]' for VayDNS multi-resolver striping.")
+@click.option("--chinvat-relay", "chinvat_relays", multiple=True, help="Standby Chinvat domestic stealth DNS NAT relay 'ip[:port]' (e.g., vps:2053).")
+@click.option("--dns-record-type", type=click.Choice(["TXT", "AAAA"]), default="TXT", help="Initial DNS downstream record encoding.")
+@click.option("--auto-aaaa-fallback/--no-auto-aaaa-fallback", default=True, help="Auto-downgrade TXT -> polymorphic AAAA when ISP blocks TXT.")
 def cmd_up(
     carrier: str,
     remote_host: str,
@@ -331,15 +364,30 @@ def cmd_up(
     failover_policy: str,
     probe_interval: float,
     failure_threshold: int,
+    dns_resolvers: tuple,
+    chinvat_relays: tuple,
+    dns_record_type: str,
+    auto_aaaa_fallback: bool,
 ) -> None:
     """Connect to a KDN Exit Server and expose local SOCKS5 + HTTP CONNECT proxies (with optional --auto-failover)."""
     from ..router import BackupCarrierSpec, FailoverDaemonConfig, LiveFailoverRuntime
 
     pub = bytes.fromhex(server_pubkey)
+    parsed_dns_resolvers = _parse_host_port_list(dns_resolvers, default_port=53)
+    parsed_chinvat_relays = _parse_host_port_list(chinvat_relays, default_port=2053)
 
     async def _run() -> None:
         primary_client = _build_carrier_client(
-            carrier, remote_host, remote_port, pub, spoof_host, tunnel_domain
+            carrier,
+            remote_host,
+            remote_port,
+            pub,
+            spoof_host,
+            tunnel_domain,
+            dns_resolvers=parsed_dns_resolvers,
+            chinvat_relays=parsed_chinvat_relays,
+            dns_record_type=dns_record_type,
+            auto_aaaa_fallback=auto_aaaa_fallback,
         )
         primary_sess = await primary_client.connect()
 
@@ -348,7 +396,16 @@ def cmd_up(
             for raw_spec in backup_carriers:
                 spec = BackupCarrierSpec.parse(raw_spec, default_host=remote_host)
                 b_cli = _build_carrier_client(
-                    spec.carrier, spec.host, spec.port, pub, spoof_host, tunnel_domain
+                    spec.carrier,
+                    spec.host,
+                    spec.port,
+                    pub,
+                    spoof_host,
+                    tunnel_domain,
+                    dns_resolvers=parsed_dns_resolvers,
+                    chinvat_relays=parsed_chinvat_relays,
+                    dns_record_type=dns_record_type,
+                    auto_aaaa_fallback=auto_aaaa_fallback,
                 )
                 b_sess = await b_cli.connect()
                 sessions.append((spec.carrier, b_sess))
@@ -891,6 +948,17 @@ def cmd_live_failover_test(ctx: click.Context, payload_bytes: int) -> None:
 
     out = asyncio.run(run_live_failover_loopback_test(payload_bytes=payload_bytes))
     _emit(out, ctx.obj["json"], title="KDN Live Failover Runtime Verification")
+
+
+@cli.command("dns-failover-test")
+@click.option("--payload-bytes", default=256, type=int, help="Encrypted echo payload size in bytes.")
+@click.pass_context
+def cmd_dns_failover_test(ctx: click.Context, payload_bytes: int) -> None:
+    """Run 3-tier blackout survival test: FakeHTTP -> Striped Multi-Resolver DNS (TXT) -> Polymorphic AAAA + Chinvat."""
+    from ..router import run_live_dns_striping_failover_test
+
+    out = asyncio.run(run_live_dns_striping_failover_test(payload_bytes=payload_bytes))
+    _emit(out, ctx.obj["json"], title="KDN Live DNS Striping & Chinvat Failover Verification")
 
 
 if __name__ == "__main__":

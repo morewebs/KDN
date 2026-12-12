@@ -293,6 +293,38 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_synthesize_sidecar",
+        "description": (
+            "Synthesize ready-to-run Xray-core (VLESS + REALITY + XHTTP / XTLS-Vision) "
+            "and sing-box client/server JSON configs, authentic RFC 7748 X25519 REALITY "
+            "keypairs, and shareable vless:// URIs for Windows, Linux, and Rooted Android."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "server_host": {"type": "string", "default": "203.0.113.10"},
+                "server_port": {"type": "integer", "default": 443},
+                "sni": {"type": "string", "default": "www.microsoft.com"},
+                "mode": {
+                    "type": "string",
+                    "enum": ["reality-xhttp", "reality-vision", "singbox-reality"],
+                    "default": "reality-xhttp",
+                },
+                "fingerprint": {"type": "string", "default": "chrome"},
+                "xhttp_mode": {
+                    "type": "string",
+                    "enum": ["auto", "packet-up", "stream-up", "stream-one"],
+                    "default": "packet-up",
+                },
+                "enable_tls_fragment": {"type": "boolean", "default": True},
+                "enable_tun": {"type": "boolean", "default": False},
+                "iran_direct_bypass": {"type": "boolean", "default": True},
+                "seed": {"type": "string"},
+                "include_server": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -630,6 +662,33 @@ class KDNMCPServer:
                 burst_count=int(args.get("burst_count", 6)),
             )
             return plan.to_dict()
+
+        if name == "kdn_synthesize_sidecar":
+            from ..carriers.xray_bridge import (
+                SidecarProfile,
+                XraySingboxBridge,
+                generate_reality_identity,
+            )
+
+            profile = SidecarProfile(
+                server_host=str(args.get("server_host", "203.0.113.10")),
+                server_port=int(args.get("server_port", 443)),
+                sni=str(args.get("sni", "www.microsoft.com")),
+                mode=str(args.get("mode", "reality-xhttp")),
+                fingerprint=str(args.get("fingerprint", "chrome")),
+                xhttp_mode=str(args.get("xhttp_mode", "packet-up")),
+                enable_tls_fragment=bool(args.get("enable_tls_fragment", True)),
+                enable_tun=bool(args.get("enable_tun", False)),
+                iran_direct_bypass=bool(args.get("iran_direct_bypass", True)),
+            )
+            seed = args.get("seed")
+            ident = generate_reality_identity(seed=str(seed) if seed else None)
+            bundle = XraySingboxBridge.synthesize_bundle(
+                profile=profile,
+                identity=ident,
+                include_server=bool(args.get("include_server", True)),
+            )
+            return bundle.to_dict()
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

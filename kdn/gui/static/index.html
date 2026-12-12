@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.7.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.8.0</span>
       </div>
     </div>
   </header>
@@ -245,6 +245,7 @@
             <button id="runLiveMatrixBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Run Evasion Matrix</button>
             <button id="runLiveMasqueBtn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">Craft QUIC v2 MASQUE</button>
             <button id="runLivePlaybookBtn" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">Run AI Playbook</button>
+          <button id="runSidecarSynthBtn" class="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">Synth Xray / sing-box</button>
           </div>
         </div>
 
@@ -255,7 +256,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v1.7.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v1.8.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -275,7 +276,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v1.7.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v1.8.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -721,7 +722,8 @@ Content-Type: text/plain
           const payload = JSON.parse(ev.data);
           updateTelemetryCards(payload);
           document.getElementById('liveHistoryLog').textContent =
-            `[SSE #${payload.seq}] ${new Date(payload.timestamp * 1000).toISOString()}\n` +
+            `[SSE #${payload.seq}] ${new Date(payload.timestamp * 1000).toISOString()}
+` +
             JSON.stringify(payload.telemetry_summary, null, 2);
         });
         sseSource.onerror = () => {
@@ -807,6 +809,24 @@ Content-Type: text/plain
         const data = await resp.json();
         document.getElementById('liveBenchBars').innerHTML = '';
         out.textContent = JSON.stringify(data, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runSidecarSynthBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Synthesizing Xray-core (REALITY+XHTTP) & sing-box bundle...';
+      try {
+        const resp = await fetch('/api/v2/sidecar/synth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'reality-xhttp', sni: 'www.microsoft.com', enable_tls_fragment: true })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({ mode: data.mode, vless_uri: data.vless_uri, validation: data.validation, launch_commands: data.launch_commands }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {
         out.textContent = 'Live backend unavailable: ' + e.message;

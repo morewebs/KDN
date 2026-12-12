@@ -22,6 +22,7 @@ _CARRIER_TO_BENCH_MAP: Dict[str, str] = {
     "fakehttp": "fakehttp",
     "splithttp": "splithttp",
     "amnezia-udp": "amnezia-udp",
+    "quic-masque": "quic-masque",
     "dns-txt": "dns-txt",
     "dns-aaaa": "dns-aaaa",
     "mesh-3hop": "mesh-3hop",
@@ -268,3 +269,85 @@ class AutonomousBlackoutAgent:
             "benchmark": bench_result,
             "ready_commands": ready_commands,
         }
+
+    async def craft_quic_masque(
+        self,
+        quic_version: str = "v2",
+        authority: str = "cloudflare-dns.com",
+        target_host: str = "1.1.1.1",
+        target_port: int = 443,
+        grease_capsules: bool = True,
+    ) -> Dict[str, Any]:
+        """Craft and inspect a QUIC v1/v2 + RFC 9298 MASQUE CONNECT-UDP datagram via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_craft_quic_masque",
+            {
+                "quic_version": quic_version,
+                "authority": authority,
+                "target_host": target_host,
+                "target_port": target_port,
+                "grease_capsules": grease_capsules,
+            },
+        )
+
+    async def scan_snis(
+        self,
+        target_host: str,
+        target_port: int = 443,
+        candidates: Optional[List[str]] = None,
+        concurrency: int = 16,
+        timeout: float = 3.0,
+    ) -> Dict[str, Any]:
+        """Run the zero-root async fake_sni candidate scanner via MCP."""
+        args: Dict[str, Any] = {
+            "target_host": target_host,
+            "target_port": target_port,
+            "concurrency": concurrency,
+            "timeout": timeout,
+        }
+        if candidates is not None:
+            args["candidates"] = candidates
+        return await self._call_mcp_tool("kdn_scan_snis", args)
+
+    async def run_evasion_matrix(
+        self,
+        target: str = "simulation://iran-filternet",
+    ) -> Dict[str, Any]:
+        """Run KDN's Evasion Strategy Matrix benchmark via MCP."""
+        return await self._call_mcp_tool("kdn_evasion_matrix", {"target": target})
+
+    async def craft_sni_spoof(
+        self,
+        real_sni: str = "blocked.example.com",
+        fake_sni: str = "cdn.aparat.com",
+        mode: str = "wrong-seq",
+        profile: str = "firefox",
+    ) -> Dict[str, Any]:
+        """Craft wrong-SEQ / low-TTL / hybrid SNI-spoofed TCP segments via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_craft_sni_spoof",
+            {
+                "real_sni": real_sni,
+                "fake_sni": fake_sni,
+                "mode": mode,
+                "profile": profile,
+            },
+        )
+
+    async def android_netd_bypass(
+        self,
+        active_table: str = "wlan0",
+        fwmark: str = "0x2000",
+        pref: int = 8900,
+        nfqueue_num: int = 200,
+    ) -> Dict[str, Any]:
+        """Generate Rooted Android netd exact-fwmark bypass commands via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_android_netd_bypass",
+            {
+                "active_table": active_table,
+                "fwmark": fwmark,
+                "pref": pref,
+                "nfqueue_num": nfqueue_num,
+            },
+        )

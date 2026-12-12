@@ -28,6 +28,9 @@ from kdn.carriers import (
     FakeHTTPCarrierServer,
     FakeHTTPConfig,
     MeshNode,
+    QUICMasqueCarrierClient,
+    QUICMasqueCarrierServer,
+    QUICMasqueConfig,
     SplitHTTPCarrierClient,
     SplitHTTPCarrierServer,
     SplitHTTPConfig,
@@ -35,7 +38,7 @@ from kdn.carriers import (
 from kdn.crypto import KeyPair
 
 
-ALL_BENCH_CARRIERS = ("fakehttp", "splithttp", "amnezia-udp", "dns-txt", "dns-aaaa", "mesh-3hop")
+ALL_BENCH_CARRIERS = ("fakehttp", "splithttp", "amnezia-udp", "quic-masque", "dns-txt", "dns-aaaa", "mesh-3hop")
 
 
 class CarrierBenchmarkHarness:
@@ -56,6 +59,8 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_splithttp(payload_bytes))
             elif name == "amnezia-udp":
                 results.append(await cls._bench_amnezia_udp(payload_bytes))
+            elif name == "quic-masque":
+                results.append(await cls._bench_quic_masque(payload_bytes))
             elif name == "dns-txt":
                 results.append(await cls._bench_dns("TXT", min(payload_bytes, 256)))
             elif name == "dns-aaaa":
@@ -205,3 +210,28 @@ class CarrierBenchmarkHarness:
         finally:
             await relay.stop()
             await exit_node.stop()
+
+    @classmethod
+    async def _bench_quic_masque(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = QUICMasqueCarrierServer(
+            QUICMasqueConfig(host="127.0.0.1", port=0, quic_version="v2"),
+            kp,
+            disp.handle_stream,
+        )
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = QUICMasqueCarrierClient(
+                QUICMasqueConfig(host="127.0.0.1", port=srv.bound_port, quic_version="v2"),
+                kp.public_bytes,
+            )
+            sess = await cli.connect(timeout=5.0)
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("quic-masque", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()

@@ -203,9 +203,58 @@ class LiveFailoverRuntime:
         self._running: bool = False
         self.streams_opened: int = 0
         self.stream_failovers: int = 0
+        self._dns_clients: Dict[str, Any] = {}
+        for name, sess in self._sessions.items():
+            dns_cli = getattr(sess, "_dns_client", None)
+            if dns_cli is not None:
+                self._dns_clients[name] = dns_cli
+                dns_cli._on_dns_event = self._handle_dns_event
 
     def _handle_daemon_event(self, ev: FailoverEvent) -> None:
         self.event_bus.publish(ev)
+
+    def _handle_dns_event(self, event_type: str, details: Dict[str, Any]) -> None:
+        self.event_bus.publish(
+            {
+                "event_type": event_type,
+                "carrier": "dns",
+                "active_carrier": self.active_carrier,
+                "details": details,
+            }
+        )
+
+    def trigger_dns_aaaa_fallback(
+        self,
+        carrier_name: str = "dns",
+        reason: str = "txt_blocked_or_filtered",
+    ) -> Dict[str, Any]:
+        """Live-switch an attached DNS carrier session from TXT to polymorphic AAAA records."""
+        dns_cli = self._dns_clients.get(carrier_name.strip().lower())
+        if dns_cli is None:
+            raise KeyError(f"No live DNSCarrierClient attached for carrier '{carrier_name}'")
+        new_type = dns_cli.switch_record_type("AAAA", reason=reason)
+        return {
+            "carrier": carrier_name,
+            "active_record_type": new_type,
+            "dns_striping": dns_cli.striping_telemetry(),
+        }
+
+    def activate_chinvat_fallback(
+        self,
+        relays: Optional[List[Tuple[str, int]]] = None,
+        carrier_name: str = "dns",
+        reason: str = "isp_dns_poisoned",
+    ) -> Dict[str, Any]:
+        """Promote Chinvat domestic stealth DNS NAT relays on an attached live DNS carrier."""
+        dns_cli = self._dns_clients.get(carrier_name.strip().lower())
+        if dns_cli is None:
+            raise KeyError(f"No live DNSCarrierClient attached for carrier '{carrier_name}'")
+        res = dns_cli.activate_chinvat_fallback(relays=relays, reason=reason)
+        return {
+            "carrier": carrier_name,
+            **res,
+            "dns_striping": dns_cli.striping_telemetry(),
+        }
 
     @property
     def active_carrier(self) -> Optional[str]:
@@ -377,6 +426,10 @@ class LiveFailoverRuntime:
             "recovery_events": daemon_snap["recovery_events"],
             "circuits": daemon_snap["circuits"],
             "bonder": self.bonder.telemetry(),
+            "dns_striping": {
+                name: cli.striping_telemetry()
+                for name, cli in self._dns_clients.items()
+            },
             "recent_events": self.event_bus.recent(limit=25),
         }
 
@@ -484,3 +537,217 @@ async def run_live_failover_loopback_test(
             await runtime.stop(close_sessions=True)
         await fake_srv.stop()
         await amz_srv.stop()
+
+
+
+class _LocalUDPDNSRelay:
+    """Lightweight async UDP relay simulating a domestic recursive DNS or Chinvat stealth NAT bridge."""
+
+    def __init__(self, target_host: str, target_port: int, name: str = "relay") -> None:
+        self.target_host = target_host
+        self.target_port = target_port
+        self.name = name
+        self.bound_port: int = 0
+        self.queries_forwarded: int = 0
+        self._transport: Optional[asyncio.DatagramTransport] = None
+
+    async def start(self) -> None:
+        loop = asyncio.get_running_loop()
+        relay = self
+
+        class _RelayProto(asyncio.DatagramProtocol):
+            def datagram_received(self, data: bytes, addr: Tuple[str, int]) -> None:
+                relay.queries_forwarded += 1
+                asyncio.create_task(relay._forward(data, addr))
+
+        self._transport, _ = await loop.create_datagram_endpoint(
+            _RelayProto, local_addr=("127.0.0.1", 0)
+        )
+        sock = self._transport.get_extra_info("socket")
+        if sock:
+            self.bound_port = sock.getsockname()[1]
+
+    async def _forward(self, data: bytes, client_addr: Tuple[str, int]) -> None:
+        from kdn.carriers.dns_carrier import udp_dns_exchange
+
+        try:
+            resp = await udp_dns_exchange(self.target_host, self.target_port, data, timeout=2.0)
+            if self._transport is not None:
+                self._transport.sendto(resp, client_addr)
+        except Exception:
+            pass
+
+    async def stop(self) -> None:
+        if self._transport is not None:
+            self._transport.close()
+            self._transport = None
+
+
+async def run_live_dns_striping_failover_test(
+    payload_bytes: int = 256,
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    End-to-end 3-tier blackout survival verification over real encrypted loopback servers:
+      1. Primary `FakeHTTP` encrypted echo succeeds.
+      2. Primary `FakeHTTP` is severed -> `LiveFailoverRuntime` fails over to multi-resolver
+         striped `KDN-DNS` (`TXT`) across two live local UDP recursive relays.
+      3. `TXT` is downgraded live to polymorphic `AAAA` IPv6 record packing AND a Chinvat
+         stealth DNS NAT relay is activated -> encrypted echo succeeds over `AAAA` + Chinvat
+         with zero session drop, emitting `FAILOVER_SWITCH`, `DNS_RECORD_FALLBACK`, and
+         `CHINVAT_BRIDGE_ACTIVATED` onto `FailoverEventBus`.
+    """
+    from kdn.apps import KDNExitDispatcher
+    from kdn.carriers.dns_carrier import (
+        DNSCarrierClient,
+        DNSCarrierConfig,
+        DNSCarrierServer,
+    )
+    from kdn.carriers.fakehttp import (
+        FakeHTTPCarrierClient,
+        FakeHTTPCarrierServer,
+        FakeHTTPConfig,
+    )
+    from kdn.crypto import KeyPair
+
+    t_start = time.perf_counter()
+    kp = KeyPair.generate()
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+    bus = event_bus or FailoverEventBus()
+
+    fake_srv = FakeHTTPCarrierServer(
+        FakeHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream
+    )
+    dns_srv = DNSCarrierServer(
+        listen_host="127.0.0.1",
+        listen_port=0,
+        tunnel_domain="t.kdn.local",
+        server_keypair=kp,
+        stream_handler=dispatcher.handle_stream,
+    )
+    await fake_srv.start()
+    await dns_srv.start()
+
+    relay_a = _LocalUDPDNSRelay("127.0.0.1", dns_srv.bound_port, name="isp-resolver-a")
+    relay_b = _LocalUDPDNSRelay("127.0.0.1", dns_srv.bound_port, name="isp-resolver-b")
+    chinvat_relay = _LocalUDPDNSRelay("127.0.0.1", dns_srv.bound_port, name="chinvat-stealth-2053")
+    await relay_a.start()
+    await relay_b.start()
+    await chinvat_relay.start()
+
+    runtime: Optional[LiveFailoverRuntime] = None
+    try:
+        fake_cli = FakeHTTPCarrierClient(
+            FakeHTTPConfig(host="127.0.0.1", port=fake_srv.bound_port), kp.public_bytes
+        )
+        dns_cli = DNSCarrierClient(
+            DNSCarrierConfig(
+                tunnel_domain="t.kdn.local",
+                resolvers=[
+                    ("127.0.0.1", relay_a.bound_port),
+                    ("127.0.0.1", relay_b.bound_port),
+                ],
+                chinvat_resolvers=[("127.0.0.1", chinvat_relay.bound_port)],
+                record_type="TXT",
+                auto_aaaa_fallback=True,
+                mtu_payload=56,
+                poll_interval_ms=15,
+            ),
+            kp.public_bytes,
+        )
+        fake_sess = await fake_cli.connect()
+        dns_sess = await dns_cli.connect()
+
+        runtime = LiveFailoverRuntime(
+            sessions=[("fakehttp", fake_sess), ("dns", dns_sess)],
+            config=FailoverDaemonConfig(
+                policy="failover",
+                failure_threshold=1,
+                cooldown_sec=30.0,
+                hysteresis_min_dwell_sec=0.0,
+            ),
+            event_bus=bus,
+        )
+
+        # Tier 1: Primary FakeHTTP encrypted echo
+        initial_carrier = runtime.active_carrier
+        p1 = (b"KDN-TIER1-FAKEHTTP-" * ((payload_bytes // 19) + 1))[:payload_bytes]
+        s1 = await runtime.open_stream("subsys:echo", timeout=5.0)
+        await s1.write(p1)
+        e1 = await s1.readexactly(len(p1))
+        await s1.close()
+        tier1_ok = e1 == p1
+
+        # Tier 2: Cut FakeHTTP -> auto-failover to striped multi-resolver DNS (TXT)
+        await fake_sess.close()
+        runtime.inject_fault("fakehttp", reason="nin_blackout_http_cut", dpi_rst=True, close_session=True)
+        failover_carrier = runtime.active_carrier
+
+        p2 = (b"KDN-TIER2-DNS-TXT--" * ((payload_bytes // 19) + 1))[:payload_bytes]
+        s2 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s2.write(p2)
+        e2 = await s2.readexactly(len(p2))
+        await s2.close()
+        tier2_dns_txt_ok = e2 == p2
+        striped_resolvers_phase2 = dns_cli.pool.striped_count()
+
+        # Tier 3: Trigger TXT->AAAA polymorphic fallback + Chinvat stealth relay activation
+        runtime.trigger_dns_aaaa_fallback(reason="isp_txt_filter_detected")
+        chinvat_info = runtime.activate_chinvat_fallback(reason="isp_port53_poisoned")
+
+        p3 = (b"KDN-TIER3-AAAA-CHV-" * ((payload_bytes // 19) + 1))[:payload_bytes]
+        s3 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s3.write(p3)
+        e3 = await s3.readexactly(len(p3))
+        await s3.close()
+        tier3_aaaa_chinvat_ok = e3 == p3
+
+        snap = runtime.snapshot()
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+        passed = bool(
+            tier1_ok
+            and tier2_dns_txt_ok
+            and tier3_aaaa_chinvat_ok
+            and initial_carrier == "fakehttp"
+            and failover_carrier == "dns"
+            and striped_resolvers_phase2 >= 2
+            and chinvat_relay.queries_forwarded > 0
+            and dns_cli.active_record_type == "AAAA"
+            and dns_cli.chinvat_active
+        )
+        return {
+            "passed": passed,
+            "elapsed_ms": elapsed_ms,
+            "payload_bytes": payload_bytes,
+            "initial_carrier": initial_carrier,
+            "failover_carrier": failover_carrier,
+            "tier1_fakehttp_ok": tier1_ok,
+            "tier2_dns_txt_striped_ok": tier2_dns_txt_ok,
+            "tier3_dns_aaaa_chinvat_ok": tier3_aaaa_chinvat_ok,
+            "striped_resolvers_used": dns_cli.pool.striped_count(),
+            "relay_queries": {
+                "isp_resolver_a": relay_a.queries_forwarded,
+                "isp_resolver_b": relay_b.queries_forwarded,
+                "chinvat_stealth_relay": chinvat_relay.queries_forwarded,
+            },
+            "active_dns_record_type": dns_cli.active_record_type,
+            "chinvat_fallback": chinvat_info,
+            "switch_count": snap["switch_count"],
+            "events_published": bus.published_count,
+            "events": snap["recent_events"],
+            "dns_striping": snap["dns_striping"],
+            "cli_hint": (
+                "kdn up --carrier fakehttp --remote-host <EXIT_IP> --remote-port 8080 "
+                "--server-pubkey <PUBKEY> --auto-failover "
+                "--backup-carrier dns:<RESOLVER_1>:53 "
+                "--dns-resolver <RESOLVER_2>:53 --chinvat-relay <DOMESTIC_VPS>:2053"
+            ),
+        }
+    finally:
+        if runtime is not None:
+            await runtime.stop(close_sessions=True)
+        await relay_a.stop()
+        await relay_b.stop()
+        await chinvat_relay.stop()
+        await fake_srv.stop()
+        await dns_srv.stop()

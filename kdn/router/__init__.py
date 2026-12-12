@@ -16,6 +16,7 @@ from .live_runtime import (
     BackupCarrierSpec,
     FailoverEventBus,
     LiveFailoverRuntime,
+    run_live_dns_striping_failover_test,
     run_live_failover_loopback_test,
 )
 
@@ -36,5 +37,6 @@ __all__ = [
     "BackupCarrierSpec",
     "FailoverEventBus",
     "LiveFailoverRuntime",
+    "run_live_dns_striping_failover_test",
     "run_live_failover_loopback_test",
 ]

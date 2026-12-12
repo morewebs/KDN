@@ -3,5 +3,5 @@ Project KDN (Kinetic Darknet) — Agent-Drivable Low-Level Covert Networking Eng
 for National Blackout & Intranet-Only Censorship Survival.
 """
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __engine_name__ = "Project KDN"

@@ -134,6 +134,7 @@ class ResolverNode:
     supports_aaaa: bool = True
     edns_size: int = 1232
     healthy: bool = True
+    is_chinvat: bool = False
 
     @property
     def is_available(self) -> bool:
@@ -192,6 +193,46 @@ class DNSResolverPool:
         self._cursor = (self._cursor + 1) % max(1, len(pool_sorted))
         return chosen
 
+    def add_resolvers(
+        self,
+        resolvers: List[Tuple[str, int]],
+        is_chinvat: bool = False,
+    ) -> int:
+        """Dynamically register additional recursive or Chinvat stealth DNS relays."""
+        existing = {(r.ip, r.port) for r in self.resolvers}
+        added = 0
+        for ip, port in resolvers:
+            key = (ip, int(port))
+            if key not in existing:
+                self.resolvers.append(ResolverNode(ip=ip, port=int(port), is_chinvat=is_chinvat))
+                existing.add(key)
+                added += 1
+        return added
+
+    def activate_chinvat_relays(self, relays: List[Tuple[str, int]]) -> int:
+        """
+        Promote Chinvat domestic stealth DNS NAT relays (non-53 ports like :2053)
+        ahead of poisoned ISP resolvers by resetting their cooldowns and boosting priority.
+        """
+        added = self.add_resolvers(relays, is_chinvat=True)
+        relay_set = {(ip, int(port)) for ip, port in relays}
+        for r in self.resolvers:
+            if (r.ip, r.port) in relay_set:
+                r.is_chinvat = True
+                r.healthy = True
+                r.cooldown_until = 0.0
+                r.consecutive_failures = 0
+                r.ewma_rtt_ms = min(r.ewma_rtt_ms, 15.0)
+            else:
+                # Deprioritize poisoned/blocked ISP resolvers while keeping them for recovery
+                r.cooldown_until = max(r.cooldown_until, time.monotonic() + 15.0)
+        self._cursor = 0
+        return added
+
+    def striped_count(self) -> int:
+        """Return how many distinct resolvers have successfully served at least one query."""
+        return sum(1 for r in self.resolvers if r.success_count > 0)
+
     def summary(self) -> List[dict]:
         return [
             {
@@ -202,6 +243,7 @@ class DNSResolverPool:
                 "fail": r.fail_count,
                 "score": round(r.score, 2),
                 "healthy": r.healthy,
+                "is_chinvat": r.is_chinvat,
             }
             for r in self.resolvers
         ]
@@ -250,6 +292,9 @@ class DNSCarrierConfig:
     poll_interval_ms: int = 25
     max_inflight_queries: int = 8
     query_timeout_sec: float = 2.0
+    auto_aaaa_fallback: bool = True
+    txt_fallback_threshold: int = 3
+    chinvat_resolvers: List[Tuple[str, int]] = field(default_factory=list)
 
 
 class DNSCarrierClient(CarrierClient):
@@ -269,10 +314,81 @@ class DNSCarrierClient(CarrierClient):
         self.server_public_key = server_public_key
         self.carrier_id = carrier_id or f"dns-{secrets.token_hex(3)}"
         self.pool = DNSResolverPool([ResolverNode(ip=ip, port=port) for ip, port in config.resolvers])
+        self.active_record_type: str = config.record_type.upper()
+        self.txt_consecutive_failures: int = 0
+        self.aaaa_fallback_count: int = 0
+        self.chinvat_active: bool = False
+        self._on_dns_event: Optional[Callable[[str, Dict[str, object]], None]] = None
+
+    def switch_record_type(self, record_type: str, reason: str = "manual") -> str:
+        """Live-switch downstream RR encoding between TXT and polymorphic AAAA without dropping KDNMux."""
+        target = record_type.upper()
+        if target not in ("TXT", "AAAA"):
+            raise ValueError(f"Unsupported DNS record_type '{record_type}' (expected TXT or AAAA)")
+        prev = self.active_record_type
+        self.active_record_type = target
+        self.config.record_type = target
+        if prev != target:
+            if target == "AAAA":
+                self.aaaa_fallback_count += 1
+            if self._on_dns_event is not None:
+                self._on_dns_event(
+                    "DNS_RECORD_FALLBACK",
+                    {
+                        "from_record_type": prev,
+                        "to_record_type": target,
+                        "reason": reason,
+                        "tunnel_domain": self.config.tunnel_domain,
+                    },
+                )
+        return self.active_record_type
+
+    def activate_chinvat_fallback(
+        self,
+        relays: Optional[List[Tuple[str, int]]] = None,
+        reason: str = "dns_poisoning_or_isp_block",
+    ) -> Dict[str, object]:
+        """Promote Chinvat domestic stealth DNS NAT relays into the live striping pool."""
+        target_relays = list(relays) if relays else list(self.config.chinvat_resolvers)
+        if not target_relays:
+            return {"activated": False, "reason": "no_chinvat_relays_configured", "relays": []}
+        added = self.pool.activate_chinvat_relays(target_relays)
+        self.chinvat_active = True
+        info = {
+            "activated": True,
+            "added_count": added,
+            "relays": [f"{ip}:{port}" for ip, port in target_relays],
+            "reason": reason,
+            "active_record_type": self.active_record_type,
+        }
+        if self._on_dns_event is not None:
+            self._on_dns_event("CHINVAT_BRIDGE_ACTIVATED", info)
+        return info
+
+    def striping_telemetry(self) -> Dict[str, object]:
+        """Return live multi-resolver striping, TXT/AAAA, and Chinvat telemetry."""
+        return {
+            "carrier_id": self.carrier_id,
+            "tunnel_domain": self.config.tunnel_domain,
+            "active_record_type": self.active_record_type,
+            "auto_aaaa_fallback": self.config.auto_aaaa_fallback,
+            "aaaa_fallback_count": self.aaaa_fallback_count,
+            "chinvat_active": self.chinvat_active,
+            "total_resolvers": len(self.pool.resolvers),
+            "striped_resolvers_used": self.pool.striped_count(),
+            "resolvers": self.pool.summary(),
+        }
+
+    def _record_txt_failure_and_maybe_fallback(self) -> None:
+        if self.active_record_type == "TXT" and self.config.auto_aaaa_fallback:
+            self.txt_consecutive_failures += 1
+            if self.txt_consecutive_failures >= max(1, self.config.txt_fallback_threshold):
+                self.txt_consecutive_failures = 0
+                self.switch_record_type("AAAA", reason="auto_txt_blocked_polymorphic_aaaa_fallback")
 
     async def _dns_rpc(self, msg_type: str, payload: bytes) -> Optional[bytes]:
         qname = encode_qname(payload, self.config.tunnel_domain, msg_type=msg_type)
-        rdtype = dns.rdatatype.TXT if self.config.record_type.upper() == "TXT" else dns.rdatatype.AAAA
+        rdtype = dns.rdatatype.TXT if self.active_record_type == "TXT" else dns.rdatatype.AAAA
         q = dns.message.make_query(qname, rdtype, use_edns=0, payload=self.config.edns_payload)
         wire = q.to_wire()
 
@@ -283,8 +399,11 @@ class DNSCarrierClient(CarrierClient):
             resp = dns.message.from_wire(raw_resp)
             if resp.id != q.id or resp.rcode() != dns.rcode.NOERROR:
                 node.record_failure()
+                self._record_txt_failure_and_maybe_fallback()
                 return None
             node.record_success((time.monotonic() - t0) * 1000.0)
+            if rdtype == dns.rdatatype.TXT:
+                self.txt_consecutive_failures = 0
             if not resp.answer:
                 return b""
             if rdtype == dns.rdatatype.TXT:
@@ -307,6 +426,7 @@ class DNSCarrierClient(CarrierClient):
                 return unpack_aaaa_payload(addrs) if addrs else b""
         except Exception:
             node.record_failure()
+            self._record_txt_failure_and_maybe_fallback()
             return None
 
     async def connect(self) -> CarrierSession:
@@ -404,7 +524,7 @@ class DNSCarrierClient(CarrierClient):
             running = False
             pump_task.cancel()
 
-        return CarrierSession(
+        sess = CarrierSession(
             carrier_id=self.carrier_id,
             carrier_type=self.carrier_type,
             mux=mux,
@@ -412,6 +532,9 @@ class DNSCarrierClient(CarrierClient):
             metrics=metrics,
             close_cb=close_cb,
         )
+        # Attach live client handle for LiveFailoverRuntime multi-resolver & Chinvat telemetry
+        setattr(sess, "_dns_client", self)
+        return sess
 
 
 @dataclass

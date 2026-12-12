@@ -1,10 +1,7 @@
 """
-Project KDN (Kinetic Darknet & National Blackout Bypass Engine)
-===============================================================
-Cross-platform (Windows, Linux, Rooted Android) covert multi-route networking,
-DPI evasion, multi-resolver DNS tunneling, FakeHTTP smuggling, zero-trust mesh,
-and Local AI MCP control plane.
+Project KDN (Kinetic Darknet) — Agent-Drivable Low-Level Covert Networking Engine
+for National Blackout & Intranet-Only Censorship Survival.
 """
 
-__version__ = "2.1.0"
-__engine_name__ = "KDN-Core"
+__version__ = "2.2.0"
+__engine_name__ = "Project KDN"

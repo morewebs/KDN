@@ -12,6 +12,12 @@ from .failover_daemon import (
     SelfHealingFailoverDaemon,
     run_failover_drill,
 )
+from .live_runtime import (
+    BackupCarrierSpec,
+    FailoverEventBus,
+    LiveFailoverRuntime,
+    run_live_failover_loopback_test,
+)
 
 __all__ = [
     "MultiRouteBonder",
@@ -27,4 +33,8 @@ __all__ = [
     "FailoverEvent",
     "SelfHealingFailoverDaemon",
     "run_failover_drill",
+    "BackupCarrierSpec",
+    "FailoverEventBus",
+    "LiveFailoverRuntime",
+    "run_live_failover_loopback_test",
 ]

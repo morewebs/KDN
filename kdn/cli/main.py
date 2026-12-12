@@ -274,6 +274,35 @@ def cmd_server(
     asyncio.run(_run())
 
 
+def _build_carrier_client(
+    carrier: str,
+    remote_host: str,
+    remote_port: int,
+    pub: bytes,
+    spoof_host: str,
+    tunnel_domain: str,
+):
+    if carrier == "fakehttp":
+        return FakeHTTPCarrierClient(
+            FakeHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
+        )
+    if carrier == "dns":
+        return DNSCarrierClient(
+            DNSCarrierConfig(tunnel_domain=tunnel_domain, resolvers=[(remote_host, remote_port)]), pub
+        )
+    if carrier == "amnezia-udp":
+        return AmneziaUDPCarrierClient(
+            AmneziaUDPConfig(host=remote_host, port=remote_port), pub
+        )
+    if carrier == "quic-masque":
+        return QUICMasqueCarrierClient(
+            QUICMasqueConfig(host=remote_host, port=remote_port), pub
+        )
+    return SplitHTTPCarrierClient(
+        SplitHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
+    )
+
+
 @cli.command("up")
 @click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp", "quic-masque"]), default="fakehttp")
 @click.option("--remote-host", default="127.0.0.1")
@@ -283,6 +312,11 @@ def cmd_server(
 @click.option("--tunnel-domain", default="t.kdn.local")
 @click.option("--socks-port", default=1080, type=int)
 @click.option("--http-port", default=8118, type=int)
+@click.option("--auto-failover", is_flag=True, help="Enable SelfHealingFailoverDaemon + LiveFailoverRuntime circuit-breaker failover.")
+@click.option("--backup-carrier", "backup_carriers", multiple=True, help="Backup carrier spec 'carrier:host:port' (repeatable, e.g. amnezia-udp:127.0.0.1:8443).")
+@click.option("--failover-policy", type=click.Choice(["failover", "fastest", "stealth"]), default="failover")
+@click.option("--probe-interval", default=5.0, type=float, help="Health-probe interval in seconds when --auto-failover is enabled.")
+@click.option("--failure-threshold", default=2, type=int, help="Consecutive misses before tripping a carrier circuit breaker.")
 def cmd_up(
     carrier: str,
     remote_host: str,
@@ -292,42 +326,56 @@ def cmd_up(
     tunnel_domain: str,
     socks_port: int,
     http_port: int,
+    auto_failover: bool,
+    backup_carriers: tuple,
+    failover_policy: str,
+    probe_interval: float,
+    failure_threshold: int,
 ) -> None:
-    """Connect to a KDN Exit Server and expose local SOCKS5 + HTTP CONNECT proxies."""
+    """Connect to a KDN Exit Server and expose local SOCKS5 + HTTP CONNECT proxies (with optional --auto-failover)."""
+    from ..router import BackupCarrierSpec, FailoverDaemonConfig, LiveFailoverRuntime
+
     pub = bytes.fromhex(server_pubkey)
 
     async def _run() -> None:
-        if carrier == "fakehttp":
-            client = FakeHTTPCarrierClient(
-                FakeHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
-            )
-        elif carrier == "dns":
-            client = DNSCarrierClient(
-                DNSCarrierConfig(tunnel_domain=tunnel_domain, resolvers=[(remote_host, remote_port)]), pub
-            )
-        elif carrier == "amnezia-udp":
-            client = AmneziaUDPCarrierClient(
-                AmneziaUDPConfig(host=remote_host, port=remote_port), pub
-            )
-        elif carrier == "quic-masque":
-            client = QUICMasqueCarrierClient(
-                QUICMasqueConfig(host=remote_host, port=remote_port), pub
-            )
-        else:
-            client = SplitHTTPCarrierClient(
-                SplitHTTPConfig(host=remote_host, port=remote_port, spoof_host=spoof_host), pub
-            )
-        sess = await client.connect()
-        bonder = MultiRouteBonder(policy="fastest")
-        bonder.add_route(sess)
-        bonder.start_health_monitor()
+        primary_client = _build_carrier_client(
+            carrier, remote_host, remote_port, pub, spoof_host, tunnel_domain
+        )
+        primary_sess = await primary_client.connect()
 
-        socks = SOCKS5ProxyServer(bonder, host="127.0.0.1", port=socks_port)
-        http_p = HTTPConnectProxyServer(bonder, host="127.0.0.1", port=http_port)
+        if auto_failover or backup_carriers:
+            sessions = [(carrier, primary_sess)]
+            for raw_spec in backup_carriers:
+                spec = BackupCarrierSpec.parse(raw_spec, default_host=remote_host)
+                b_cli = _build_carrier_client(
+                    spec.carrier, spec.host, spec.port, pub, spoof_host, tunnel_domain
+                )
+                b_sess = await b_cli.connect()
+                sessions.append((spec.carrier, b_sess))
+
+            rt_cfg = FailoverDaemonConfig(
+                policy=failover_policy,
+                probe_interval_sec=probe_interval,
+                failure_threshold=failure_threshold,
+            )
+            runtime = LiveFailoverRuntime(sessions=sessions, config=rt_cfg)
+            runtime.start()
+            router_handle = runtime
+            mode_label = f"AUTO-FAILOVER ({', '.join(n for n, _ in sessions)})"
+        else:
+            bonder = MultiRouteBonder(policy="fastest")
+            bonder.add_route(primary_sess)
+            bonder.start_health_monitor()
+            runtime = None
+            router_handle = bonder
+            mode_label = carrier
+
+        socks = SOCKS5ProxyServer(router_handle, host="127.0.0.1", port=socks_port)
+        http_p = HTTPConnectProxyServer(router_handle, host="127.0.0.1", port=http_port)
         await socks.start()
         await http_p.start()
         console.print(
-            f"[bold green]KDN Tunnel UP via {carrier}[/bold green]\n"
+            f"[bold green]KDN Tunnel UP via {mode_label}[/bold green]\n"
             f"SOCKS5 Proxy:       [cyan]socks5h://127.0.0.1:{socks.bound_port}[/cyan]\n"
             f"HTTP CONNECT Proxy: [cyan]http://127.0.0.1:{http_p.bound_port}[/cyan]"
         )
@@ -337,7 +385,10 @@ def cmd_up(
         finally:
             await socks.stop()
             await http_p.stop()
-            await bonder.close_all()
+            if runtime is not None:
+                await runtime.stop(close_sessions=True)
+            else:
+                await router_handle.close_all()
 
     asyncio.run(_run())
 
@@ -828,6 +879,18 @@ def cmd_tor_synth(
     )
     out = synthesize_tor_bundle(spec, out_dir=out_dir)
     _emit(out, ctx.obj["json"], title=f"KDN Tor Pluggable Transport ({transport})")
+
+
+
+@cli.command("live-failover-test")
+@click.option("--payload-bytes", default=512, type=int, help="Encrypted echo payload size in bytes.")
+@click.pass_context
+def cmd_live_failover_test(ctx: click.Context, payload_bytes: int) -> None:
+    """Run live dual-carrier encrypted loopback failover test (FakeHTTP -> AmneziaUDP)."""
+    from ..router import run_live_failover_loopback_test
+
+    out = asyncio.run(run_live_failover_loopback_test(payload_bytes=payload_bytes))
+    _emit(out, ctx.obj["json"], title="KDN Live Failover Runtime Verification")
 
 
 if __name__ == "__main__":

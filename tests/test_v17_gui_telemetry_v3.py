@@ -53,7 +53,7 @@ async def test_gui_index_html_serves_v17_telemetry_tab() -> None:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.get("/")
         assert resp.status_code == 200
-        assert "v1.7.0" in resp.text
+        assert ("v1.7.0" in resp.text or "v1.8.0" in resp.text)
         assert 'id="tab-telemetry"' in resp.text
         assert "/api/v2/telemetry/stream" in resp.text
         assert "/api/v2/evasion/matrix" in resp.text

@@ -29,7 +29,13 @@ from kdn.carriers import (
     FakeHTTPCarrierServer,
     FakeHTTPConfig,
     MeshNode,
+    build_masque_connect_udp_headers,
+    build_quic_long_header_packet,
+    encode_h3_datagram,
     encode_qname,
+    inspect_quic_masque_packet,
+    resolve_quic_version,
+    wrap_payload_with_masque_capsules,
 )
 from kdn.crypto import KeyPair
 from kdn.evasion import (
@@ -174,7 +180,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "kdn_benchmark_carriers",
-        "description": "Run live encrypted loopback benchmarks across KDN carriers (fakehttp, splithttp, amnezia-udp, dns-txt, dns-aaaa, mesh-3hop), measuring handshake_ms, rtt_ms, and throughput_kbps.",
+        "description": "Run live encrypted loopback benchmarks across KDN carriers (fakehttp, splithttp, amnezia-udp, quic-masque, dns-txt, dns-aaaa, mesh-3hop), measuring handshake_ms, rtt_ms, and throughput_kbps.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -253,6 +259,22 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 "fwmark": {"type": "string", "default": "0x2000"},
                 "pref": {"type": "integer", "default": 8900},
                 "nfqueue_num": {"type": "integer", "default": 200},
+            },
+        },
+    },
+    {
+        "name": "kdn_craft_quic_masque",
+        "description": "Craft and inspect a spec-accurate QUIC v1 (RFC 9000) or QUIC v2 (RFC 9369) Initial datagram + RFC 9298 MASQUE CONNECT-UDP headers and HTTP/3 Datagram capsule preview.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "quic_version": {"type": "string", "enum": ["v1", "v2"], "default": "v2"},
+                "authority": {"type": "string", "default": "cloudflare-dns.com"},
+                "target_host": {"type": "string", "default": "1.1.1.1"},
+                "target_port": {"type": "integer", "default": 443},
+                "payload_text": {"type": "string", "default": "KDN-MASQUE-PROBE"},
+                "min_initial_bytes": {"type": "integer", "default": 1200},
+                "grease_capsules": {"type": "boolean", "default": True},
             },
         },
     },
@@ -542,6 +564,38 @@ class KDNMCPServer:
                 "fwmark_hex": fwmark_hex,
                 "termux_ca_bundle": resolve_termux_ca_bundle(),
                 "commands": cmds,
+            }
+
+        if name == "kdn_craft_quic_masque":
+            import os as _os
+
+            qver = str(args.get("quic_version", "v2"))
+            ver_int = resolve_quic_version(qver)
+            authority = str(args.get("authority", "cloudflare-dns.com"))
+            target_host = str(args.get("target_host", "1.1.1.1"))
+            target_port = int(args.get("target_port", 443))
+            payload_bytes = str(args.get("payload_text", "KDN-MASQUE-PROBE")).encode("utf-8")
+            min_bytes = int(args.get("min_initial_bytes", 1200))
+            grease = bool(args.get("grease_capsules", True))
+
+            cap = wrap_payload_with_masque_capsules(payload_bytes, add_grease=grease)
+            initial_pkt = build_quic_long_header_packet(
+                version=ver_int,
+                packet_type="initial",
+                dcid=_os.urandom(8),
+                scid=_os.urandom(8),
+                payload=cap,
+                packet_number=0,
+                min_datagram_size=min_bytes,
+            )
+            h3_dgram = encode_h3_datagram(0, cap, context_id=0)
+            return {
+                "quic_version": qver,
+                "masque_headers": build_masque_connect_udp_headers(authority, target_host, target_port),
+                "initial_inspection": inspect_quic_masque_packet(initial_pkt),
+                "h3_datagram_bytes": len(h3_dgram),
+                "grease_capsules": grease,
+                "initial_preview_hex": initial_pkt[:48].hex(),
             }
 
         if name == "kdn_self_test_loopback":

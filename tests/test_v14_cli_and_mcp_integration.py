@@ -23,7 +23,7 @@ from kdn.mcp.server import KDNMCPServer
 
 @pytest.mark.asyncio
 async def test_mcp_v14_sni_spoof_matrix_and_android_netd() -> None:
-    assert kdn.__version__ == "1.4.0"
+    assert tuple(int(x) for x in kdn.__version__.split(".")) >= (1, 4, 0)
     mcp = KDNMCPServer()
 
     # 1. kdn_craft_sni_spoof

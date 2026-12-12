@@ -20,12 +20,12 @@
         <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/50 flex items-center justify-center font-bold text-sky-400 mono">KDN</div>
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Project KDN — Kinetic Darknet Workbench</h1>
-          <p class="text-xs text-slate-400">Blackout Autopsy • Multi-Resolver DNS • FakeHTTP • TLS Fragmenter • Mesh • Rooted Android • MCP</p>
+          <p class="text-xs text-slate-400">Blackout Autopsy • QUIC/MASQUE • Multi-Resolver DNS • FakeHTTP • TLS Fragmenter • Mesh • Rooted Android • MCP</p>
         </div>
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.0.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v1.5.0</span>
       </div>
     </div>
   </header>
@@ -212,6 +212,10 @@
                 <option value="probe_nin">tools/call -> kdn_blackout_probe (nin-blackout)</option>
                 <option value="android_gw">tools/call -> kdn_os_hook_plan (android_hotspot_gateway)</option>
                 <option value="tls_frag">tools/call -> kdn_craft_tls_fragment</option>
+                <option value="quic_masque">tools/call -> kdn_craft_quic_masque (QUIC v2 / RFC 9298)</option>
+                <option value="evasion_matrix">tools/call -> kdn_evasion_matrix (6-Strategy DPI Matrix)</option>
+                <option value="sni_spoof">tools/call -> kdn_craft_sni_spoof (Wrong-SEQ Firefox)</option>
+                <option value="android_netd">tools/call -> kdn_android_netd_bypass (Rooted Android)</option>
               </select>
             </div>
             <textarea id="mcpReqBox" rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 mono text-xs text-sky-200"></textarea>
@@ -558,7 +562,11 @@ Content-Type: text/plain
       tools_list: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
       probe_nin: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'kdn_blackout_probe', arguments: { offline_simulation: 'nin-blackout' } } },
       android_gw: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'kdn_os_hook_plan', arguments: { target_os: 'android-root', operation: 'android_hotspot_gateway', dry_run: true } } },
-      tls_frag: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'kdn_craft_tls_fragment', arguments: { sni_hostname: 'api.github.com', strategy: 'sni-split' } } }
+      tls_frag: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'kdn_craft_tls_fragment', arguments: { sni_hostname: 'api.github.com', strategy: 'sni-split' } } },
+      quic_masque: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'kdn_craft_quic_masque', arguments: { quic_version: 'v2', authority: 'cloudflare-dns.com', grease_capsules: true } } },
+      evasion_matrix: { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'kdn_evasion_matrix', arguments: { target: 'simulation://iran-filternet' } } },
+      sni_spoof: { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'kdn_craft_sni_spoof', arguments: { real_sni: 'api.github.com', fake_sni: 'cdn.aparat.com', mode: 'wrong-seq', profile: 'firefox' } } },
+      android_netd: { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'kdn_android_netd_bypass', arguments: { active_table: 'wlan0', fwmark: '0x2000' } } }
     };
 
     function loadMcpPreset() {
@@ -567,10 +575,24 @@ Content-Type: text/plain
     }
     document.getElementById('mcpPreset').addEventListener('change', loadMcpPreset);
 
-    document.getElementById('sendMcpBtn').addEventListener('click', () => {
+    document.getElementById('sendMcpBtn').addEventListener('click', async () => {
       let req;
       try { req = JSON.parse(document.getElementById('mcpReqBox').value); }
       catch (e) { document.getElementById('mcpRespBox').textContent = 'Invalid JSON: ' + e.message; return; }
+      try {
+        const live = await fetch('/api/mcp/rpc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(req)
+        });
+        if (live.ok) {
+          const data = await live.json();
+          document.getElementById('mcpRespBox').textContent = JSON.stringify(data, null, 2);
+          return;
+        }
+      } catch (_) {}
+      // Offline simulator fallback when opened outside `kdn gui`
+      (function offlineFallback() {
 
       // Built-in offline MCP simulator response
       let resp;
@@ -580,7 +602,9 @@ Content-Type: text/plain
           result: {
             tools: [
               'kdn_env_inspect', 'kdn_blackout_probe', 'kdn_dns_scan', 'kdn_keygen',
-              'kdn_craft_tls_fragment', 'kdn_craft_dns_qname', 'kdn_os_hook_plan', 'kdn_self_test_loopback'
+              'kdn_craft_tls_fragment', 'kdn_craft_dns_qname', 'kdn_os_hook_plan',
+              'kdn_craft_quic_masque', 'kdn_evasion_matrix', 'kdn_craft_sni_spoof',
+              'kdn_android_netd_bypass', 'kdn_self_test_loopback'
             ].map(name => ({ name }))
           }
         };
@@ -592,6 +616,7 @@ Content-Type: text/plain
         resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify({ status: 'executed', method: req.method, params: req.params }, null, 2) }], isError: false } };
       }
       document.getElementById('mcpRespBox').textContent = JSON.stringify(resp, null, 2);
+      })();
     });
 
     // Initialize all panels on load

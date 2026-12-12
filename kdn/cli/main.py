@@ -33,6 +33,9 @@ from kdn.carriers import (
     FakeHTTPCarrierClient,
     FakeHTTPCarrierServer,
     FakeHTTPConfig,
+    QUICMasqueCarrierClient,
+    QUICMasqueCarrierServer,
+    QUICMasqueConfig,
     SplitHTTPCarrierClient,
     SplitHTTPCarrierServer,
     SplitHTTPConfig,
@@ -227,7 +230,7 @@ def cmd_os_hook(ctx: click.Context, target_os: str, op: str, do_apply: bool) -> 
 
 
 @cli.command("server")
-@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp"]), default="fakehttp")
+@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp", "quic-masque"]), default="fakehttp")
 @click.option("--host", default="0.0.0.0")
 @click.option("--port", default=8080, type=int)
 @click.option("--seed", default="kdn-demo-server", help="Deterministic X25519 key seed phrase.")
@@ -252,6 +255,8 @@ def cmd_server(
             srv = DNSCarrierServer(host, port, tunnel_domain, kp, dispatcher.handle_stream)
         elif carrier == "amnezia-udp":
             srv = AmneziaUDPCarrierServer(AmneziaUDPConfig(host=host, port=port), kp, dispatcher.handle_stream)
+        elif carrier == "quic-masque":
+            srv = QUICMasqueCarrierServer(QUICMasqueConfig(host=host, port=port), kp, dispatcher.handle_stream)
         else:
             srv = SplitHTTPCarrierServer(SplitHTTPConfig(host=host, port=port), kp, dispatcher.handle_stream)
         await srv.start()
@@ -269,7 +274,7 @@ def cmd_server(
 
 
 @cli.command("up")
-@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp"]), default="fakehttp")
+@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp", "quic-masque"]), default="fakehttp")
 @click.option("--remote-host", default="127.0.0.1")
 @click.option("--remote-port", default=8080, type=int)
 @click.option("--server-pubkey", required=True, help="Hex-encoded X25519 server public key.")
@@ -302,6 +307,10 @@ def cmd_up(
         elif carrier == "amnezia-udp":
             client = AmneziaUDPCarrierClient(
                 AmneziaUDPConfig(host=remote_host, port=remote_port), pub
+            )
+        elif carrier == "quic-masque":
+            client = QUICMasqueCarrierClient(
+                QUICMasqueConfig(host=remote_host, port=remote_port), pub
             )
         else:
             client = SplitHTTPCarrierClient(
@@ -370,7 +379,7 @@ def cmd_selftest(ctx: click.Context) -> None:
     "carriers",
     multiple=True,
     type=click.Choice(list(ALL_BENCH_CARRIERS)),
-    help="Specific carrier(s) to benchmark (defaults to all 6).",
+    help="Specific carrier(s) to benchmark (defaults to all 7).",
 )
 @click.option("--bytes", "payload_bytes", default=4096, type=int, help="Payload size per carrier.")
 @click.pass_context
@@ -495,6 +504,45 @@ def cmd_android_netd(
         ctx.obj["json"],
         title="KDN Android netd Exact-fwmark Bypass",
     )
+
+
+
+@cli.command("masque-craft")
+@click.option("--version", "quic_version", type=click.Choice(["v1", "v2"]), default="v2", help="QUIC wire version (v1 RFC 9000 or v2 RFC 9369).")
+@click.option("--authority", default="cloudflare-dns.com", help="MASQUE :authority header.")
+@click.option("--target-host", default="1.1.1.1", help="CONNECT-UDP target host.")
+@click.option("--target-port", default=443, type=int, help="CONNECT-UDP target port.")
+@click.option("--payload", "payload_text", default="KDN-MASQUE-PROBE", help="Inner payload text.")
+@click.option("--min-bytes", "min_initial_bytes", default=1200, type=int, help="Minimum QUIC Initial datagram size (RFC 9000 §14.1).")
+@click.option("--no-grease", is_flag=True, help="Disable RFC 9297 GREASE capsule injection.")
+@click.pass_context
+def cmd_masque_craft(
+    ctx: click.Context,
+    quic_version: str,
+    authority: str,
+    target_host: str,
+    target_port: int,
+    payload_text: str,
+    min_initial_bytes: int,
+    no_grease: bool,
+) -> None:
+    """Craft & inspect a QUIC v1/v2 Initial datagram + RFC 9298 MASQUE CONNECT-UDP capsule."""
+    mcp = KDNMCPServer()
+    res = asyncio.run(
+        mcp.dispatch_tool(
+            "kdn_craft_quic_masque",
+            {
+                "quic_version": quic_version,
+                "authority": authority,
+                "target_host": target_host,
+                "target_port": target_port,
+                "payload_text": payload_text,
+                "min_initial_bytes": min_initial_bytes,
+                "grease_capsules": not no_grease,
+            },
+        )
+    )
+    _emit(res, ctx.obj["json"], title=f"KDN QUIC/{quic_version.upper()} MASQUE CONNECT-UDP")
 
 
 if __name__ == "__main__":

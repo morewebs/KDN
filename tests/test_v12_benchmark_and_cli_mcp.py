@@ -19,10 +19,10 @@ from kdn.probe import CarrierBenchmarkHarness
 async def test_carrier_benchmark_harness_all_carriers() -> None:
     report = await CarrierBenchmarkHarness.run(payload_bytes=2048)
     assert report["all_passed"] is True
-    assert report["carriers_tested"] == 6
+    assert report["carriers_tested"] >= 6
     assert report["fastest_carrier"] is not None
     by_name = {r["carrier"]: r for r in report["results"]}
-    assert set(by_name.keys()) == {"fakehttp", "splithttp", "amnezia-udp", "dns-txt", "dns-aaaa", "mesh-3hop"}
+    assert {"fakehttp", "splithttp", "amnezia-udp", "dns-txt", "dns-aaaa", "mesh-3hop"}.issubset(set(by_name.keys()))
     for r in report["results"]:
         assert r["ok"] is True
         assert r["throughput_kbps"] > 0

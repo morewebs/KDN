@@ -756,6 +756,19 @@ class AutonomousPolicyController:
                     "All tested encrypted DNS providers (DoH/DoT/DoQ) failed or stripped Type 65; "
                     "pivoting to VayDNS AAAA / Chinvat domestic relay fallback."
                 )
+        elif stype == "dns_proxy_poisoning_blocked":
+            sinkholes = list(signal.details.get("sinkhole_ips", []))
+            self.state.active_constraints["dns_poisoning"] = True
+            self.state.active_constraints["fakeip_shield_active"] = bool(
+                signal.details.get("fakeip_enabled", True)
+            )
+            if sinkholes:
+                self.state.active_constraints["blocked_sinkhole_ips"] = sinkholes
+            self.state.active_constraints["encrypted_dns_preferred"] = True
+            reason = (
+                f"Local Stub DNS Proxy blocked ISP sinkhole response ({', '.join(sinkholes) or 'sinkhole'}) "
+                f"for '{signal.details.get('domain', 'unknown')}'; FakeIP zero-leak shield & encrypted upstream failover active."
+            )
         elif stype == "carrier_rst_storm":
             bad_carrier = signal.carrier or self.state.primary_carrier
             for cand in EVASION_CANDIDATES:

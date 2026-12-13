@@ -954,3 +954,29 @@ class AutonomousBlackoutAgent:
                 "feed_policy_controller": feed_policy_controller,
             },
         )
+
+
+    async def run_dns_proxy_verification(
+        self,
+        *,
+        mode: str = "live_test",
+        scenario: str = "iran-isp-sinkhole-shield",
+        domain: str = "blocked-news.org",
+        domestic_domain: str = "cdn.aparat.com",
+        public_name: str = "cloudflare-ech.com",
+        target_os: str = "linux",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.24.0 Live Censorship-Resistant Local Stub DNS Proxy (FakeIP + Anti-Poisoning + ECH Cache) via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_dns_proxy",
+            {
+                "mode": mode,
+                "scenario": scenario,
+                "domain": domain,
+                "domestic_domain": domestic_domain,
+                "public_name": public_name,
+                "target_os": target_os,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )

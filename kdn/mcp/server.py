@@ -800,6 +800,53 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_cdn_scan",
+        "description": "Multi-CDN Clean Anycast Edge IP Scanner & Stall-Resistant Validator: scans official Cloudflare, Fastly, Gcore, and ArvanCloud anycast CIDRs using a 3-stage TCP -> multi-attempt TLS/HTTP /cdn-cgi/trace edge identity -> sustained-payload stream-stall detection pipeline, scores clean edges 0-100, exports KDN splithttp_tls / quic_masque / Xray-core VLESS+XHTTP / sing-box / OS configs, and feeds AutonomousPolicyController.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["scenario", "live"],
+                    "default": "scenario",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nov2026-cf-throttle",
+                        "mixed-cloudflare-clean",
+                        "asiatech-cf-timeout",
+                        "multi-cdn-healthy",
+                        "total-cdn-blackout",
+                    ],
+                    "default": "iran-nov2026-cf-throttle",
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "default": ["cloudflare", "fastly", "gcore"],
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {"type": "integer"},
+                    "default": [443],
+                },
+                "sni": {"type": "string", "default": "speed.cloudflare.com"},
+                "max_per_provider": {"type": "integer", "default": 6},
+                "timeout": {"type": "number", "default": 2.0},
+                "chunk_stall_timeout": {"type": "number", "default": 1.5},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "asn": {"type": "string", "default": "AS197207"},
+                "top_n": {"type": "integer", "default": 5},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1600,6 +1647,37 @@ class KDNMCPServer:
                     feed_policy_controller=bool(args.get("feed_policy_controller", True)),
                 )
             raise ValueError(f"Unsupported blockcheck mode: {mode}")
+
+        if name == "kdn_cdn_scan":
+            from kdn.probe.cdn_scanner import (
+                run_cdn_scan_scenario_async,
+                run_live_cdn_scan_async,
+            )
+
+            mode = str(args.get("mode", "scenario"))
+            if mode == "live":
+                return await run_live_cdn_scan_async(
+                    providers=args.get("providers") or ["cloudflare", "fastly", "gcore"],
+                    ports=args.get("ports") or [443],
+                    sni=str(args.get("sni", "speed.cloudflare.com")),
+                    max_per_provider=int(args.get("max_per_provider", 6)),
+                    timeout=float(args.get("timeout", 2.0)),
+                    chunk_stall_timeout=float(args.get("chunk_stall_timeout", 1.5)),
+                    target_os=str(args.get("target_os", "linux")),
+                    asn=str(args.get("asn", "AS197207")),
+                    top_n=int(args.get("top_n", 5)),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            if mode == "scenario":
+                return await run_cdn_scan_scenario_async(
+                    scenario=str(args.get("scenario", "iran-nov2026-cf-throttle")),
+                    sni=str(args.get("sni", "speed.cloudflare.com")),
+                    target_os=str(args.get("target_os", "linux")),
+                    asn=str(args.get("asn", "AS197207")),
+                    top_n=int(args.get("top_n", 5)),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            raise ValueError(f"Unsupported cdn_scan mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

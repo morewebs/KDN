@@ -3,15 +3,15 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.21.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.21.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.22.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.22.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-255%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="255 Passing Tests"/>
+  <img src="https://img.shields.io/badge/tests-260%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="260 Passing Tests"/>
   <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
   <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
 
 <p>
-  <strong>Extreme low-level networking, 10 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 41-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
+  <strong>Extreme low-level networking, 10 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 42-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
 </p>
 
 <p>
@@ -58,7 +58,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
 | **AmneziaWG UDP** | `kdn/carriers/amnezia_udp.py` | Obfuscated UDP with configurable pre-flight junk packets (`Jc`/`Jmin`/`Jmax`) and custom header signatures | Breaking stateful UDP DPI fingerprints |
 | **AmneziaWG 2.0 / 3.1** | `kdn/carriers/amneziawg_v2.py` | Full AWG 2.0 (`S1`–`S4` padding, dynamic `H1`–`H4` ranges, `I1`–`I5` CPS QUIC/DNS/SIP/STUN/DTLS decoys) & AWG 3.1 (`HeaderProtectionKey` + `ContentPaddingAddition`) + `awg0.conf` synthesizer | Defeating 2026 stateful UDP & mod-16 WireGuard DPI |
 | **KDN-Hysteria2** | `kdn/carriers/hysteria2.py` | HTTP/3 `POST /auth` -> `233 HyOK` masquerade, **Salamander** BLAKE2b-256 XOR & **Gecko** handshake fragmentation, **Brutal** loss-compensated congestion control, random-interval UDP port hopping & `hysteria2://` synthesizer | Surviving 15–40% Iran cellular UDP throttling & packet loss |
-| **KDN-SplitHTTP & TLS** | `kdn/carriers/splithttp_tls.py` | Asymmetric Server-Sent Events (SSE) downlink + fragmented POST uplink + TLS ClientHello SNI & `0x16` multi-record splitting | `SNI_DPI_FILTERED` & CDN edge traversal |
+| **KDN-SplitHTTP & TLS** | `kdn/carriers/splithttp_tls.py` | Asymmetric Server-Sent Events (SSE) downlink + fragmented POST uplink + **live RFC 9849 ECH outer-SNI wrapping** (`0xfe0d` + DoH Type 65 bootstrap) + TLS ClientHello SNI & `0x16` multi-record splitting | `SNI_DPI_FILTERED`, ECH-viable edges & CDN traversal |
 | **KDN-gRPC (HTTP/2)** | `kdn/carriers/grpc_h2.py` | Bi-directional HTTP/2 gRPC stream framing with length-prefixed protobuf-like envelopes | Corporate / enterprise proxy & HTTP/2 edges |
 | **StegoICMP** | `kdn/carriers/stego_icmp.py` | Covert ICMP Echo Request/Reply (`Type 8 / Type 0`) steganographic payload tunneling | Networks blocking TCP/UDP while permitting ping |
 | **KDN-Mesh + DTN** | `kdn/carriers/mesh.py` | Reticulum/BATMAN-inspired zero-trust multi-hop relay over LAN / Wi-Fi Direct / ADB USB + encrypted Delay-Tolerant Networking store-and-forward spool | `TOTAL_RF_BLACKOUT` & off-grid peer relays |
@@ -76,7 +76,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
   - **Wrong-SEQ SNI Spoofing & 6-Strategy Evasion Matrix** (`sni_spoof.py`, `evasion_matrix.py`) — ranks wrong-SEQ fake ClientHello, low-TTL decoy, SNI byte-boundary split, and TLS `0x16` multi-record split.
   - **Zero-Root Async SNI Scanner** (`sni_scanner.py`) — discovers DPI-passing `fake_sni` candidates without elevated privileges.
   - **Adaptive Domestic DNS Benchmarker & Chinvat/VayDNS Optimizer** (`dns_bench.py`) — circuit-breaker `DNSResolverPool` scoring live recursive resolvers by latency, NXDOMAIN hijacking, and tunnel payload survivability.
-- **Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller (`kdn/router/policy_controller.py`)**: Closed-loop policy controller consuming `OONI_INTEL_CORRELATED` and live DPI fault signals (dynamic TLS fragmentation blocking, 6-10 packet graylist throttling, TCP-reassembly NAT, 15–40% cellular UDP loss, DNS sinkholing) to score candidate evasion tactics (including `hysteria2-gecko-brutal` and `amneziawg-v2-cps-udp`), enforce hysteresis/cooldown anti-flapping, hot-reconfigure `LiveFailoverRuntime` + `DNSCarrierClient`, and emit `POLICY_AUTOTUNED` / `POLICY_ROLLBACK` events.
+- **Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller (`kdn/router/policy_controller.py`)**: Closed-loop policy controller consuming `OONI_INTEL_CORRELATED` and live DPI fault signals (dynamic TLS fragmentation blocking, 6-10 packet graylist throttling, TCP-reassembly NAT, 15–40% cellular UDP loss, DNS sinkholing) to score candidate evasion tactics (including `ech-doh-splithttp`, `hysteria2-gecko-brutal`, and `amneziawg-v2-cps-udp`, with automatic DoH-rescued ECH upgrade and TSPU `0xfe0d` drop pivot), enforce hysteresis/cooldown anti-flapping, hot-reconfigure `LiveFailoverRuntime` + `DNSCarrierClient`, and emit `POLICY_AUTOTUNED` / `POLICY_ROLLBACK` events.
 - **Self-Healing Multi-Route Failover Daemon (`kdn/router/failover_daemon.py`)**: Per-carrier circuit-breaker watchdog (`CLOSED` → `DEGRADED` → `OPEN` → `HALF_OPEN` → `CLOSED`), automatic DPI evasion escalation, `NEXTGEN_FAILOVER_LADDER` (`FakeHTTP` → `Hysteria2` Gecko/Brutal → `AmneziaWG 2.0/3.1` CPS), DNS poisoning rotation, and hysteresis anti-flapping across all 9 benchmarked covert carriers.
 - **Tor Pluggable Transport Synthesizer & Validator (`kdn/carriers/tor_bridge.py`)**: Synthesizes and validates censorship-resistant **WebTunnel** (HTTPS/WebSocket + Nginx/Caddy decoy + RFC 6455 active-probe check), **obfs4** (`iat-mode` + Tor-over-Xray-REALITY compatibility), multi-front **Snowflake**, and **Tor-over-KDN-DNS/FakeHTTP** (`kdn-chain` + Android Orbot) bundles.
 - **Live Chinvat Domestic Relay Orchestrator & Multi-Hop Chain Health Monitor (`kdn/carriers/chinvat_relay.py`)**: Coordinates zero-trust domestic Iranian VPS relays (stealth UDP DNS NAT + transparent TCP FakeHTTP forwarders) with live `10.10.34.34-36` sinkhole detection, deterministic stealth port-hopping (`2053`/`2083`/`2087`/`2096`/`8443`), `nf_conntrack` tuning, and multi-hop failover across Windows, Linux, and Rooted Android (`su`).
@@ -131,15 +131,15 @@ kdn mcp
 
 ## Local AI MCP & CLI
 
-Project KDN exposes **41 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **45 CLI subcommands**:
+Project KDN exposes **42 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **46 CLI subcommands**:
 
 <details>
-<summary><strong>View all 41 MCP Tools &amp; 45 CLI Commands</strong></summary>
+<summary><strong>View all 42 MCP Tools &amp; 46 CLI Commands</strong></summary>
 
 | Category | MCP Tools (`kdn mcp`) | CLI Commands (`kdn --json ...`) |
 | :--- | :--- | :--- |
 | **Diagnostics & Recon** | `kdn_env_inspect`, `kdn_blackout_probe`, `kdn_scan_snis`, `kdn_dns_scan`, `kdn_dns_benchmark`, `kdn_diagnostic_bundle`, `kdn_ooni_ingest`, `kdn_dpi_classifier`, `kdn_blockcheck`, `kdn_cdn_scan` | `env`, `probe`, `scan-snis`, `dns-scan`, `dns-bench`, `bundle-export`, `ooni-ingest`, `dpi-classify`, `blockcheck`, `cdn-scan` |
-| **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_sidecar_supervise`, `kdn_chinvat_orchestrate`, `kdn_synthesize_tor_bridge`, `kdn_traffic_mimicry`, `kdn_amneziawg_v2`, `kdn_hysteria2`, `kdn_ech_bootstrap` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `sidecar-supervise`, `chinvat-relay`, `tor-synth`, `mimicry-test`, `awg2`, `hy2`, `ech-bootstrap` |
+| **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_sidecar_supervise`, `kdn_chinvat_orchestrate`, `kdn_synthesize_tor_bridge`, `kdn_traffic_mimicry`, `kdn_amneziawg_v2`, `kdn_hysteria2`, `kdn_ech_bootstrap`, `kdn_ech_splithttp_test` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `sidecar-supervise`, `chinvat-relay`, `tor-synth`, `mimicry-test`, `awg2`, `hy2`, `ech-bootstrap`, `ech-splithttp-test` |
 | **Benchmarks & Testing** | `kdn_benchmark_carriers`, `kdn_self_test_loopback`, `kdn_keygen`, `kdn_bootstrap_bundle` | `bench`, `selftest`, `keygen`, `bootstrap-export`, `bootstrap-import` |
 | **OS Hooks & Android Root** | `kdn_os_hook_plan`, `kdn_android_netd_bypass`, `kdn_android_adb_bridge`, `kdn_build_magisk_module`, `kdn_package_magisk_zip`, `kdn_windivert_live_plan` | `os-hook`, `android-netd`, `android-adb`, `magisk-build`, `magisk-zip`, `windivert-live` |
 | **Runtime & Failover** | `kdn_failover_drill`, `kdn_live_failover_test`, `kdn_live_dns_striping_failover`, `kdn_live_dtn_mesh_sync`, `kdn_live_mesh_discovery`, `kdn_live_bonded_striping`, `kdn_live_udp_obfs_failover`, `kdn_policy_autotune` *(+ SSE Failover Stream)* | `daemon`, `policy-tune`, `live-failover-test`, `dns-failover-test`, `dtn-sync-test`, `mesh-discover-test`, `bond-test`, `udp-failover-test`, `server`, `up --auto-failover`, `gui`, `mcp` |
@@ -152,7 +152,7 @@ Project KDN exposes **41 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 pytest -v
 ```
 
-All **255 tests** across crypto, multiplexers, 10 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **260 tests** across crypto, multiplexers, 10 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

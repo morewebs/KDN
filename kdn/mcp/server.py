@@ -473,6 +473,21 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_mesh_discovery",
+        "description": (
+            "Run a live 3-node zero-config UDP signed beacon peer discovery test: verifies "
+            "HMAC-SHA256 PSK beacon authentication, rejects rogue and replayed beacons, learns "
+            "2-hop Exit Gateway routes via neighbor re-advertisement, and triggers automatic DTN gossip sync."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bundle_count": {"type": "integer", "default": 2},
+                "payload_bytes": {"type": "integer", "default": 160},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -922,6 +937,14 @@ class KDNMCPServer:
             return await run_live_dtn_mesh_sync_test(
                 bundle_count=int(args.get("bundle_count", 2)),
                 payload_bytes=int(args.get("payload_bytes", 192)),
+            )
+
+        if name == "kdn_live_mesh_discovery":
+            from ..carriers.mesh_discovery import run_live_mesh_discovery_test
+
+            return await run_live_mesh_discovery_test(
+                bundle_count=int(args.get("bundle_count", 2)),
+                payload_bytes=int(args.get("payload_bytes", 160)),
             )
 
         if name == "kdn_self_test_loopback":

@@ -32,6 +32,7 @@ from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
 from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
+from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -611,6 +612,35 @@ async def run_live_dtn_sync_test_route(req: Optional[DTNSyncTestRequest] = None)
             "bundle_count": out.get("bundle_count", 0),
             "drained_count": (out.get("drain_result") or {}).get("drained_count", 0),
             "tombstone_purged_on_mule": out.get("tombstone_purged_on_mule", False),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+
+class MeshDiscoveryTestRequest(BaseModel):
+    bundle_count: int = Field(default=2, ge=1, le=8)
+    payload_bytes: int = Field(default=160, ge=32, le=2048)
+
+
+@telemetry_router.post("/runtime/mesh-discovery-test")
+async def run_live_mesh_discovery_route(req: Optional[MeshDiscoveryTestRequest] = None) -> JSONResponse:
+    """Execute live 3-node zero-config UDP signed beacon peer discovery + auto-DTN gossip test."""
+    params = req or MeshDiscoveryTestRequest()
+    out = await run_live_mesh_discovery_test(
+        bundle_count=params.bundle_count,
+        payload_bytes=params.payload_bytes,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "live_mesh_discovery",
+        {
+            "passed": out.get("passed", False),
+            "rogue_beacon_rejected": out.get("rogue_beacon_rejected", False),
+            "replay_beacon_rejected": out.get("replay_beacon_rejected", False),
+            "multi_hop_exit_learned": out.get("multi_hop_exit_learned", False),
+            "decrypted_on_exit_count": out.get("decrypted_on_exit_count", 0),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

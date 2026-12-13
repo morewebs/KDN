@@ -9,7 +9,7 @@ import json
 import socket
 import struct
 from pathlib import Path
-from typing import Optional, Protocol
+from typing import Any, Optional, Protocol
 
 from kdn.mux import MuxStream
 
@@ -55,10 +55,17 @@ async def _bridge_tcp_and_mux(
 
 
 class SOCKS5ProxyServer:
-    def __init__(self, dialer: StreamDialer, host: str = "127.0.0.1", port: int = 1080) -> None:
+    def __init__(
+        self,
+        dialer: StreamDialer,
+        host: str = "127.0.0.1",
+        port: int = 1080,
+        fakeip_pool: Optional[Any] = None,
+    ) -> None:
         self.dialer = dialer
         self.host = host
         self.port = port
+        self.fakeip_pool = fakeip_pool
         self._server: Optional[asyncio.AbstractServer] = None
         self.bound_port: int = port
 
@@ -103,6 +110,11 @@ class SOCKS5ProxyServer:
                 writer.close()
                 return
 
+            if self.fakeip_pool is not None and atyp in (0x01, 0x04):
+                resolved = self.fakeip_pool.reverse_lookup(addr)
+                if resolved:
+                    addr = resolved
+
             port = struct.unpack("!H", await reader.readexactly(2))[0]
             try:
                 stream = await self.dialer.open_stream(f"tcp:{addr}:{port}")
@@ -123,10 +135,17 @@ class SOCKS5ProxyServer:
 
 
 class HTTPConnectProxyServer:
-    def __init__(self, dialer: StreamDialer, host: str = "127.0.0.1", port: int = 8118) -> None:
+    def __init__(
+        self,
+        dialer: StreamDialer,
+        host: str = "127.0.0.1",
+        port: int = 8118,
+        fakeip_pool: Optional[Any] = None,
+    ) -> None:
         self.dialer = dialer
         self.host = host
         self.port = port
+        self.fakeip_pool = fakeip_pool
         self._server: Optional[asyncio.AbstractServer] = None
         self.bound_port: int = port
 
@@ -164,6 +183,10 @@ class HTTPConnectProxyServer:
 
             if method == "CONNECT":
                 host, port_s = target.rsplit(":", 1)
+                if self.fakeip_pool is not None:
+                    resolved = self.fakeip_pool.reverse_lookup(host)
+                    if resolved:
+                        host = resolved
                 stream = await self.dialer.open_stream(f"tcp:{host}:{int(port_s)}")
                 writer.write(b"HTTP/1.1 200 Connection Established\r\nProxy-Agent: KDN-Engine/1.0\r\n\r\n")
                 await writer.drain()

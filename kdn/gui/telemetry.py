@@ -37,6 +37,7 @@ from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
 from kdn.router.bonder import run_live_bonded_striping_test
 from kdn.evasion.traffic_mimicry import run_live_traffic_mimicry_test
 from kdn.probe.diagnostic_bundle import run_diagnostic_bundle_selftest
+from kdn.probe.ooni_bridge import run_ooni_bridge_selftest
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -763,6 +764,31 @@ async def run_diagnostic_bundle_route(req: Optional[DiagnosticBundleRequest] = N
             "regime": out.get("regime"),
             "sections_count": out.get("sections_count", 0),
             "archive_size_bytes": out.get("archive_size_bytes", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class OONIIngestRequest(BaseModel):
+    scenario: str = "iran-multi-asn"
+
+
+@telemetry_router.post("/runtime/ooni-ingest")
+async def run_ooni_ingest_route(req: Optional[OONIIngestRequest] = None) -> JSONResponse:
+    """Execute v2.10.0 OONI/CSV/KDN bundle correlation & per-ASN bypass profile synthesis."""
+    params = req or OONIIngestRequest()
+    out = await run_ooni_bridge_selftest(
+        scenario=params.scenario,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "ooni_ingest",
+        {
+            "passed": out.get("passed", False),
+            "scenario": out.get("scenario"),
+            "asns_analyzed": out.get("asns_analyzed", 0),
+            "escalating_asns": out.get("escalating_asns", []),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

@@ -606,3 +606,21 @@ class AutonomousBlackoutAgent:
         if signing_key is not None:
             args["signing_key"] = signing_key
         return await self._call_mcp_tool("kdn_diagnostic_bundle", args)
+
+    async def correlate_censorship_intel(
+        self,
+        action: str = "selftest",
+        scenario: str = "iran-multi-asn",
+        data: Optional[str] = None,
+        asn_filter: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Ingest OONI/CSV/KDN telemetry and synthesize per-ASN bypass profiles via MCP (v2.10.0)."""
+        args: Dict[str, Any] = {
+            "action": action,
+            "scenario": scenario,
+        }
+        if data is not None:
+            args["data"] = data
+        if asn_filter is not None:
+            args["asn_filter"] = asn_filter
+        return await self._call_mcp_tool("kdn_ooni_ingest", args)

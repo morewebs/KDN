@@ -847,6 +847,40 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_amneziawg_v2",
+        "description": "AmneziaWG 2.0 / 3.1 (AWG 2.0/3.1) Obfuscated UDP Carrier, CPS Signature Engine (I1-I5) & Config Synthesizer: generates/validates S1-S4 padding & non-overlapping H1-H4 dynamic header ranges (or AWG 3.1 HeaderProtectionKey), runs live encrypted UDP loopback with dark-port probe verification, and synthesizes Windows/Linux/Rooted-Android awg0.conf bundles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "synth", "validate"],
+                    "default": "live_test",
+                },
+                "version": {
+                    "type": "string",
+                    "enum": ["awg-2.0", "awg-3.1"],
+                    "default": "awg-2.0",
+                },
+                "cps_preset": {
+                    "type": "string",
+                    "enum": ["quic_initial", "dns_reply", "sip_invite", "stun_binding", "dtls_hello"],
+                    "default": "quic_initial",
+                },
+                "server_host": {"type": "string", "default": "203.0.113.42"},
+                "server_port": {"type": "integer", "default": 443},
+                "iran_split_tunnel": {"type": "boolean", "default": True},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "payload_bytes": {"type": "integer", "default": 2048},
+                "seed": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1678,6 +1712,46 @@ class KDNMCPServer:
                     feed_policy_controller=bool(args.get("feed_policy_controller", True)),
                 )
             raise ValueError(f"Unsupported cdn_scan mode: {mode}")
+
+        if name == "kdn_amneziawg_v2":
+            from kdn.carriers.amneziawg_v2 import (
+                generate_awg_profile,
+                run_live_amneziawg_v2_test,
+                synthesize_awg_v2_bundle,
+                validate_awg_params,
+            )
+
+            mode = str(args.get("mode", "live_test"))
+            version = str(args.get("version", "awg-2.0"))
+            cps_preset = str(args.get("cps_preset", "quic_initial"))
+            target_os = str(args.get("target_os", "linux"))
+            seed = args.get("seed")
+            if mode == "live_test":
+                return await run_live_amneziawg_v2_test(
+                    version=version,
+                    cps_preset=cps_preset,
+                    payload_bytes=int(args.get("payload_bytes", 2048)),
+                    target_os=target_os,
+                    seed=str(seed) if seed is not None else "kdn-v218-selftest",
+                )
+            if mode == "synth":
+                return synthesize_awg_v2_bundle(
+                    version=version,
+                    cps_preset=cps_preset,
+                    server_host=str(args.get("server_host", "203.0.113.42")),
+                    server_port=int(args.get("server_port", 443)),
+                    iran_split_tunnel=bool(args.get("iran_split_tunnel", True)),
+                    target_os=target_os,
+                    seed=str(seed) if seed is not None else None,
+                )
+            if mode == "validate":
+                prof = generate_awg_profile(
+                    version=version,
+                    cps_preset=cps_preset,
+                    seed=str(seed) if seed is not None else None,
+                )
+                return {"profile": prof.to_dict(), "validation": validate_awg_params(prof)}
+            raise ValueError(f"Unsupported amneziawg_v2 mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

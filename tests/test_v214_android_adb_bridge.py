@@ -196,7 +196,7 @@ def test_v214_cli_mcp_sdk_and_telemetry_api() -> None:
 
     html = client.get("/").text
     assert "runAndroidAdbBtn" in html
-    assert "v2.14.0" in html
+    assert f"v{__version__}" in html
     assert set(ANDROID_ADB_SCENARIOS) == {
         "healthy-magisk-hotspot",
         "netd-drift-private-dns-leak",

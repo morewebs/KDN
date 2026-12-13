@@ -697,6 +697,34 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_android_adb_bridge",
+        "description": "Live Rooted Android (su) ADB & Magisk/KernelSU Runtime Verification Bridge: audits root manager (Magisk/KernelSU/APatch), kernel netfilter (TPROXY/MARK/TTL/owner/socket), detects netd policy-routing drift and Private DNS/IPv6 DNS leaks, auto-heals iptables/ip-rule chains, stages SHA-256 verified Magisk .zip modules, and binds ADB reverse/forward USB tunnels.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["verify", "live_adb"],
+                    "default": "verify",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": ["healthy-magisk-hotspot", "netd-drift-private-dns-leak", "unrooted-or-missing-tproxy"],
+                    "default": "netd-drift-private-dns-leak",
+                },
+                "serial": {"type": "string"},
+                "auto_heal": {"type": "boolean", "default": True},
+                "deploy_module": {"type": "boolean", "default": True},
+                "bind_tunnels": {"type": "boolean", "default": True},
+                "dry_run": {"type": "boolean", "default": True},
+                "kdn_uid": {"type": "integer", "default": 10250},
+                "tproxy_port": {"type": "integer", "default": 12345},
+                "dns_port": {"type": "integer", "default": 5353},
+                "hotspot_iface": {"type": "string", "default": "wlan1"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1412,6 +1440,36 @@ class KDNMCPServer:
                     platform_target=platform_target,
                 )
             raise ValueError(f"Unsupported chinvat_orchestrate action: {action}")
+
+        if name == "kdn_android_adb_bridge":
+            from kdn.platforms.android_adb_bridge import (
+                run_android_adb_bridge_verification,
+                run_live_android_adb_inspect,
+            )
+
+            action = str(args.get("action", "verify"))
+            if action == "live_adb":
+                return run_live_android_adb_inspect(
+                    serial=args.get("serial"),
+                    auto_heal=bool(args.get("auto_heal", False)),
+                    dry_run=bool(args.get("dry_run", True)),
+                    kdn_uid=int(args.get("kdn_uid", 10250)),
+                    tproxy_port=int(args.get("tproxy_port", 12345)),
+                    dns_port=int(args.get("dns_port", 5353)),
+                    hotspot_iface=str(args.get("hotspot_iface", "wlan1")),
+                )
+            if action == "verify":
+                return run_android_adb_bridge_verification(
+                    scenario=str(args.get("scenario", "netd-drift-private-dns-leak")),
+                    auto_heal=bool(args.get("auto_heal", True)),
+                    deploy_module=bool(args.get("deploy_module", True)),
+                    bind_tunnels=bool(args.get("bind_tunnels", True)),
+                    kdn_uid=int(args.get("kdn_uid", 10250)),
+                    tproxy_port=int(args.get("tproxy_port", 12345)),
+                    dns_port=int(args.get("dns_port", 5353)),
+                    hotspot_iface=str(args.get("hotspot_iface", "wlan1")),
+                )
+            raise ValueError(f"Unsupported android_adb_bridge action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

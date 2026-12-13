@@ -1095,5 +1095,30 @@ def cmd_bootstrap_import(
     }
     _emit(out, ctx.obj["json"], title="KDN Offline Encrypted Bootstrap Importer")
 
+
+@cli.command("bond-test")
+@click.option("--payload-bytes", default=4096, type=int, help="Encrypted payload size in bytes for 3-carrier striping.")
+@click.option("--chunk-size", default=512, type=int, help="Per-chunk slice size in bytes.")
+@click.option("--max-concurrency", default=6, type=int, help="Max concurrent striped chunks in flight.")
+@click.pass_context
+def cmd_bond_test(
+    ctx: click.Context,
+    payload_bytes: int,
+    chunk_size: int,
+    max_concurrency: int,
+) -> None:
+    """Run live 3-carrier weighted bandwidth striping & mid-session cut redistribution test."""
+    from ..router import run_live_bonded_striping_test
+
+    out = asyncio.run(
+        run_live_bonded_striping_test(
+            payload_bytes=payload_bytes,
+            chunk_size=chunk_size,
+            max_concurrency=max_concurrency,
+        )
+    )
+    _emit(out, ctx.obj["json"], title="KDN Active Multi-Route Packet Bonding & Striping")
+
+
 if __name__ == "__main__":
     cli()

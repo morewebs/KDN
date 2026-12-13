@@ -34,6 +34,7 @@ from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_
 from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
 from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
 from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
+from kdn.router.bonder import run_live_bonded_striping_test
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -673,6 +674,36 @@ async def run_bootstrap_bundle_test_route(req: Optional[BootstrapTestRequest] = 
         },
     )
     return JSONResponse(out)
+
+
+class BondTestRequest(BaseModel):
+    payload_bytes: int = Field(default=4096, ge=256, le=65536)
+    chunk_size: int = Field(default=512, ge=64, le=8192)
+    max_concurrency: int = Field(default=6, ge=1, le=32)
+
+
+@telemetry_router.post("/runtime/bond-test")
+async def run_bonded_striping_test_route(req: Optional[BondTestRequest] = None) -> JSONResponse:
+    """Execute live 3-carrier weighted bandwidth striping & mid-session carrier-cut redistribution test."""
+    params = req or BondTestRequest()
+    out = await run_live_bonded_striping_test(
+        payload_bytes=params.payload_bytes,
+        chunk_size=params.chunk_size,
+        max_concurrency=params.max_concurrency,
+        event_bus=failover_event_bus,
+    )
+    p1 = out.get("phase1_three_carrier_stripe") or {}
+    telemetry_recorder.record(
+        "bonded_striping",
+        {
+            "passed": out.get("passed", False),
+            "carriers_used": len(p1.get("carriers_used") or []),
+            "aggregate_kbps": p1.get("aggregate_kbps", 0.0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
 
 @telemetry_router.get("/telemetry/failover-stream")
 async def telemetry_failover_sse_stream(

@@ -552,3 +552,19 @@ class AutonomousBlackoutAgent:
                 "primary_carrier": primary_carrier,
             },
         )
+
+    async def verify_bonded_striping(
+        self,
+        payload_bytes: int = 4096,
+        chunk_size: int = 512,
+        max_concurrency: int = 6,
+    ) -> Dict[str, Any]:
+        """Run the v2.7.0 live 3-carrier weighted bandwidth striping & cut-resilience test via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_live_bonded_striping",
+            {
+                "payload_bytes": payload_bytes,
+                "chunk_size": chunk_size,
+                "max_concurrency": max_concurrency,
+            },
+        )

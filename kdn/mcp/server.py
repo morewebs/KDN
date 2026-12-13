@@ -518,6 +518,22 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_bonded_striping",
+        "description": (
+            "Run a live 3-carrier encrypted loopback weighted bandwidth striping test "
+            "(FakeHTTP + AmneziaUDP + QUIC/MASQUE) verifying Smooth Weighted Round-Robin "
+            "chunk distribution, ordered reassembly, and zero-drop mid-transfer carrier-cut redistribution."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload_bytes": {"type": "integer", "default": 4096},
+                "chunk_size": {"type": "integer", "default": 512},
+                "max_concurrency": {"type": "integer", "default": 6},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1024,6 +1040,15 @@ class KDNMCPServer:
                     "bundle_id": b.bundle_id,
                 }
             raise ValueError(f"Unsupported bootstrap action: {action}")
+
+        if name == "kdn_live_bonded_striping":
+            from ..router.bonder import run_live_bonded_striping_test
+
+            return await run_live_bonded_striping_test(
+                payload_bytes=int(args.get("payload_bytes", 4096)),
+                chunk_size=int(args.get("chunk_size", 512)),
+                max_concurrency=int(args.get("max_concurrency", 6)),
+            )
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

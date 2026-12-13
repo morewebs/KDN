@@ -1035,6 +1035,30 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_tun_leak_audit",
+        "description": "Run the v2.25.0 Live Transparent Proxy / TUN-to-FakeIP Bridge & Multi-Vector Leak Self-Audit across plaintext UDP:53, Android Private DNS DoT:853, IPv6 dual-stack RDNSS, QUIC UDP:443 bypass, WebRTC STUN 3478/19302, and hotspot wlan1 isolation, synthesizing Windows/Linux/Rooted-Android/sing-box/Xray remediation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["live_test", "scenario", "combined"], "default": "live_test"},
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "iran-android-tproxy-hardened",
+                        "windows-windivert-nrpt-strict",
+                        "linux-nftables-tun-strict-route",
+                        "exposed-partial-vpn-audit",
+                    ],
+                    "default": "iran-android-tproxy-hardened",
+                },
+                "domain": {"type": "string", "default": "blocked-press.org"},
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "simulate_exposed": {"type": "boolean", "default": False},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2090,6 +2114,49 @@ class KDNMCPServer:
                 domestic_domain=domestic_domain,
                 public_name=public_name,
                 target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_tun_leak_audit":
+            from ..apps.tun_leak_audit import (
+                run_live_tun_leak_audit,
+                run_tun_leak_audit_scenario,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            scenario = str(args.get("scenario", "iran-android-tproxy-hardened"))
+            domain = str(args.get("domain", "blocked-press.org"))
+            target_os = str(args.get("target_os", "linux"))
+            simulate_exposed = bool(args.get("simulate_exposed", False))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "scenario":
+                return run_tun_leak_audit_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                )
+            if mode == "combined":
+                live_res = await run_live_tun_leak_audit(
+                    domain=domain,
+                    target_os=target_os,
+                    simulate_exposed=simulate_exposed,
+                    feed_policy_controller=feed_policy,
+                )
+                scen_res = run_tun_leak_audit_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                )
+                return {
+                    "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+                    "mode": "combined",
+                    "live_audit": live_res,
+                    "scenario_audit": scen_res,
+                }
+            return await run_live_tun_leak_audit(
+                domain=domain,
+                target_os=target_os,
+                simulate_exposed=simulate_exposed,
                 feed_policy_controller=feed_policy,
             )
 

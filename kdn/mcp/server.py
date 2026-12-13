@@ -986,6 +986,31 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_encrypted_dns_race",
+        "description": "Concurrently race DoH (RFC 8484), DoT (RFC 7858), DoQ (RFC 9250), and Chinvat domestic-relay DoH providers to classify selective ISP blocking (DoT TCP RST, DoH SNI silent drop, Iran 10.10.34.36 sinkhole), rescue RFC 9460 Type 65 ECHConfigList, verify ECH SplitHTTP handoff, and synthesize Windows/Linux/Rooted-Android/Xray/sing-box DNS configs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["live_test", "scenario", "combined"], "default": "live_test"},
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "russia-aug2026-doh-dot-block",
+                        "iran-filternet-isp-selective",
+                        "total-doh-dot-block-chinvat-only",
+                    ],
+                    "default": "russia-aug2026-doh-dot-block",
+                },
+                "domain": {"type": "string", "default": "blocked-news.org"},
+                "public_name": {"type": "string", "default": "cloudflare-ech.com"},
+                "verify_splithttp": {"type": "boolean", "default": True},
+                "payload_bytes": {"type": "integer", "default": 512},
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1999,6 +2024,64 @@ class KDNMCPServer:
                     "policy_drill": drill_res,
                 }
             raise ValueError(f"Unsupported ech_splithttp_test mode: {mode}")
+
+        if name == "kdn_encrypted_dns_race":
+            from kdn.probe.encrypted_dns_racer import (
+                run_encrypted_dns_race_scenario,
+                run_live_encrypted_dns_race_test,
+            )
+
+            mode = str(args.get("mode", "live_test"))
+            scenario = str(args.get("scenario", "russia-aug2026-doh-dot-block"))
+            domain = str(args.get("domain", "blocked-news.org"))
+            public_name = str(args.get("public_name", "cloudflare-ech.com"))
+            verify_splithttp = bool(args.get("verify_splithttp", True))
+            payload_bytes = int(args.get("payload_bytes", 512))
+            target_os = str(args.get("target_os", "linux"))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+
+            if mode == "live_test":
+                return await run_live_encrypted_dns_race_test(
+                    domain=domain,
+                    public_name=public_name,
+                    verify_splithttp=verify_splithttp,
+                    payload_bytes=payload_bytes,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                    event_bus=None,
+                )
+            if mode == "scenario":
+                return run_encrypted_dns_race_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                    event_bus=None,
+                )
+            if mode == "combined":
+                live_res = await run_live_encrypted_dns_race_test(
+                    domain=domain,
+                    public_name=public_name,
+                    verify_splithttp=verify_splithttp,
+                    payload_bytes=payload_bytes,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                    event_bus=None,
+                )
+                scen_res = run_encrypted_dns_race_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                    event_bus=None,
+                )
+                return {
+                    "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+                    "mode": "combined",
+                    "live_race": live_res,
+                    "scenario_race": scen_res,
+                }
+            raise ValueError(f"Unsupported encrypted_dns_race mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

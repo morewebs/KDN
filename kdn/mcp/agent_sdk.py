@@ -803,6 +803,40 @@ class AutonomousBlackoutAgent:
             payload["ports"] = ports
         return await self._call_mcp_tool("kdn_cdn_scan", payload)
 
+    async def run_hysteria2(
+        self,
+        *,
+        mode: str = "live_test",
+        obfs_mode: str = "gecko",
+        server_host: str = "203.0.113.42",
+        server_port: int = 443,
+        sni: str = "cdn.aparat.com",
+        up_mbps: int = 50,
+        down_mbps: int = 100,
+        port_hopping_spec: str = "20000-25000",
+        simulated_loss_rate: float = 0.0,
+        target_os: str = "linux",
+        payload_bytes: int = 2048,
+        seed: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run KDN-Hysteria2 (Salamander/Gecko, HTTP/3 233 HyOK, Brutal CC, port hopping) via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "obfs_mode": obfs_mode,
+            "server_host": server_host,
+            "server_port": server_port,
+            "sni": sni,
+            "up_mbps": up_mbps,
+            "down_mbps": down_mbps,
+            "port_hopping_spec": port_hopping_spec,
+            "simulated_loss_rate": simulated_loss_rate,
+            "target_os": target_os,
+            "payload_bytes": payload_bytes,
+        }
+        if seed is not None:
+            args["seed"] = seed
+        return await self._call_mcp_tool("kdn_hysteria2", args)
+
     async def run_amneziawg_v2(
         self,
         mode: str = "live_test",

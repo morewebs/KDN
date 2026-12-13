@@ -31,6 +31,12 @@ from kdn import __engine_name__, __version__
 from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
+from kdn.carriers.hysteria2 import (
+    Hysteria2Config,
+    run_live_hysteria2_test,
+    synthesize_hysteria2_bundle,
+    validate_hysteria2_config,
+)
 from kdn.carriers.amneziawg_v2 import (
     run_live_amneziawg_v2_test,
     synthesize_awg_v2_bundle,
@@ -1200,6 +1206,82 @@ async def run_cdn_scan_route(req: Optional[CDNScanRequest] = None) -> JSONRespon
             "cloudflare_throttled": rep.get("cloudflare_throttled", False),
             "recommended_provider": rep.get("recommended_provider"),
             "elapsed_ms": rep.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class Hysteria2Request(BaseModel):
+    mode: str = "live_test"  # "live_test" | "synth" | "validate"
+    obfs_mode: str = "gecko"
+    server_host: str = "203.0.113.42"
+    server_port: int = Field(default=443, ge=1, le=65535)
+    sni: str = "cdn.aparat.com"
+    up_mbps: int = Field(default=50, ge=1, le=10000)
+    down_mbps: int = Field(default=100, ge=1, le=10000)
+    port_hopping_spec: str = "20000-25000"
+    simulated_loss_rate: float = Field(default=0.0, ge=0.0, le=0.5)
+    target_os: str = "linux"
+    payload_bytes: int = Field(default=2048, ge=128, le=16384)
+    seed: Optional[str] = None
+
+
+@telemetry_router.post("/runtime/hysteria2")
+async def run_hysteria2_route(req: Optional[Hysteria2Request] = None) -> JSONResponse:
+    """Execute v2.19.0 KDN-Hysteria2 (Salamander/Gecko, HTTP/3 233 HyOK, Brutal CC & Port Hopping)."""
+    params = req or Hysteria2Request()
+    if params.mode == "synth":
+        out = synthesize_hysteria2_bundle(
+            server_host=params.server_host,
+            server_port=params.server_port,
+            sni=params.sni,
+            obfs_mode=params.obfs_mode,
+            up_mbps=params.up_mbps,
+            down_mbps=params.down_mbps,
+            port_hopping_spec=params.port_hopping_spec,
+            target_os=params.target_os,
+            seed=params.seed,
+        )
+        telemetry_recorder.record(
+            "hysteria2",
+            {
+                "mode": "synth",
+                "obfs_mode": params.obfs_mode,
+                "valid": (out.get("validation") or {}).get("valid", False),
+            },
+        )
+        return JSONResponse(out)
+    if params.mode == "validate":
+        cfg = Hysteria2Config(
+            host=params.server_host,
+            port=params.server_port,
+            sni=params.sni,
+            obfs_mode=params.obfs_mode,
+            up_mbps=params.up_mbps,
+            down_mbps=params.down_mbps,
+            port_hopping_spec=params.port_hopping_spec,
+        )
+        out = {"config": cfg.to_dict(), "validation": validate_hysteria2_config(cfg)}
+        telemetry_recorder.record("hysteria2", {"mode": "validate", "valid": out["validation"]["valid"]})
+        return JSONResponse(out)
+
+    out = await run_live_hysteria2_test(
+        obfs_mode=params.obfs_mode,
+        payload_bytes=params.payload_bytes,
+        simulated_loss_rate=params.simulated_loss_rate,
+        up_mbps=params.up_mbps,
+        down_mbps=params.down_mbps,
+        target_os=params.target_os,
+        seed=params.seed or "kdn-v219-hy2",
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "hysteria2",
+        {
+            "mode": "live_test",
+            "passed": out.get("passed", False),
+            "obfs_mode": out.get("obfs_mode"),
+            "rtt_ms": out.get("rtt_ms", 0.0),
         },
     )
     return JSONResponse(out)

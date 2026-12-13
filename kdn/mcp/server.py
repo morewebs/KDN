@@ -589,6 +589,27 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_ooni_ingest",
+        "description": "Ingests OONI Probe JSONL/JSON measurements, operator CSV logs, or KDN v2.9.0 diagnostic bundles, correlates per-ASN censorship drift (AS44244 Irancell, AS197207 MCI, AS58224 TCI, etc.), ranks surviving resolvers/SNIs, and synthesizes ready-to-run KDN carrier + evasion profiles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["selftest", "ingest_sample", "ingest_jsonl", "ingest_csv"],
+                    "default": "selftest",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": ["iran-multi-asn", "irancell-escalation", "mci-nin-blackout", "tci-tls-dpi"],
+                    "default": "iran-multi-asn",
+                },
+                "data": {"type": "string", "description": "Raw OONI JSONL/JSON or CSV text (or file path) for ingest_jsonl / ingest_csv."},
+                "asn_filter": {"type": "string", "description": "Optional ASN filter such as AS44244 or AS197207."},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1175,6 +1196,36 @@ class KDNMCPServer:
                     result["archive"] = export_diagnostic_archive(bundle, str(args["archive_path"]))
                 return result
             raise ValueError(f"Unsupported diagnostic_bundle action: {action}")
+
+        if name == "kdn_ooni_ingest":
+            from kdn.probe.ooni_bridge import (
+                CensorshipIntelligenceEngine,
+                generate_sample_ooni_dataset,
+                run_ooni_bridge_selftest,
+            )
+
+            action = str(args.get("action", "selftest"))
+            scenario = str(args.get("scenario", "iran-multi-asn"))
+            asn_filter = args.get("asn_filter")
+            if action == "selftest":
+                return await run_ooni_bridge_selftest(scenario=scenario)
+            engine = CensorshipIntelligenceEngine()
+            if action == "ingest_sample":
+                count = engine.ingest_ooni_jsonl(generate_sample_ooni_dataset(scenario=scenario))
+                res = engine.correlate_by_asn(asn_filter=asn_filter)
+                res["ingested_count"] = count
+                return res
+            if action == "ingest_jsonl":
+                count = engine.ingest_ooni_jsonl(str(args.get("data", "")))
+                res = engine.correlate_by_asn(asn_filter=asn_filter)
+                res["ingested_count"] = count
+                return res
+            if action == "ingest_csv":
+                count = engine.ingest_csv(str(args.get("data", "")))
+                res = engine.correlate_by_asn(asn_filter=asn_filter)
+                res["ingested_count"] = count
+                return res
+            raise ValueError(f"Unsupported ooni_ingest action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

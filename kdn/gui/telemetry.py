@@ -38,6 +38,10 @@ from kdn.router.bonder import run_live_bonded_striping_test
 from kdn.evasion.traffic_mimicry import run_live_traffic_mimicry_test
 from kdn.probe.diagnostic_bundle import run_diagnostic_bundle_selftest
 from kdn.probe.ooni_bridge import run_ooni_bridge_selftest
+from kdn.probe.blockcheck import (
+    run_blockcheck_scenario_async,
+    run_live_blockcheck_async,
+)
 from kdn.probe.dpi_classifier import (
     run_dpi_classifier_scenario_async,
     run_live_dpi_probe_async,
@@ -1066,6 +1070,62 @@ async def run_dpi_classify_route(req: Optional[DPIClassifyRequest] = None) -> JS
             "confidence": verdict.get("confidence"),
             "recommended_carrier": verdict.get("recommended_carrier"),
             "recommended_evasion": verdict.get("recommended_evasion"),
+        },
+    )
+    return JSONResponse(out)
+
+
+class BlockcheckRequest(BaseModel):
+    mode: str = "scenario"  # "scenario" | "live"
+    scenario: str = "stateful-reassembly-dpi"
+    host: Optional[str] = None
+    port: int = Field(default=443, ge=1, le=65535)
+    target_sni: Optional[str] = None
+    timeout: float = Field(default=1.5, ge=0.1, le=10.0)
+    target_os: str = "linux"
+    asn: str = "AS197207"
+    dpi_block_class: Optional[str] = None
+    feed_policy_controller: bool = True
+
+
+@telemetry_router.post("/probe/blockcheck")
+async def run_blockcheck_route(req: Optional[BlockcheckRequest] = None) -> JSONResponse:
+    """Execute v2.16.0 Automated blockcheck-Style Live DPI Desync Auto-Discovery & Rule Synthesizer."""
+    params = req or BlockcheckRequest()
+    if params.mode == "live" and params.host:
+        out = await run_live_blockcheck_async(
+            host=params.host,
+            port=params.port,
+            target_sni=params.target_sni,
+            target_os=params.target_os,
+            timeout=params.timeout,
+            asn=params.asn,
+            dpi_block_class=params.dpi_block_class,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_blockcheck_scenario_async(
+            scenario=params.scenario,
+            target_sni=params.target_sni or "blocked.example.com",
+            target_os=params.target_os,
+            asn=params.asn,
+            dpi_block_class=params.dpi_block_class,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    verdict = out.get("verdict") or {}
+    winner = verdict.get("winning_strategy") or {}
+    telemetry_recorder.record(
+        "blockcheck",
+        {
+            "passed": out.get("passed", False),
+            "mode": out.get("mode"),
+            "scenario": params.scenario,
+            "winning_strategy": winner.get("strategy_id"),
+            "passed_count": verdict.get("passed_count", 0),
+            "total_tested": verdict.get("total_candidates_tested", 0),
+            "elapsed_ms": verdict.get("elapsed_ms", 0.0),
         },
     )
     return JSONResponse(out)

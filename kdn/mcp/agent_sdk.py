@@ -743,3 +743,32 @@ class AutonomousBlackoutAgent:
         if sni:
             payload["sni"] = sni
         return await self._call_mcp_tool("kdn_dpi_classifier", payload)
+
+    async def blockcheck(
+        self,
+        mode: str = "scenario",
+        scenario: str = "stateful-reassembly-dpi",
+        host: Optional[str] = None,
+        port: int = 443,
+        target_sni: Optional[str] = None,
+        target_os: str = "linux",
+        asn: str = "AS197207",
+        dpi_block_class: Optional[str] = None,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.16.0 Automated blockcheck-Style Live DPI Desync Auto-Discovery & Rule Synthesizer via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "scenario": scenario,
+            "port": port,
+            "target_os": target_os,
+            "asn": asn,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if host:
+            payload["host"] = host
+        if target_sni:
+            payload["target_sni"] = target_sni
+        if dpi_block_class:
+            payload["dpi_block_class"] = dpi_block_class
+        return await self._call_mcp_tool("kdn_blockcheck", payload)

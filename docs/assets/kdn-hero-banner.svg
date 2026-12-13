@@ -109,7 +109,7 @@
       <!-- Top Status Pill -->
       <rect x="0" y="0" width="232" height="28" rx="14" fill="#0c1e35" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1"/>
       <circle cx="16" cy="14" r="4.5" fill="#10b981" filter="url(#glow)"/>
-      <text x="29" y="18" fill="#67e8f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.6">RELEASE v2.4.0 · LIVE</text>
+      <text x="29" y="18" fill="#67e8f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.6">RELEASE v2.5.0 · LIVE</text>
 
       <!-- Main Title -->
       <text x="0" y="90" fill="url(#titleGrad)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.2">PROJECT KDN</text>
@@ -130,7 +130,7 @@
         <text x="71" y="19" text-anchor="middle" fill="#7dd3fc">8 Covert Carriers</text>
 
         <rect x="152" y="0" width="136" height="30" rx="8" fill="#0d1f1c" stroke="#10b981" stroke-opacity="0.45" stroke-width="1"/>
-        <text x="220" y="19" text-anchor="middle" fill="#6ee7b7">24 Local AI MCPs</text>
+        <text x="220" y="19" text-anchor="middle" fill="#6ee7b7">25 Local AI MCPs</text>
 
         <rect x="298" y="0" width="150" height="30" rx="8" fill="#171429" stroke="#8b5cf6" stroke-opacity="0.5" stroke-width="1"/>
         <text x="373" y="19" text-anchor="middle" fill="#c4b5fd">Telemetry v3 SSE</text>

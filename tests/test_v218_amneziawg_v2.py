@@ -32,7 +32,7 @@ from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 
 def test_v218_awg2_parameter_invariants_and_cps_compiler():
     """Verify AWG 2.0/3.1 generation, invariant enforcement, and CPS I1-I5 tag compilation."""
-    assert __version__ == "2.18.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 18, 0)
 
     # Every built-in version & CPS preset generates a valid profile
     for ver in VALID_AWG_VERSIONS:
@@ -163,7 +163,7 @@ def test_v218_telemetry_api_and_cli():
 
     html = client.get("/").text
     assert "runAwg2Btn" in html
-    assert "v2.18.0" in html
+    assert f"v{__version__}" in html
 
     runner = CliRunner()
     cli_res = runner.invoke(

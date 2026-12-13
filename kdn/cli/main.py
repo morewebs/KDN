@@ -1506,5 +1506,80 @@ def cmd_android_adb(
     _emit(out, ctx.obj["json"], title=f"KDN Rooted Android ADB Bridge ({scenario})")
 
 
+
+@cli.command("dpi-classify")
+@click.option(
+    "--mode",
+    type=click.Choice(["scenario", "live-probe"]),
+    default="scenario",
+    help="Run a loopback DPI middlebox scenario or probe a live host without PCAP.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "mci-rst-injection",
+            "irancell-tls-frag-block",
+            "filternet-graylist-throttle",
+            "tci-dns-http-sinkhole",
+            "nin-protocol-whitelist",
+            "open-unfiltered",
+        ]
+    ),
+    default="mci-rst-injection",
+    help="Loopback DPI signature scenario for --mode scenario.",
+)
+@click.option("--host", default=None, help="Target host for --mode live-probe.")
+@click.option("--port", default=443, type=int, help="Target port for --mode live-probe.")
+@click.option("--sni", default=None, help="SNI / Host header to test for --mode live-probe.")
+@click.option("--timeout", default=1.5, type=float, help="Per-probe socket timeout in seconds.")
+@click.option("--target-os", type=click.Choice(["windows", "linux", "android-root"]), default="linux")
+@click.option("--asn", default="AS197207", help="ISP ASN context for PolicyAutoTuner handoff.")
+@click.option("--feed-policy/--no-feed-policy", default=True, help="Feed classified signal into AutonomousPolicyController.")
+@click.pass_context
+def cmd_dpi_classify(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    host: Optional[str],
+    port: int,
+    sni: Optional[str],
+    timeout: float,
+    target_os: str,
+    asn: str,
+    feed_policy: bool,
+) -> None:
+    """Run the v2.15.0 PCAP-Free Live DPI Signature Fingerprinter & Censorship-Block Classifier."""
+    from ..probe.dpi_classifier import (
+        run_dpi_classifier_scenario_async,
+        run_live_dpi_probe_async,
+    )
+
+    if mode == "live-probe" and host:
+        out = asyncio.run(
+            run_live_dpi_probe_async(
+                host=host,
+                port=port,
+                sni=sni,
+                timeout=timeout,
+                target_os=target_os,
+                asn=asn,
+                feed_policy_controller=feed_policy,
+            )
+        )
+        _emit(out, ctx.obj["json"], title=f"KDN Live PCAP-Free DPI Classifier ({host}:{port})")
+        return
+
+    out = asyncio.run(
+        run_dpi_classifier_scenario_async(
+            scenario=scenario,
+            target_os=target_os,
+            asn=asn,
+            feed_policy_controller=feed_policy,
+        )
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN PCAP-Free DPI Classifier ({scenario})")
+
+
 if __name__ == "__main__":
     cli()

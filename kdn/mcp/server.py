@@ -639,6 +639,37 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_sidecar_supervise",
+        "description": "Manages Xray-core (REALITY+XHTTP/Vision) & sing-box sidecar lifecycles with live RFC 1928 SOCKS5 + HTTP generate_204 health probing, automatic REALITY/XHTTP parameter rotation, exponential-backoff crash recovery, and native KDN carrier failover handoff.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["live_test", "scenario", "detect_and_plan"],
+                    "default": "live_test",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": ["dpi-xhttp-rotation-and-failover", "crash-recovery-backoff", "singbox-urltest-failover"],
+                    "default": "dpi-xhttp-rotation-and-failover",
+                },
+                "engine": {
+                    "type": "string",
+                    "enum": ["xray", "sing-box"],
+                    "default": "xray",
+                },
+                "platform_target": {
+                    "type": "string",
+                    "enum": ["auto", "linux", "windows", "android"],
+                    "default": "linux",
+                },
+                "fallback_carrier": {"type": "string", "default": "fakehttp"},
+                "payload_bytes": {"type": "integer", "default": 512},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1284,6 +1315,44 @@ class KDNMCPServer:
                 )
                 return {"regime": str(args.get("regime", "SNI_DPI_FILTERED")), "ranked_candidates": ranked}
             raise ValueError(f"Unsupported policy_autotune action: {action}")
+
+        if name == "kdn_sidecar_supervise":
+            from kdn.carriers.sidecar_supervisor import (
+                build_platform_lifecycle_plan,
+                detect_sidecar_binary,
+                run_live_sidecar_supervisor_test,
+                run_sidecar_supervisor_scenario_async,
+            )
+
+            action = str(args.get("action", "live_test"))
+            engine = str(args.get("engine", "xray"))
+            platform_target = str(args.get("platform_target", "linux"))
+            fallback_carrier = str(args.get("fallback_carrier", "fakehttp"))
+            if action == "live_test":
+                return await run_live_sidecar_supervisor_test(
+                    payload_bytes=int(args.get("payload_bytes", 512)),
+                    platform_target=platform_target,
+                )
+            if action == "scenario":
+                return await run_sidecar_supervisor_scenario_async(
+                    scenario=str(args.get("scenario", "dpi-xhttp-rotation-and-failover")),
+                    engine=engine,
+                    platform_target=platform_target,
+                    fallback_carrier=fallback_carrier,
+                )
+            if action == "detect_and_plan":
+                return {
+                    "binary": detect_sidecar_binary(engine=engine, platform_target=platform_target),
+                    "lifecycle_plan": build_platform_lifecycle_plan(
+                        engine=engine,
+                        config_path=f"{engine}_client.json",
+                        socks_port=10808,
+                        http_port=10809,
+                        fallback_carrier=fallback_carrier,
+                        platform_target=platform_target,
+                    ),
+                }
+            raise ValueError(f"Unsupported sidecar_supervise action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

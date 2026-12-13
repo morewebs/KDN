@@ -1581,5 +1581,85 @@ def cmd_dpi_classify(
     _emit(out, ctx.obj["json"], title=f"KDN PCAP-Free DPI Classifier ({scenario})")
 
 
+
+@cli.command("blockcheck")
+@click.option(
+    "--mode",
+    type=click.Choice(["scenario", "live"]),
+    default="scenario",
+    help="Run a loopback DPI middlebox sweep (`scenario`) or live userspace sweep (`live`).",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "stateless-sni-dpi",
+            "stateful-reassembly-dpi",
+            "mci-rst-hop-sensitive",
+            "http-host-blockpage",
+            "quic-initial-dpi",
+            "open-unfiltered",
+        ]
+    ),
+    default="stateful-reassembly-dpi",
+    help="Loopback middlebox profile for --mode scenario.",
+)
+@click.option("--host", default=None, help="Target host for --mode live.")
+@click.option("--port", default=443, type=int, help="Target port for --mode live.")
+@click.option("--sni", default=None, help="Target SNI / Host header to test.")
+@click.option("--timeout", default=1.5, type=float, help="Per-trial timeout in seconds.")
+@click.option("--target-os", type=click.Choice(["windows", "linux", "android-root"]), default="linux")
+@click.option("--asn", default="AS197207", help="ISP ASN context for PolicyAutoTuner handoff.")
+@click.option("--dpi-block-class", default=None, help="Optional DPIBlockClass hint from `kdn dpi-classify`.")
+@click.option("--feed-policy/--no-feed-policy", default=True, help="Feed discovered strategy into AutonomousPolicyController.")
+@click.pass_context
+def cmd_blockcheck(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    host: Optional[str],
+    port: int,
+    sni: Optional[str],
+    timeout: float,
+    target_os: str,
+    asn: str,
+    dpi_block_class: Optional[str],
+    feed_policy: bool,
+) -> None:
+    """Run v2.16.0 Automated blockcheck-Style Live DPI Desync Auto-Discovery & Cross-Platform Rule Synthesizer."""
+    from ..probe.blockcheck import (
+        run_blockcheck_scenario_async,
+        run_live_blockcheck_async,
+    )
+
+    if mode == "live" and host:
+        out = asyncio.run(
+            run_live_blockcheck_async(
+                host=host,
+                port=port,
+                target_sni=sni,
+                target_os=target_os,
+                timeout=timeout,
+                asn=asn,
+                dpi_block_class=dpi_block_class,
+                feed_policy_controller=feed_policy,
+            )
+        )
+        _emit(out, ctx.obj["json"], title=f"KDN Live Blockcheck ({host}:{port})")
+        return
+
+    out = asyncio.run(
+        run_blockcheck_scenario_async(
+            scenario=scenario,
+            target_sni=sni or "blocked.example.com",
+            target_os=target_os,
+            asn=asn,
+            dpi_block_class=dpi_block_class,
+            feed_policy_controller=feed_policy,
+        )
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN Blockcheck ({scenario})")
+
+
 if __name__ == "__main__":
     cli()

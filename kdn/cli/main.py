@@ -1437,5 +1437,74 @@ def cmd_chinvat_relay(
     _emit(out, ctx.obj["json"], title="KDN Live Chinvat Multi-Hop Relay Verification")
 
 
+@cli.command("android-adb")
+@click.option(
+    "--mode",
+    type=click.Choice(["verify", "live-adb"]),
+    default="verify",
+    help="Verification mode: deterministic simulated root device (`verify`) or physically attached ADB device (`live-adb`).",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(["healthy-magisk-hotspot", "netd-drift-private-dns-leak", "unrooted-or-missing-tproxy"]),
+    default="netd-drift-private-dns-leak",
+    help="Deterministic Rooted Android scenario for --mode verify.",
+)
+@click.option("--serial", default=None, help="Target ADB device serial for --mode live-adb.")
+@click.option("--auto-heal/--no-auto-heal", default=True, help="Automatically heal detected netd/TPROXY/DNS-leak drift.")
+@click.option("--deploy-module/--no-deploy-module", default=True, help="Package, SHA-256 verify, and stage Magisk/KernelSU .zip.")
+@click.option("--bind-tunnels/--no-bind-tunnels", default=True, help="Bind and verify ADB reverse SOCKS5/DNS & forward telemetry ports.")
+@click.option("--dry-run/--execute", default=True, help="Dry-run mode for --mode live-adb (default: dry-run).")
+@click.option("--kdn-uid", default=10250, type=int, help="KDN Android UID excluded from TPROXY loop.")
+@click.option("--tproxy-port", default=12345, type=int, help="Local TPROXY port on Android.")
+@click.option("--dns-port", default=5353, type=int, help="Local KDN DNS listener port on Android.")
+@click.option("--hotspot-iface", default="wlan1", help="Android Wi-Fi hotspot interface name.")
+@click.pass_context
+def cmd_android_adb(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    serial: Optional[str],
+    auto_heal: bool,
+    deploy_module: bool,
+    bind_tunnels: bool,
+    dry_run: bool,
+    kdn_uid: int,
+    tproxy_port: int,
+    dns_port: int,
+    hotspot_iface: str,
+) -> None:
+    """Audit, verify, auto-heal, and stage Magisk/KernelSU modules & ADB tunnels on Rooted Android (`su`)."""
+    from ..platforms.android_adb_bridge import (
+        run_android_adb_bridge_verification,
+        run_live_android_adb_inspect,
+    )
+
+    if mode == "live-adb":
+        out = run_live_android_adb_inspect(
+            serial=serial,
+            auto_heal=auto_heal,
+            dry_run=dry_run,
+            kdn_uid=kdn_uid,
+            tproxy_port=tproxy_port,
+            dns_port=dns_port,
+            hotspot_iface=hotspot_iface,
+        )
+        _emit(out, ctx.obj["json"], title="KDN Live Rooted Android ADB Inspection")
+        return
+
+    out = run_android_adb_bridge_verification(
+        scenario=scenario,
+        auto_heal=auto_heal,
+        deploy_module=deploy_module,
+        bind_tunnels=bind_tunnels,
+        kdn_uid=kdn_uid,
+        tproxy_port=tproxy_port,
+        dns_port=dns_port,
+        hotspot_iface=hotspot_iface,
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN Rooted Android ADB Bridge ({scenario})")
+
+
 if __name__ == "__main__":
     cli()

@@ -509,3 +509,14 @@ class AutonomousBlackoutAgent:
             "kdn_live_dtn_mesh_sync",
             {"bundle_count": bundle_count, "payload_bytes": payload_bytes},
         )
+
+    async def verify_mesh_discovery(
+        self,
+        bundle_count: int = 2,
+        payload_bytes: int = 160,
+    ) -> Dict[str, Any]:
+        """Run live 3-node zero-config UDP signed beacon discovery + auto-DTN gossip verification via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_live_mesh_discovery",
+            {"bundle_count": bundle_count, "payload_bytes": payload_bytes},
+        )

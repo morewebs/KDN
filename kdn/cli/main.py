@@ -985,5 +985,27 @@ def cmd_dtn_sync_test(
     _emit(out, ctx.obj["json"], title="KDN Offline DTN Spool & Mesh Gossip Sync Verification")
 
 
+
+@cli.command("mesh-discover-test")
+@click.option("--bundles", default=2, type=int, help="Number of sealed DTN bundles to auto-sync after beacon discovery.")
+@click.option("--payload-bytes", default=160, type=int, help="Plaintext payload size per bundle in bytes.")
+@click.pass_context
+def cmd_mesh_discover_test(
+    ctx: click.Context,
+    bundles: int,
+    payload_bytes: int,
+) -> None:
+    """Run live 3-node zero-config UDP signed beacon peer discovery & auto-DTN gossip test."""
+    from ..carriers.mesh_discovery import run_live_mesh_discovery_test
+
+    out = asyncio.run(
+        run_live_mesh_discovery_test(
+            bundle_count=bundles,
+            payload_bytes=payload_bytes,
+        )
+    )
+    _emit(out, ctx.obj["json"], title="KDN Zero-Config Mesh Discovery & Signed Beacons")
+
+
 if __name__ == "__main__":
     cli()

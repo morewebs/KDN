@@ -2183,5 +2183,114 @@ def cmd_dns_race(
     _emit(res, ctx.obj["json"], title=f"KDN Encrypted DNS Racer ({mode})")
 
 
+@cli.command("dns-proxy")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "scenario", "combined", "serve"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Verify FakeIP+anti-poisoning+ECH stub proxy live, run a deterministic scenario, or serve locally.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "iran-isp-sinkhole-shield",
+            "fakeip-socks5-zero-leak",
+            "ech-type65-cache-and-racer-failover",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-isp-sinkhole-shield",
+    show_default=True,
+)
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=5353, type=int, show_default=True)
+@click.option("--domain", default="blocked-news.org", show_default=True)
+@click.option("--domestic-domain", default="cdn.aparat.com", show_default=True)
+@click.option("--public-name", default="cloudflare-ech.com", show_default=True)
+@click.option("--os", "target_os", type=click.Choice(["linux", "windows", "android-root"]), default="linux", show_default=True)
+@click.pass_context
+def cmd_dns_proxy(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    host: str,
+    port: int,
+    domain: str,
+    domestic_domain: str,
+    public_name: str,
+    target_os: str,
+) -> None:
+    """Run or verify the v2.24.0 Censorship-Resistant Local Stub DNS Proxy (FakeIP + Sinkhole Shield + ECH Cache)."""
+    from ..apps.dns_proxy import (
+        DNSProxyConfig,
+        KDNCensorshipResistantDNSProxy,
+        run_dns_proxy_scenario,
+        run_live_dns_proxy_verification,
+    )
+
+    m = mode.lower()
+    if m == "serve":
+        async def _serve() -> None:
+            proxy = KDNCensorshipResistantDNSProxy(
+                config=DNSProxyConfig(host=host, port=port, target_os=target_os)
+            )
+            await proxy.start()
+            console.print(
+                f"[bold green]KDN Stub DNS Proxy (FakeIP 198.18.0.0/15) listening on "
+                f"{host}:{proxy.bound_udp_port} (UDP) / {proxy.bound_tcp_port} (TCP)[/bold green]"
+            )
+            try:
+                while True:
+                    await asyncio.sleep(3600)
+            finally:
+                await proxy.stop()
+
+        asyncio.run(_serve())
+        return
+
+    if m == "scenario":
+        res = run_dns_proxy_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=True,
+        )
+    elif m == "combined":
+        live_res = asyncio.run(
+            run_live_dns_proxy_verification(
+                domain=domain,
+                domestic_domain=domestic_domain,
+                public_name=public_name,
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+        scen_res = run_dns_proxy_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=True,
+        )
+        res = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_verification": live_res,
+            "scenario_verification": scen_res,
+        }
+    else:
+        res = asyncio.run(
+            run_live_dns_proxy_verification(
+                domain=domain,
+                domestic_domain=domestic_domain,
+                public_name=public_name,
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Censorship-Resistant Stub DNS Proxy ({mode})")
+
+
 if __name__ == "__main__":
     cli()

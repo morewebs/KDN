@@ -21,6 +21,13 @@ from kdn.carriers import (
     AmneziaUDPCarrierClient,
     AmneziaUDPCarrierServer,
     AmneziaUDPConfig,
+    AmneziaWGv2CarrierClient,
+    AmneziaWGv2CarrierServer,
+    AmneziaWGv2Config,
+    Hysteria2CarrierClient,
+    Hysteria2CarrierServer,
+    Hysteria2Config,
+    generate_awg_profile,
     DNSCarrierClient,
     DNSCarrierConfig,
     DNSCarrierServer,
@@ -38,7 +45,17 @@ from kdn.carriers import (
 from kdn.crypto import KeyPair
 
 
-ALL_BENCH_CARRIERS = ("fakehttp", "splithttp", "amnezia-udp", "quic-masque", "dns-txt", "dns-aaaa", "mesh-3hop")
+ALL_BENCH_CARRIERS = (
+    "fakehttp",
+    "splithttp",
+    "amnezia-udp",
+    "amneziawg-v2",
+    "hysteria2",
+    "quic-masque",
+    "dns-txt",
+    "dns-aaaa",
+    "mesh-3hop",
+)
 
 
 class CarrierBenchmarkHarness:
@@ -59,6 +76,10 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_splithttp(payload_bytes))
             elif name == "amnezia-udp":
                 results.append(await cls._bench_amnezia_udp(payload_bytes))
+            elif name == "amneziawg-v2":
+                results.append(await cls._bench_amneziawg_v2(payload_bytes))
+            elif name == "hysteria2":
+                results.append(await cls._bench_hysteria2(payload_bytes))
             elif name == "quic-masque":
                 results.append(await cls._bench_quic_masque(payload_bytes))
             elif name == "dns-txt":
@@ -154,7 +175,7 @@ class CarrierBenchmarkHarness:
                 AmneziaUDPConfig(host="127.0.0.1", port=srv.bound_port),
                 kp.public_bytes,
             )
-            sess = await cli.connect(timeout=5.0)
+            sess = await cli.connect()
             hs_ms = (time.monotonic() - t0) * 1000.0
             try:
                 return await cls._measure_session("amnezia-udp", sess, hs_ms, nbytes)
@@ -227,10 +248,61 @@ class CarrierBenchmarkHarness:
                 QUICMasqueConfig(host="127.0.0.1", port=srv.bound_port, quic_version="v2"),
                 kp.public_bytes,
             )
-            sess = await cli.connect(timeout=5.0)
+            sess = await cli.connect()
             hs_ms = (time.monotonic() - t0) * 1000.0
             try:
                 return await cls._measure_session("quic-masque", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_amneziawg_v2(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        prof = generate_awg_profile(version="awg-2.0", cps_preset="quic_initial", seed="kdn-bench-awg2")
+        srv = AmneziaWGv2CarrierServer(
+            AmneziaWGv2Config(host="127.0.0.1", port=0, profile=prof),
+            kp,
+            disp.handle_stream,
+        )
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = AmneziaWGv2CarrierClient(
+                AmneziaWGv2Config(host="127.0.0.1", port=srv.bound_port, profile=prof),
+                kp.public_bytes,
+            )
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("amneziawg-v2", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_hysteria2(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv = Hysteria2CarrierServer(
+            Hysteria2Config(host="127.0.0.1", port=0, obfs_mode="gecko"),
+            kp,
+            disp.handle_stream,
+        )
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = Hysteria2CarrierClient(
+                Hysteria2Config(host="127.0.0.1", port=srv.bound_port, obfs_mode="gecko"),
+                kp.public_bytes,
+            )
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("hysteria2", sess, hs_ms, nbytes)
             finally:
                 await sess.close()
         finally:

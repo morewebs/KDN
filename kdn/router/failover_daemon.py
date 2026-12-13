@@ -46,10 +46,24 @@ DEFAULT_FAILOVER_LADDER: Tuple[str, ...] = (
     "mesh-3hop",
 )
 
+NEXTGEN_FAILOVER_LADDER: Tuple[str, ...] = (
+    "quic-masque",
+    "hysteria2",
+    "amneziawg-v2",
+    "splithttp",
+    "amnezia-udp",
+    "fakehttp",
+    "dns-txt",
+    "dns-aaaa",
+    "mesh-3hop",
+)
+
 CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
     # carrier -> (priority, stealth_score)
     "quic-masque": (100, 75),
     "splithttp": (90, 82),
+    "hysteria2": (94, 88),
+    "amneziawg-v2": (92, 91),
     "amnezia-udp": (85, 80),
     "fakehttp": (75, 92),
     "dns-txt": (60, 88),
@@ -60,6 +74,8 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
 EVASION_ESCALATION_PROFILES: Dict[str, Tuple[str, ...]] = {
     "quic-masque": ("rfc9298-pad", "grease-capsule", "dcid-rotate-aggressive"),
     "splithttp": ("sni-split", "tls-record-split", "wrong-seq-decoy"),
+    "hysteria2": ("salamander-brutal", "gecko-brutal-port-hop", "gecko-masquerade-max"),
+    "amneziawg-v2": ("awg2-cps-quic", "awg2-s1s4-dynamic-h1h4", "awg31-header-protection"),
     "amnezia-udp": ("junk-std", "junk-burst-high", "header-randomize"),
     "fakehttp": ("hls-aparat", "ws-upgrade-digikala", "chunk-jitter-high"),
     "dns-txt": ("vaydns-101b", "dns-resolver-rotate", "chinvat-bridge-nat"),
@@ -73,6 +89,7 @@ DRILL_SCENARIOS: Tuple[str, ...] = (
     "dns-txt-block",
     "recovery-flap-guard",
     "total-blackout",
+    "high-loss-cellular-blackout",
 )
 
 
@@ -568,6 +585,19 @@ def run_failover_drill(
         hysteresis_min_dwell_sec=10.0,
     )
     t = 1000.0
+    if scenario == "high-loss-cellular-blackout" and cfg.ladder == DEFAULT_FAILOVER_LADDER:
+        cfg = FailoverDaemonConfig(
+            probe_interval_sec=cfg.probe_interval_sec,
+            failure_threshold=cfg.failure_threshold,
+            recovery_threshold=cfg.recovery_threshold,
+            cooldown_sec=cfg.cooldown_sec,
+            degraded_rtt_ms=cfg.degraded_rtt_ms,
+            max_rtt_ms=cfg.max_rtt_ms,
+            hysteresis_min_dwell_sec=cfg.hysteresis_min_dwell_sec,
+            policy=cfg.policy,
+            ladder=NEXTGEN_FAILOVER_LADDER,
+            max_event_history=cfg.max_event_history,
+        )
     daemon = SelfHealingFailoverDaemon(config=cfg, now_fn=lambda: t)
     initial_carrier = daemon.active_carrier
 
@@ -637,10 +667,32 @@ def run_failover_drill(
             )
         daemon.ingest_observation(ProbeObservation("mesh-3hop", ok=True, rtt_ms=28.0), now=t + 1.0)
 
+    elif scenario == "high-loss-cellular-blackout":
+        # Phase 1: Standard QUIC/MASQUE & TCP SplitHTTP hit NAT reassembly + 6-packet graylist cut
+        daemon.ingest_observation(
+            ProbeObservation("quic-masque", ok=False, dpi_rst_detected=True, error="QUIC Initial dropped"),
+            now=t,
+        )
+        daemon.ingest_observation(
+            ProbeObservation("splithttp", ok=False, dpi_rst_detected=True, error="TCP NAT reassembly 6-pkt cap"),
+            now=t + 0.5,
+        )
+        # Phase 2: Hysteria 2 (Gecko + Brutal CC) takes over under high cellular jitter, escalating evasion
+        daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=410.0), now=t + 1.0)
+        # Phase 3: Sudden UDP port-range block hits Hysteria 2 -> fails over to AmneziaWG 2.0/3.1 CPS
+        t += 12.0
+        daemon.ingest_observation(
+            ProbeObservation("hysteria2", ok=False, dpi_rst_detected=True, error="UDP port range blocked"),
+            now=t,
+        )
+        daemon.ingest_observation(ProbeObservation("amneziawg-v2", ok=True, rtt_ms=72.0), now=t + 1.0)
+
     snap = daemon.snapshot()
     cli_map = {
         "quic-masque": "kdn up --carrier quic-masque",
         "splithttp": "kdn up --carrier splithttp",
+        "hysteria2": "kdn hy2 --mode synth --obfs gecko --up-mbps 50 --down-mbps 100",
+        "amneziawg-v2": "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial",
         "amnezia-udp": "kdn up --carrier amnezia-udp",
         "fakehttp": "kdn up --carrier fakehttp --spoof-host cdn.aparat.com",
         "dns-txt": "kdn up --carrier dns",

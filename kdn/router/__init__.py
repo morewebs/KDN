@@ -7,6 +7,7 @@ from .bonder import (
 from .failover_daemon import (
     CARRIER_DEFAULTS,
     DEFAULT_FAILOVER_LADDER,
+    NEXTGEN_FAILOVER_LADDER,
     DRILL_SCENARIOS,
     EVASION_ESCALATION_PROFILES,
     CarrierCircuit,
@@ -23,6 +24,7 @@ from .live_runtime import (
     LiveFailoverRuntime,
     run_live_dns_striping_failover_test,
     run_live_failover_loopback_test,
+    run_live_udp_obfs_failover_test,
 )
 
 from .policy_controller import (
@@ -47,6 +49,7 @@ __all__ = [
     "run_live_bonded_striping_test",
     "CircuitState",
     "DEFAULT_FAILOVER_LADDER",
+    "NEXTGEN_FAILOVER_LADDER",
     "CARRIER_DEFAULTS",
     "EVASION_ESCALATION_PROFILES",
     "DRILL_SCENARIOS",
@@ -61,6 +64,7 @@ __all__ = [
     "LiveFailoverRuntime",
     "run_live_dns_striping_failover_test",
     "run_live_failover_loopback_test",
+    "run_live_udp_obfs_failover_test",
     "EVASION_CANDIDATES",
     "POLICY_SCENARIOS",
     "REGIME_SEVERITY",

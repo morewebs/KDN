@@ -520,3 +520,35 @@ class AutonomousBlackoutAgent:
             "kdn_live_mesh_discovery",
             {"bundle_count": bundle_count, "payload_bytes": payload_bytes},
         )
+
+    async def verify_bootstrap_bundle(
+        self,
+        cluster_name: str = "tehran-nin-survival",
+        passphrase: str = "kdn-airgap-passphrase-v26",
+    ) -> Dict[str, Any]:
+        """Run the v2.6.0 offline encrypted bootstrap bundle roundtrip & security test via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_bootstrap_bundle",
+            {"action": "selftest", "cluster_name": cluster_name, "passphrase": passphrase},
+        )
+
+    async def export_bootstrap_bundle(
+        self,
+        cluster_name: str = "kdn-emergency-cluster",
+        exit_host: str = "203.0.113.42",
+        exit_port: int = 8080,
+        passphrase: str = "kdn-airgap-passphrase-v26",
+        primary_carrier: str = "fakehttp",
+    ) -> Dict[str, Any]:
+        """Seal an offline encrypted kdn://boot/v1/ onboarding bundle via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_bootstrap_bundle",
+            {
+                "action": "export",
+                "cluster_name": cluster_name,
+                "exit_host": exit_host,
+                "exit_port": exit_port,
+                "passphrase": passphrase,
+                "primary_carrier": primary_carrier,
+            },
+        )

@@ -1007,5 +1007,93 @@ def cmd_mesh_discover_test(
     _emit(out, ctx.obj["json"], title="KDN Zero-Config Mesh Discovery & Signed Beacons")
 
 
+
+@cli.command("bootstrap-export")
+@click.option("--cluster", default="kdn-emergency-cluster", help="Cluster name slug embedded in the kdn:// URI.")
+@click.option("--exit-host", default="203.0.113.42", help="Exit server IP or hostname.")
+@click.option("--exit-port", default=8080, type=int, help="Exit server port.")
+@click.option("--server-pubkey", default=None, help="64-hex-char X25519 pubkey (auto-generated if omitted).")
+@click.option("--carrier", type=click.Choice(["fakehttp", "dns", "splithttp", "amnezia-udp", "quic-masque"]), default="fakehttp")
+@click.option("--spoof-host", default="cdn.aparat.com", help="Whitelisted domestic Host header.")
+@click.option("--backup-carrier", "backup_carriers", multiple=True, help="Backup carrier spec 'carrier:host:port'.")
+@click.option("--dns-domain", default="t.kdn.local", help="Authoritative DNS tunnel zone.")
+@click.option("--dns-resolver", "dns_resolvers", multiple=True, help="Recursive DNS resolver 'ip[:port]'.")
+@click.option("--chinvat-relay", "chinvat_relays", multiple=True, help="Chinvat stealth DNS NAT relay 'ip[:port]'.")
+@click.option("--passphrase", required=True, help="Passphrase for scrypt + ChaCha20-Poly1305 encryption.")
+@click.option("--ttl-hours", default=24, type=int, help="Expiry window in hours (0 for no expiry).")
+@click.option("--sms-max-chars", default=140, type=int, help="Max characters per numbered SMS chunk.")
+@click.pass_context
+def cmd_bootstrap_export(
+    ctx: click.Context,
+    cluster: str,
+    exit_host: str,
+    exit_port: int,
+    server_pubkey: Optional[str],
+    carrier: str,
+    spoof_host: str,
+    backup_carriers: Tuple[str, ...],
+    dns_domain: str,
+    dns_resolvers: Tuple[str, ...],
+    chinvat_relays: Tuple[str, ...],
+    passphrase: str,
+    ttl_hours: int,
+    sms_max_chars: int,
+) -> None:
+    """Seal an offline encrypted kdn://boot/v1/ onboarding bundle + numbered SMS chunks."""
+    import time as _time
+    from ..crypto.bootstrap import (
+        BootstrapBundle,
+        inspect_bootstrap_uri,
+        seal_bootstrap_bundle,
+        split_uri_into_sms_chunks,
+    )
+
+    pub_hex = server_pubkey or KeyPair.generate().public_hex
+    expires_at = int(_time.time()) + ttl_hours * 3600 if ttl_hours > 0 else None
+    bundle = BootstrapBundle(
+        cluster_name=cluster,
+        exit_host=exit_host,
+        exit_port=exit_port,
+        exit_pubkey_hex=pub_hex,
+        primary_carrier=carrier,
+        spoof_host=spoof_host,
+        backup_carriers=list(backup_carriers),
+        dns_tunnel_domain=dns_domain,
+        dns_resolvers=list(dns_resolvers),
+        chinvat_relays=list(chinvat_relays),
+        expires_at=expires_at,
+    )
+    uri = seal_bootstrap_bundle(bundle, passphrase)
+    out = {
+        "uri": uri,
+        "inspection": inspect_bootstrap_uri(uri),
+        "sms_chunks": split_uri_into_sms_chunks(uri, max_chars=sms_max_chars),
+        "generated_cli_up": bundle.build_cli_up_command(),
+        "bundle_id": bundle.bundle_id,
+    }
+    _emit(out, ctx.obj["json"], title="KDN Offline Encrypted Bootstrap Exporter")
+
+
+@cli.command("bootstrap-import")
+@click.option("--uri", required=True, help="Encrypted kdn://boot/v1/... URI to decrypt.")
+@click.option("--passphrase", required=True, help="Passphrase used to seal the bundle.")
+@click.option("--ignore-expiry", is_flag=True, help="Allow importing an expired bundle.")
+@click.pass_context
+def cmd_bootstrap_import(
+    ctx: click.Context,
+    uri: str,
+    passphrase: str,
+    ignore_expiry: bool,
+) -> None:
+    """Decrypt a kdn://boot/v1/ onboarding URI and output ready-to-run client config."""
+    from ..crypto.bootstrap import open_bootstrap_bundle
+
+    bundle = open_bootstrap_bundle(uri, passphrase, check_expiry=not ignore_expiry)
+    out = {
+        "bundle": bundle.to_dict(),
+        "generated_cli_up": bundle.build_cli_up_command(),
+    }
+    _emit(out, ctx.obj["json"], title="KDN Offline Encrypted Bootstrap Importer")
+
 if __name__ == "__main__":
     cli()

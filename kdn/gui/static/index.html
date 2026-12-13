@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.5.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.6.0</span>
       </div>
     </div>
   </header>
@@ -254,6 +254,7 @@
           <button id="runDnsFailoverBtn" class="px-3 py-1.5 rounded bg-lime-700 hover:bg-lime-600 text-xs font-semibold text-white">DNS Striping Failover</button>
           <button id="runDtnSyncBtn" class="px-3 py-1.5 rounded bg-orange-700 hover:bg-orange-600 text-xs font-semibold text-white">DTN Mesh Sync</button>
           <button id="runMeshDiscoverBtn" class="px-3 py-1.5 rounded bg-yellow-700 hover:bg-yellow-600 text-xs font-semibold text-white">Mesh Discovery</button>
+          <button id="runBootstrapBtn" class="px-3 py-1.5 rounded bg-pink-700 hover:bg-pink-600 text-xs font-semibold text-white">Bootstrap Bundle</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
         </div>
@@ -265,7 +266,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.5.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.6.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -285,7 +286,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.5.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.6.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -694,7 +695,7 @@ Content-Type: text/plain
       if (!statusPayload) return;
       const ts = statusPayload.telemetry_summary || {};
       document.getElementById('telEngineInfo').textContent =
-        `v${statusPayload.version || '2.5.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+        `v${statusPayload.version || '2.6.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
       document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
       document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
       document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
@@ -705,7 +706,7 @@ Content-Type: text/plain
         const resp = await fetch('/api/v2/telemetry/history');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        updateTelemetryCards({ version: '2.5.0', mcp_tool_count: 25, telemetry_summary: data.summary });
+        updateTelemetryCards({ version: '2.6.0', mcp_tool_count: 26, telemetry_summary: data.summary });
         document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
       } catch (_) {
         document.getElementById('liveHistoryLog').textContent =
@@ -1030,6 +1031,33 @@ Content-Type: text/plain
           multi_hop_exit_learned: data.multi_hop_exit_learned,
           auto_dtn_delivered_to_exit: data.auto_dtn_delivered_to_exit,
           events_published: data.events_published
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runBootstrapBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Sealing & verifying offline encrypted kdn://boot/v1/ bootstrap bundle + SMS chunks...';
+      try {
+        const resp = await fetch('/api/v2/runtime/bootstrap-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cluster_name: 'tehran-nin-survival' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          elapsed_ms: data.elapsed_ms,
+          inspection: data.inspection,
+          sms_chunks_count: data.sms_chunks_count,
+          wrong_passphrase_rejected: data.wrong_passphrase_rejected,
+          tampered_uri_rejected: data.tampered_uri_rejected,
+          expired_bundle_rejected: data.expired_bundle_rejected,
+          generated_cli_up: data.generated_cli_up
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

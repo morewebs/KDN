@@ -2031,5 +2031,69 @@ def cmd_ech_bootstrap(
     _emit(res, ctx.obj["json"], title=f"KDN ECH Bootstrap ({mode})")
 
 
+@cli.command("ech-splithttp-test")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "policy-drill", "combined"]),
+    default="combined",
+    show_default=True,
+)
+@click.option("--inner-sni", default="blocked-news.org", show_default=True)
+@click.option("--public-name", default="cloudflare-ech.com", show_default=True)
+@click.option("--payload-bytes", default=1024, show_default=True, type=int)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["windows", "linux", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_ech_splithttp_test(
+    ctx: click.Context,
+    mode: str,
+    inner_sni: str,
+    public_name: str,
+    payload_bytes: int,
+    target_os: str,
+) -> None:
+    """Run live DoH + ECH-wrapped SplitHTTP loopback and ECH policy upgrade / TSPU pivot drill."""
+    from ..carriers.splithttp_tls import run_live_ech_splithttp_test
+    from ..router.policy_controller import run_policy_autotuner_scenario
+
+    if mode == "live-test":
+        res = asyncio.run(
+            run_live_ech_splithttp_test(
+                inner_sni=inner_sni,
+                public_name=public_name,
+                payload_bytes=payload_bytes,
+            )
+        )
+    elif mode == "policy-drill":
+        res = run_policy_autotuner_scenario(
+            scenario="ech-doh-upgrade-and-tspu-pivot",
+            target_os=target_os,
+        )
+    else:
+        live_res = asyncio.run(
+            run_live_ech_splithttp_test(
+                inner_sni=inner_sni,
+                public_name=public_name,
+                payload_bytes=payload_bytes,
+            )
+        )
+        drill_res = run_policy_autotuner_scenario(
+            scenario="ech-doh-upgrade-and-tspu-pivot",
+            target_os=target_os,
+        )
+        res = {
+            "passed": bool(live_res.get("passed")) and bool(drill_res.get("passed")),
+            "mode": "combined",
+            "live_ech_splithttp": live_res,
+            "policy_drill": drill_res,
+        }
+    _emit(res, ctx.obj["json"], title=f"KDN ECH SplitHTTP ({mode})")
+
+
 if __name__ == "__main__":
     cli()

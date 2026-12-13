@@ -42,6 +42,10 @@ from kdn.probe.blockcheck import (
     run_blockcheck_scenario_async,
     run_live_blockcheck_async,
 )
+from kdn.probe.cdn_scanner import (
+    run_cdn_scan_scenario_async,
+    run_live_cdn_scan_async,
+)
 from kdn.probe.dpi_classifier import (
     run_dpi_classifier_scenario_async,
     run_live_dpi_probe_async,
@@ -1126,6 +1130,72 @@ async def run_blockcheck_route(req: Optional[BlockcheckRequest] = None) -> JSONR
             "passed_count": verdict.get("passed_count", 0),
             "total_tested": verdict.get("total_candidates_tested", 0),
             "elapsed_ms": verdict.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class CDNScanRequest(BaseModel):
+    mode: str = "scenario"  # "scenario" | "live"
+    scenario: str = "iran-nov2026-cf-throttle"
+    providers: List[str] = Field(default_factory=lambda: ["cloudflare", "fastly", "gcore"])
+    ports: List[int] = Field(default_factory=lambda: [443])
+    sni: str = "speed.cloudflare.com"
+    max_per_provider: int = Field(default=6, ge=1, le=64)
+    custom_cidrs: Optional[List[str]] = None
+    exclude_cidrs: Optional[List[str]] = None
+    timeout: float = Field(default=2.0, ge=0.1, le=10.0)
+    chunk_stall_timeout: float = Field(default=1.5, ge=0.05, le=10.0)
+    attempts: int = Field(default=3, ge=1, le=10)
+    target_os: str = "linux"
+    asn: str = "AS197207"
+    top_n: int = Field(default=5, ge=1, le=50)
+    feed_policy_controller: bool = True
+
+
+@telemetry_router.post("/probe/cdn-scan")
+async def run_cdn_scan_route(req: Optional[CDNScanRequest] = None) -> JSONResponse:
+    """Execute v2.17.0 Multi-CDN Clean Anycast Edge IP Scanner & Stall-Resistant Validator."""
+    params = req or CDNScanRequest()
+    if params.mode == "live":
+        out = await run_live_cdn_scan_async(
+            providers=params.providers,
+            ports=params.ports,
+            sni=params.sni,
+            max_per_provider=params.max_per_provider,
+            custom_cidrs=params.custom_cidrs,
+            exclude_cidrs=params.exclude_cidrs,
+            timeout=params.timeout,
+            chunk_stall_timeout=params.chunk_stall_timeout,
+            attempts=params.attempts,
+            target_os=params.target_os,
+            asn=params.asn,
+            top_n=params.top_n,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_cdn_scan_scenario_async(
+            scenario=params.scenario,
+            sni=params.sni,
+            target_os=params.target_os,
+            asn=params.asn,
+            top_n=params.top_n,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    rep = out.get("report") or {}
+    telemetry_recorder.record(
+        "cdn_scan",
+        {
+            "passed": out.get("passed", False),
+            "mode": out.get("mode"),
+            "scenario": params.scenario,
+            "clean_count": rep.get("clean_count", 0),
+            "stalled_count": rep.get("stalled_count", 0),
+            "cloudflare_throttled": rep.get("cloudflare_throttled", False),
+            "recommended_provider": rep.get("recommended_provider"),
+            "elapsed_ms": rep.get("elapsed_ms", 0.0),
         },
     )
     return JSONResponse(out)

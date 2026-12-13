@@ -772,3 +772,33 @@ class AutonomousBlackoutAgent:
         if dpi_block_class:
             payload["dpi_block_class"] = dpi_block_class
         return await self._call_mcp_tool("kdn_blockcheck", payload)
+
+    async def cdn_scan(
+        self,
+        mode: str = "scenario",
+        scenario: str = "iran-nov2026-cf-throttle",
+        providers: Optional[List[str]] = None,
+        ports: Optional[List[int]] = None,
+        sni: str = "speed.cloudflare.com",
+        max_per_provider: int = 6,
+        target_os: str = "linux",
+        asn: str = "AS197207",
+        top_n: int = 5,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.17.0 Multi-CDN Clean Anycast Edge IP Scanner & Stall-Resistant Validator via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "scenario": scenario,
+            "sni": sni,
+            "max_per_provider": max_per_provider,
+            "target_os": target_os,
+            "asn": asn,
+            "top_n": top_n,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if providers is not None:
+            payload["providers"] = providers
+        if ports is not None:
+            payload["ports"] = ports
+        return await self._call_mcp_tool("kdn_cdn_scan", payload)

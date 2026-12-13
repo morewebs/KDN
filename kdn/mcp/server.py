@@ -387,6 +387,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                         "dns-txt-block",
                         "recovery-flap-guard",
                         "total-blackout",
+                        "high-loss-cellular-blackout",
                     ],
                     "default": "iran-nin-escalation",
                 },
@@ -622,7 +623,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 },
                 "scenario": {
                     "type": "string",
-                    "enum": ["irancell-nov2026-escalation", "ooni-asn-drift-sync", "flap-resistance-recovery"],
+                    "enum": ["irancell-nov2026-escalation", "ooni-asn-drift-sync", "flap-resistance-recovery", "cellular-loss-udp-escalation"],
                     "default": "irancell-nov2026-escalation",
                 },
                 "target_os": {
@@ -910,6 +911,27 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 },
                 "payload_bytes": {"type": "integer", "default": 2048},
                 "seed": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "kdn_live_udp_obfs_failover",
+        "description": "Run live 3-tier next-gen UDP/QUIC obfuscated failover loopback (FakeHTTP -> Hysteria 2 Gecko/Brutal under packet loss -> AmneziaWG 2.0/3.1 CPS) or cellular-loss policy drill.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "policy_drill", "failover_drill"],
+                    "default": "live_test",
+                },
+                "payload_bytes": {"type": "integer", "default": 1024},
+                "simulated_loss_rate": {"type": "number", "default": 0.15},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
             },
         },
     },
@@ -1832,6 +1854,28 @@ class KDNMCPServer:
                 )
                 return {"config": cfg.to_dict(), "validation": validate_hysteria2_config(cfg)}
             raise ValueError(f"Unsupported hysteria2 mode: {mode}")
+
+        if name == "kdn_live_udp_obfs_failover":
+            mode = str(args.get("mode", "live_test"))
+            if mode == "live_test":
+                from kdn.router.live_runtime import run_live_udp_obfs_failover_test
+
+                return await run_live_udp_obfs_failover_test(
+                    payload_bytes=int(args.get("payload_bytes", 1024)),
+                    simulated_loss_rate=float(args.get("simulated_loss_rate", 0.15)),
+                )
+            if mode == "policy_drill":
+                from kdn.router.policy_controller import run_policy_autotuner_scenario
+
+                return run_policy_autotuner_scenario(
+                    scenario="cellular-loss-udp-escalation",
+                    target_os=str(args.get("target_os", "linux")),
+                )
+            if mode == "failover_drill":
+                from kdn.router.failover_daemon import run_failover_drill
+
+                return run_failover_drill(scenario="high-loss-cellular-blackout")
+            raise ValueError(f"Unsupported live_udp_obfs_failover mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

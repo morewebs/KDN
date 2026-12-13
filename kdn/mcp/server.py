@@ -881,6 +881,39 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_hysteria2",
+        "description": "Hysteria 2 (QUIC/HTTP3 Masquerade 233 HyOK, Salamander & Gecko Handshake Fragmentation, Brutal Congestion Control, and Random-Interval UDP Port Hopping): runs live encrypted loopback with active probe & loss-recovery verification or synthesizes Windows/Linux/Rooted-Android YAML + hysteria2:// URI bundles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "synth", "validate"],
+                    "default": "live_test",
+                },
+                "obfs_mode": {
+                    "type": "string",
+                    "enum": ["none", "salamander", "gecko"],
+                    "default": "gecko",
+                },
+                "server_host": {"type": "string", "default": "203.0.113.42"},
+                "server_port": {"type": "integer", "default": 443},
+                "sni": {"type": "string", "default": "cdn.aparat.com"},
+                "up_mbps": {"type": "integer", "default": 50},
+                "down_mbps": {"type": "integer", "default": 100},
+                "port_hopping_spec": {"type": "string", "default": "20000-25000"},
+                "simulated_loss_rate": {"type": "number", "default": 0.0},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "payload_bytes": {"type": "integer", "default": 2048},
+                "seed": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1752,6 +1785,53 @@ class KDNMCPServer:
                 )
                 return {"profile": prof.to_dict(), "validation": validate_awg_params(prof)}
             raise ValueError(f"Unsupported amneziawg_v2 mode: {mode}")
+
+        if name == "kdn_hysteria2":
+            from kdn.carriers.hysteria2 import (
+                Hysteria2Config,
+                run_live_hysteria2_test,
+                synthesize_hysteria2_bundle,
+                validate_hysteria2_config,
+            )
+
+            mode = str(args.get("mode", "live_test"))
+            obfs_mode = str(args.get("obfs_mode", "gecko"))
+            target_os = str(args.get("target_os", "linux"))
+            seed = args.get("seed")
+            if mode == "live_test":
+                return await run_live_hysteria2_test(
+                    obfs_mode=obfs_mode,
+                    payload_bytes=int(args.get("payload_bytes", 2048)),
+                    simulated_loss_rate=float(args.get("simulated_loss_rate", 0.0)),
+                    up_mbps=int(args.get("up_mbps", 50)),
+                    down_mbps=int(args.get("down_mbps", 100)),
+                    target_os=target_os,
+                    seed=str(seed) if seed is not None else "kdn-v219-hy2",
+                )
+            if mode == "synth":
+                return synthesize_hysteria2_bundle(
+                    server_host=str(args.get("server_host", "203.0.113.42")),
+                    server_port=int(args.get("server_port", 443)),
+                    sni=str(args.get("sni", "cdn.aparat.com")),
+                    obfs_mode=obfs_mode,
+                    up_mbps=int(args.get("up_mbps", 50)),
+                    down_mbps=int(args.get("down_mbps", 100)),
+                    port_hopping_spec=str(args.get("port_hopping_spec", "20000-25000")),
+                    target_os=target_os,
+                    seed=str(seed) if seed is not None else None,
+                )
+            if mode == "validate":
+                cfg = Hysteria2Config(
+                    host=str(args.get("server_host", "203.0.113.42")),
+                    port=int(args.get("server_port", 443)),
+                    sni=str(args.get("sni", "cdn.aparat.com")),
+                    obfs_mode=obfs_mode,
+                    up_mbps=int(args.get("up_mbps", 50)),
+                    down_mbps=int(args.get("down_mbps", 100)),
+                    port_hopping_spec=str(args.get("port_hopping_spec", "20000-25000")),
+                )
+                return {"config": cfg.to_dict(), "validation": validate_hysteria2_config(cfg)}
+            raise ValueError(f"Unsupported hysteria2 mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

@@ -183,6 +183,7 @@ def build_utls_style_client_hello(sni: str, profile: str = "firefox") -> bytes:
             _build_signature_algorithms_extension(sig_algos),
             _build_supported_versions_extension((_GREASE_VERSION, 0x0304, 0x0303)),
             _pack_extension(0x002D, b"\x01\x01"),  # psk_key_exchange_modes
+            _pack_extension(0x001B, b"\x02\x00\x02"),  # compress_certificate: brotli (RFC 8879)
             _build_key_share_extension(include_grease=True),
             _pack_extension(_GREASE_EXT_TRAIL, b"\x00"),
         ]

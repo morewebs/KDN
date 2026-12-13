@@ -1,7 +1,8 @@
 """
-Project KDN (Kinetic Darknet) — Agent-Drivable Low-Level Covert Networking Engine
-for National Blackout & Intranet-Only Censorship Survival.
+Project KDN — Kinetic Darknet & National Blackout Bypass Engine.
 """
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 __engine_name__ = "Project KDN"
+
+__all__ = ["__version__", "__engine_name__"]

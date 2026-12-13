@@ -12,6 +12,14 @@ from .dns_carrier import (
     pack_aaaa_payload,
     unpack_aaaa_payload,
 )
+from .dtn_spool import (
+    DTN_PRIORITY_RANK,
+    DTNSpoolStore,
+    EncryptedDTNBundle,
+    open_dtn_payload,
+    run_live_dtn_mesh_sync_test,
+    seal_dtn_payload,
+)
 from .fakehttp import FakeHTTPCarrierClient, FakeHTTPCarrierServer, FakeHTTPConfig, WHITELIST_DOMESTIC_HOSTS
 from .grpc_h2 import GRPCCarrierClient, GRPCCarrierConfig, GRPCCarrierServer
 from .mesh import DTNBundle, MeshNode, MeshPeer
@@ -86,6 +94,12 @@ __all__ = [
     "decode_qname",
     "pack_aaaa_payload",
     "unpack_aaaa_payload",
+    "DTN_PRIORITY_RANK",
+    "DTNSpoolStore",
+    "EncryptedDTNBundle",
+    "open_dtn_payload",
+    "run_live_dtn_mesh_sync_test",
+    "seal_dtn_payload",
     "FakeHTTPCarrierClient",
     "FakeHTTPCarrierServer",
     "FakeHTTPConfig",

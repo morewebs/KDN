@@ -1303,5 +1303,83 @@ def cmd_policy_tune(
     _emit(out, ctx.obj["json"], title=f"KDN Policy Auto-Tuner ({scenario})")
 
 
+
+@cli.command("sidecar-supervise")
+@click.option(
+    "--mode",
+    type=click.Choice(["live", "scenario", "plan"]),
+    default="live",
+    help="Run live loopback socket+KDN failover verification, deterministic scenario, or OS lifecycle plan.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(["dpi-xhttp-rotation-and-failover", "crash-recovery-backoff", "singbox-urltest-failover"]),
+    default="dpi-xhttp-rotation-and-failover",
+    help="Deterministic sidecar supervision scenario (for --mode scenario).",
+)
+@click.option(
+    "--engine",
+    type=click.Choice(["xray", "sing-box"]),
+    default="xray",
+    help="Target sidecar engine binary.",
+)
+@click.option(
+    "--target-os",
+    type=click.Choice(["auto", "linux", "windows", "android"]),
+    default="auto",
+    help="Target OS for process lifecycle & routing hooks.",
+)
+@click.option("--fallback-carrier", default="fakehttp", help="Native KDN carrier to hand off to on exhaustion.")
+@click.option("--payload-bytes", default=512, type=int, help="Encrypted payload size for --mode live.")
+@click.pass_context
+def cmd_sidecar_supervise(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    engine: str,
+    target_os: str,
+    fallback_carrier: str,
+    payload_bytes: int,
+) -> None:
+    """Supervise Xray-core / sing-box sidecars with health probing, rotation & KDN failover."""
+    from ..carriers.sidecar_supervisor import (
+        build_platform_lifecycle_plan,
+        detect_sidecar_binary,
+        run_live_sidecar_supervisor_test,
+        run_sidecar_supervisor_scenario,
+    )
+
+    if mode == "plan":
+        binary_info = detect_sidecar_binary(engine=engine, platform_target=target_os)
+        plan = build_platform_lifecycle_plan(
+            engine=engine,
+            config_path=f"{engine}_client.json",
+            socks_port=10808,
+            http_port=10809,
+            fallback_carrier=fallback_carrier,
+            platform_target=target_os,
+        )
+        _emit({"binary": binary_info, "lifecycle_plan": plan}, ctx.obj["json"], title="KDN Sidecar Supervision Plan")
+        return
+
+    if mode == "scenario":
+        out = run_sidecar_supervisor_scenario(
+            scenario=scenario,
+            engine=engine,
+            platform_target=target_os,
+            fallback_carrier=fallback_carrier,
+        )
+        _emit(out, ctx.obj["json"], title=f"KDN Sidecar Supervisor ({scenario})")
+        return
+
+    out = asyncio.run(
+        run_live_sidecar_supervisor_test(
+            payload_bytes=payload_bytes,
+            platform_target=target_os,
+        )
+    )
+    _emit(out, ctx.obj["json"], title="KDN Live Sidecar Supervisor & Failover Verification")
+
+
 if __name__ == "__main__":
     cli()

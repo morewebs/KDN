@@ -670,6 +670,33 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_chinvat_orchestrate",
+        "description": "Orchestrates zero-trust Chinvat domestic Iranian VPS relays (stealth UDP DNS NAT + transparent TCP FakeHTTP bridge) with live Iran sinkhole (10.10.34.34-36) detection, stealth port-hopping, multi-hop failover, and Win/Linux/Rooted-Android deployment plans.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["live_test", "scenario", "deploy_plan"],
+                    "default": "live_test",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": ["nin-domestic-port-block", "dc-dns-sinkhole-failover", "multi-hop-nin-escalation"],
+                    "default": "dc-dns-sinkhole-failover",
+                },
+                "platform_target": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android"],
+                    "default": "linux",
+                },
+                "relay_host": {"type": "string", "default": "185.143.232.10"},
+                "exit_host": {"type": "string", "default": "198.51.100.42"},
+                "payload_bytes": {"type": "integer", "default": 512},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1353,6 +1380,38 @@ class KDNMCPServer:
                     ),
                 }
             raise ValueError(f"Unsupported sidecar_supervise action: {action}")
+
+        if name == "kdn_chinvat_orchestrate":
+            from kdn.carriers.chinvat_relay import (
+                DomesticRelayNode,
+                build_chinvat_deployment_plan,
+                run_chinvat_scenario_async,
+                run_live_chinvat_chain_test,
+            )
+
+            action = str(args.get("action", "live_test"))
+            platform_target = str(args.get("platform_target", "linux"))
+            if action == "live_test":
+                return await run_live_chinvat_chain_test(
+                    payload_bytes=int(args.get("payload_bytes", 512)),
+                    platform_target=platform_target,
+                )
+            if action == "scenario":
+                return await run_chinvat_scenario_async(
+                    scenario=str(args.get("scenario", "dc-dns-sinkhole-failover")),
+                    platform_target=platform_target,
+                )
+            if action == "deploy_plan":
+                relay = DomesticRelayNode(
+                    node_id="ir-domestic-01",
+                    host=str(args.get("relay_host", "185.143.232.10")),
+                )
+                return build_chinvat_deployment_plan(
+                    relay,
+                    exit_host=str(args.get("exit_host", "198.51.100.42")),
+                    platform_target=platform_target,
+                )
+            raise ValueError(f"Unsupported chinvat_orchestrate action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

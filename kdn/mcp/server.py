@@ -610,6 +610,35 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_policy_autotune",
+        "description": "Runs KDN's Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller (closed-loop evasion candidate scoring, IRGFW Nov-2026 TLS-frag-block / 10-packet throttle adaptation, OONI ASN drift sync, hysteresis rollback, or live dual-carrier encrypted loopback hot-reconfig).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["live_test", "scenario", "score_candidates"],
+                    "default": "live_test",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": ["irancell-nov2026-escalation", "ooni-asn-drift-sync", "flap-resistance-recovery"],
+                    "default": "irancell-nov2026-escalation",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "regime": {"type": "string", "default": "SNI_DPI_FILTERED"},
+                "tls_frag_blocked": {"type": "boolean", "default": False},
+                "packet_count_throttle": {"type": "boolean", "default": False},
+                "dns_txt_blocked": {"type": "boolean", "default": False},
+                "payload_bytes": {"type": "integer", "default": 512},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1226,6 +1255,35 @@ class KDNMCPServer:
                 res["ingested_count"] = count
                 return res
             raise ValueError(f"Unsupported ooni_ingest action: {action}")
+
+        if name == "kdn_policy_autotune":
+            from kdn.router.policy_controller import (
+                run_live_policy_autotuner_test,
+                run_policy_autotuner_scenario,
+                score_evasion_candidates,
+            )
+
+            action = str(args.get("action", "live_test"))
+            if action == "live_test":
+                return await run_live_policy_autotuner_test(
+                    payload_bytes=int(args.get("payload_bytes", 512))
+                )
+            if action == "scenario":
+                return run_policy_autotuner_scenario(
+                    scenario=str(args.get("scenario", "irancell-nov2026-escalation")),
+                    target_os=str(args.get("target_os", "linux")),
+                )
+            if action == "score_candidates":
+                ranked = score_evasion_candidates(
+                    regime=str(args.get("regime", "SNI_DPI_FILTERED")),
+                    constraints={
+                        "tls_frag_blocked": bool(args.get("tls_frag_blocked", False)),
+                        "packet_count_throttle": bool(args.get("packet_count_throttle", False)),
+                        "dns_txt_blocked": bool(args.get("dns_txt_blocked", False)),
+                    },
+                )
+                return {"regime": str(args.get("regime", "SNI_DPI_FILTERED")), "ranked_candidates": ranked}
+            raise ValueError(f"Unsupported policy_autotune action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

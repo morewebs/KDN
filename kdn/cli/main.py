@@ -1129,7 +1129,7 @@ def cmd_bond_test(
 )
 @click.option("--payload-bytes", default=24576, type=int, help="Payload size in bytes for live shaped loopback transfer.")
 @click.option("--chaff-ratio", default=None, type=float, help="Optional chaff frame ratio override (0.0..0.5).")
-@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 ClientHello audit.")
+@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 TLS ClientHello audit.")
 @click.pass_context
 def cmd_mimicry_test(
     ctx: click.Context,
@@ -1212,6 +1212,57 @@ def cmd_bundle_export(
     if output:
         out["archive"] = export_diagnostic_archive(bundle, output)
     _emit(out, ctx.obj["json"], title="KDN Censorship Diagnostic Bundle Exporter")
+
+
+
+@cli.command("ooni-ingest")
+@click.option("--ooni-file", default=None, help="Path to an OONI Probe JSONL or JSON array file.")
+@click.option("--csv-file", default=None, help="Path to an operator CSV censorship probe log.")
+@click.option("--bundle-file", default=None, help="Path to a KDN v2.9.0 diagnostic bundle (.tar.gz or .zip).")
+@click.option(
+    "--sample-scenario",
+    type=click.Choice(["iran-multi-asn", "irancell-escalation", "mci-nin-blackout", "tci-tls-dpi"]),
+    default="iran-multi-asn",
+    help="Built-in sample OONI scenario when no input file is given.",
+)
+@click.option("--asn", default=None, help="Optional ASN filter (e.g. AS44244, AS197207, AS58224).")
+@click.option("--selftest", is_flag=True, help="Run the full OONI + CSV + KDN bundle correlation self-test.")
+@click.pass_context
+def cmd_ooni_ingest(
+    ctx: click.Context,
+    ooni_file: Optional[str],
+    csv_file: Optional[str],
+    bundle_file: Optional[str],
+    sample_scenario: str,
+    asn: Optional[str],
+    selftest: bool,
+) -> None:
+    """Ingest OONI JSONL, CSV logs, or KDN bundles and synthesize per-ASN bypass profiles."""
+    from ..probe.ooni_bridge import (
+        CensorshipIntelligenceEngine,
+        generate_sample_ooni_dataset,
+        run_ooni_bridge_selftest,
+    )
+
+    if selftest:
+        out = asyncio.run(run_ooni_bridge_selftest(scenario=sample_scenario))
+        _emit(out, ctx.obj["json"], title="KDN OONI & Censorship Intel Bridge Self-Test")
+        return
+
+    engine = CensorshipIntelligenceEngine()
+    ingested = {"ooni_jsonl": 0, "operator_csv": 0, "kdn_bundle": 0}
+    if ooni_file:
+        ingested["ooni_jsonl"] = engine.ingest_ooni_jsonl(ooni_file)
+    if csv_file:
+        ingested["operator_csv"] = engine.ingest_csv(csv_file)
+    if bundle_file:
+        ingested["kdn_bundle"] = engine.ingest_kdn_bundle(bundle_file)
+    if not (ooni_file or csv_file or bundle_file):
+        ingested["ooni_jsonl"] = engine.ingest_ooni_jsonl(generate_sample_ooni_dataset(sample_scenario))
+
+    out = engine.correlate_by_asn(asn_filter=asn)
+    out["ingested_counts"] = ingested
+    _emit(out, ctx.obj["json"], title="KDN Per-ASN Censorship Intelligence & Bypass Profiles")
 
 if __name__ == "__main__":
     cli()

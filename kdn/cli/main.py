@@ -2095,5 +2095,93 @@ def cmd_ech_splithttp_test(
     _emit(res, ctx.obj["json"], title=f"KDN ECH SplitHTTP ({mode})")
 
 
+@cli.command("dns-race")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "scenario", "combined"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live 5-server multi-protocol race, selective-ISP scenario, or both.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "russia-aug2026-doh-dot-block",
+            "iran-filternet-isp-selective",
+            "total-doh-dot-block-chinvat-only",
+        ],
+        case_sensitive=False,
+    ),
+    default="russia-aug2026-doh-dot-block",
+    show_default=True,
+)
+@click.option("--domain", default="blocked-news.org", show_default=True)
+@click.option("--public-name", default="cloudflare-ech.com", show_default=True)
+@click.option("--verify-splithttp/--no-verify-splithttp", default=True, show_default=True)
+@click.option("--payload-bytes", default=512, show_default=True, type=int)
+@click.option("--os", "target_os", type=click.Choice(["linux", "windows", "android-root"]), default="linux", show_default=True)
+@click.pass_context
+def cmd_dns_race(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    domain: str,
+    public_name: str,
+    verify_splithttp: bool,
+    payload_bytes: int,
+    target_os: str,
+) -> None:
+    """Race DoH/DoT/DoQ/Chinvat encrypted DNS providers, classify ISP blocks & rescue ECH Type 65."""
+    from ..probe.encrypted_dns_racer import (
+        run_encrypted_dns_race_scenario,
+        run_live_encrypted_dns_race_test,
+    )
+
+    m = mode.lower()
+    if m == "scenario":
+        res = run_encrypted_dns_race_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=True,
+        )
+    elif m == "combined":
+        live_res = asyncio.run(
+            run_live_encrypted_dns_race_test(
+                domain=domain,
+                public_name=public_name,
+                verify_splithttp=verify_splithttp,
+                payload_bytes=payload_bytes,
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+        scen_res = run_encrypted_dns_race_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=True,
+        )
+        res = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_race": live_res,
+            "scenario_race": scen_res,
+        }
+    else:
+        res = asyncio.run(
+            run_live_encrypted_dns_race_test(
+                domain=domain,
+                public_name=public_name,
+                verify_splithttp=verify_splithttp,
+                payload_bytes=payload_bytes,
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Encrypted DNS Racer ({mode})")
+
+
 if __name__ == "__main__":
     cli()

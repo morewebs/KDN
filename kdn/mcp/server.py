@@ -936,6 +936,34 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_ech_bootstrap",
+        "description": "Encrypted Client Hello (ECH, RFC 9849) + DNS HTTPS RR (RFC 9460 Type 65) & RFC 8484 DoH Bootstrap Engine: runs live DoH Type-65 rescue + ECH 0xfe0d ClientHello seal/decrypt loopback, classifies ECH censorship (Iran DNS Type-65 stripping vs Russia TSPU 0xfe0d drops), or synthesizes Xray-core/sing-box/browser/OS ECH bundles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "synth", "scenario"],
+                    "default": "live_test",
+                },
+                "inner_sni": {"type": "string", "default": "blocked-news.org"},
+                "public_name": {"type": "string", "default": "cloudflare-ech.com"},
+                "doh_endpoint": {"type": "string", "default": "https://1.1.1.1/dns-query"},
+                "scenario": {
+                    "type": "string",
+                    "enum": ["iran-dns-type65-stripped", "russia-tspu-ech-dropped", "doh-blocked-chinvat-rescue", "open-ech-native"],
+                    "default": "iran-dns-type65-stripped",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "seed": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1876,6 +1904,41 @@ class KDNMCPServer:
 
                 return run_failover_drill(scenario="high-loss-cellular-blackout")
             raise ValueError(f"Unsupported live_udp_obfs_failover mode: {mode}")
+
+        if name == "kdn_ech_bootstrap":
+            from kdn.evasion.ech_bootstrap import (
+                classify_ech_censorship_scenario,
+                run_live_ech_bootstrap_test,
+                synthesize_ech_bundle,
+            )
+
+            mode = str(args.get("mode", "live_test"))
+            inner_sni = str(args.get("inner_sni", "blocked-news.org"))
+            public_name = str(args.get("public_name", "cloudflare-ech.com"))
+            target_os = str(args.get("target_os", "linux"))
+            seed = args.get("seed")
+            if mode == "live_test":
+                return await run_live_ech_bootstrap_test(
+                    inner_sni=inner_sni,
+                    public_name=public_name,
+                    seed=str(seed) if seed is not None else "kdn-v221-ech",
+                )
+            if mode == "synth":
+                return synthesize_ech_bundle(
+                    public_name=public_name,
+                    inner_sni=inner_sni,
+                    doh_endpoint=str(args.get("doh_endpoint", "https://1.1.1.1/dns-query")),
+                    target_os=target_os,
+                    seed=str(seed) if seed is not None else None,
+                )
+            if mode == "scenario":
+                return classify_ech_censorship_scenario(
+                    scenario=str(args.get("scenario", "iran-dns-type65-stripped")),
+                    target_os=target_os,
+                    inner_sni=inner_sni,
+                    public_name=public_name,
+                )
+            raise ValueError(f"Unsupported ech_bootstrap mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

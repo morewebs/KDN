@@ -488,6 +488,36 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_bootstrap_bundle",
+        "description": (
+            "Export, import, inspect, or self-test passphrase-encrypted offline kdn://boot/v1/ "
+            "onboarding bundles (zlib + scrypt + ChaCha20-Poly1305) with numbered SMS chunks and "
+            "ready-to-run kdn up commands for air-gapped Windows, Linux, and Rooted Android peers."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["selftest", "export", "import", "inspect"],
+                    "default": "selftest",
+                },
+                "cluster_name": {"type": "string", "default": "tehran-nin-survival"},
+                "passphrase": {"type": "string", "default": "kdn-airgap-passphrase-v26"},
+                "uri": {"type": "string"},
+                "exit_host": {"type": "string", "default": "203.0.113.42"},
+                "exit_port": {"type": "integer", "default": 8080},
+                "exit_pubkey_hex": {"type": "string"},
+                "primary_carrier": {"type": "string", "default": "fakehttp"},
+                "spoof_host": {"type": "string", "default": "cdn.aparat.com"},
+                "backup_carriers": {"type": "array", "items": {"type": "string"}},
+                "dns_tunnel_domain": {"type": "string", "default": "t.kdn.local"},
+                "dns_resolvers": {"type": "array", "items": {"type": "string"}},
+                "chinvat_relays": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -946,6 +976,54 @@ class KDNMCPServer:
                 bundle_count=int(args.get("bundle_count", 2)),
                 payload_bytes=int(args.get("payload_bytes", 160)),
             )
+
+        if name == "kdn_bootstrap_bundle":
+            from ..crypto.bootstrap import (
+                BootstrapBundle,
+                inspect_bootstrap_uri,
+                open_bootstrap_bundle,
+                run_bootstrap_roundtrip_test,
+                seal_bootstrap_bundle,
+                split_uri_into_sms_chunks,
+            )
+
+            action = str(args.get("action", "selftest")).lower()
+            if action == "selftest":
+                return run_bootstrap_roundtrip_test(
+                    cluster_name=str(args.get("cluster_name", "tehran-nin-survival")),
+                    passphrase=str(args.get("passphrase", "kdn-airgap-passphrase-v26")),
+                )
+            if action == "inspect":
+                return inspect_bootstrap_uri(str(args["uri"]))
+            if action == "import":
+                b = open_bootstrap_bundle(str(args["uri"]), str(args["passphrase"]))
+                return {
+                    "bundle": b.to_dict(),
+                    "generated_cli_up": b.build_cli_up_command(),
+                }
+            if action == "export":
+                pub_hex = str(args.get("exit_pubkey_hex") or KeyPair.generate().public_hex)
+                b = BootstrapBundle(
+                    cluster_name=str(args.get("cluster_name", "kdn-emergency-cluster")),
+                    exit_host=str(args.get("exit_host", "203.0.113.42")),
+                    exit_port=int(args.get("exit_port", 8080)),
+                    exit_pubkey_hex=pub_hex,
+                    primary_carrier=str(args.get("primary_carrier", "fakehttp")),
+                    spoof_host=str(args.get("spoof_host", "cdn.aparat.com")),
+                    backup_carriers=list(args.get("backup_carriers") or []),
+                    dns_tunnel_domain=str(args.get("dns_tunnel_domain", "t.kdn.local")),
+                    dns_resolvers=list(args.get("dns_resolvers") or []),
+                    chinvat_relays=list(args.get("chinvat_relays") or []),
+                )
+                uri = seal_bootstrap_bundle(b, str(args.get("passphrase", "kdn-airgap-passphrase-v26")))
+                return {
+                    "uri": uri,
+                    "inspection": inspect_bootstrap_uri(uri),
+                    "sms_chunks": split_uri_into_sms_chunks(uri),
+                    "generated_cli_up": b.build_cli_up_command(),
+                    "bundle_id": b.bundle_id,
+                }
+            raise ValueError(f"Unsupported bootstrap action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

@@ -33,6 +33,7 @@ from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
 from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
 from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
+from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -646,6 +647,32 @@ async def run_live_mesh_discovery_route(req: Optional[MeshDiscoveryTestRequest] 
     )
     return JSONResponse(out)
 
+
+
+class BootstrapTestRequest(BaseModel):
+    cluster_name: str = "tehran-nin-survival"
+    passphrase: str = "kdn-airgap-passphrase-v26"
+
+
+@telemetry_router.post("/runtime/bootstrap-test")
+async def run_bootstrap_bundle_test_route(req: Optional[BootstrapTestRequest] = None) -> JSONResponse:
+    """Execute offline encrypted kdn://boot/v1/ bootstrap bundle roundtrip + security check."""
+    params = req or BootstrapTestRequest()
+    out = run_bootstrap_roundtrip_test(
+        cluster_name=params.cluster_name,
+        passphrase=params.passphrase,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "bootstrap_bundle",
+        {
+            "passed": out.get("passed", False),
+            "uri_chars": (out.get("inspection") or {}).get("uri_chars", 0),
+            "sms_chunks_count": out.get("sms_chunks_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
 
 @telemetry_router.get("/telemetry/failover-stream")
 async def telemetry_failover_sse_stream(

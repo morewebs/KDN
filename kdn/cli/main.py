@@ -2372,5 +2372,55 @@ def cmd_leak_audit(
     _emit(res, ctx.obj["json"], title=f"KDN TUN/FakeIP Leak Self-Audit ({m})")
 
 
+@cli.command("split-tunnel")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "compile"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live FakeIP/app flow inspector loopback test or compile-only cross-platform rules.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "iran-nin-banking-direct",
+            "android-root-per-uid-tproxy",
+            "linux-cgroupv2-split",
+            "windows-process-strict-tunnel",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-nin-banking-direct",
+    show_default=True,
+)
+@click.option("--os", "target_os", type=click.Choice(["linux", "windows", "android-root"]), default=None)
+@click.pass_context
+def cmd_split_tunnel(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    target_os: Optional[str],
+) -> None:
+    """Run the v2.26.0 Live Per-App Split-Tunnel Rule Compiler & Real-Time Flow Inspector (50th CLI command)."""
+    from ..router.split_tunnel import (
+        run_live_split_tunnel_test,
+        run_split_tunnel_compile_only,
+    )
+
+    m = mode.lower()
+    if m == "compile":
+        res = run_split_tunnel_compile_only(scenario=scenario.lower(), target_os=target_os)
+    else:
+        res = asyncio.run(
+            run_live_split_tunnel_test(
+                scenario=scenario.lower(),
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Per-App Split-Tunnel & Flow Inspector ({m})")
+
+
 if __name__ == "__main__":
     cli()

@@ -1152,5 +1152,66 @@ def cmd_mimicry_test(
     _emit(out, ctx.obj["json"], title=f"KDN Traffic Mimicry & JA4 Audit ({profile})")
 
 
+
+@cli.command("bundle-export")
+@click.option(
+    "--simulate",
+    type=click.Choice(["OPEN_INTERNET", "SNI_DPI_FILTERED", "NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL", "TOTAL_RF_BLACKOUT", "live"]),
+    default="NIN_INTRANET_ONLY",
+    help="Blackout regime simulation or 'live' for active network probing.",
+)
+@click.option(
+    "--profile",
+    type=click.Choice(["aparat_hls_video", "digikala_browsing", "shaparak_api", "voip_webrtc_media"]),
+    default="aparat_hls_video",
+    help="Traffic mimicry profile to include in the snapshot.",
+)
+@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 TLS audit.")
+@click.option("--output", default=None, help="Optional archive output path (.tar.gz or .zip).")
+@click.option("--anonymize-ips/--no-anonymize-ips", default=True, help="Pseudonymize non-reference IPv4 addresses.")
+@click.option("--signing-key", default=None, help="Optional HMAC-SHA256 signing key for tamper-evident verification.")
+@click.option("--verify", "verify_path", default=None, help="Verify an existing .tar.gz/.zip diagnostic archive instead of exporting.")
+@click.pass_context
+def cmd_bundle_export(
+    ctx: click.Context,
+    simulate: str,
+    profile: str,
+    sni: str,
+    output: Optional[str],
+    anonymize_ips: bool,
+    signing_key: Optional[str],
+    verify_path: Optional[str],
+) -> None:
+    """Export or verify a secret-redacted KDN censorship diagnostic bundle (.tar.gz/.zip)."""
+    from ..probe.diagnostic_bundle import (
+        collect_diagnostic_bundle,
+        export_diagnostic_archive,
+        verify_diagnostic_bundle,
+    )
+
+    if verify_path:
+        res = verify_diagnostic_bundle(verify_path, signing_key=signing_key)
+        _emit(res, ctx.obj["json"], title="KDN Diagnostic Bundle Verification")
+        return
+
+    sim_arg = None if simulate == "live" else simulate
+    bundle = asyncio.run(
+        collect_diagnostic_bundle(
+            simulate_regime=sim_arg,
+            mimicry_profile=profile,
+            sni=sni,
+            anonymize_ips=anonymize_ips,
+            signing_key=signing_key,
+        )
+    )
+    out = {
+        "manifest": bundle["manifest"],
+        "verification": verify_diagnostic_bundle(bundle, signing_key=signing_key),
+        "elapsed_ms": bundle["elapsed_ms"],
+    }
+    if output:
+        out["archive"] = export_diagnostic_archive(bundle, output)
+    _emit(out, ctx.obj["json"], title="KDN Censorship Diagnostic Bundle Exporter")
+
 if __name__ == "__main__":
     cli()

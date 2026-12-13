@@ -1553,3 +1553,69 @@ async def run_encrypted_dns_race_route(payload: Optional[Dict[str, Any]] = None)
         },
     )
     return JSONResponse(out)
+
+
+@telemetry_router.post("/runtime/dns-proxy")
+async def api_v2_runtime_dns_proxy(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.24.0: Run live UDP+TCP Stub DNS Proxy (FakeIP + Anti-Poisoning + ECH Type 65 Cache) verification."""
+    from kdn.apps.dns_proxy import (
+        run_dns_proxy_scenario,
+        run_live_dns_proxy_verification,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    scenario = str(payload.get("scenario", "iran-isp-sinkhole-shield"))
+    domain = str(payload.get("domain", "blocked-news.org"))
+    domestic_domain = str(payload.get("domestic_domain", "cdn.aparat.com"))
+    public_name = str(payload.get("public_name", "cloudflare-ech.com"))
+    target_os = str(payload.get("target_os", "linux"))
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "scenario":
+        out = run_dns_proxy_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+        )
+    elif mode == "combined":
+        live_res = await run_live_dns_proxy_verification(
+            domain=domain,
+            domestic_domain=domestic_domain,
+            public_name=public_name,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        scen_res = run_dns_proxy_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+        )
+        out = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_verification": live_res,
+            "scenario_verification": scen_res,
+        }
+    else:
+        out = await run_live_dns_proxy_verification(
+            domain=domain,
+            domestic_domain=domestic_domain,
+            public_name=public_name,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    telemetry_recorder.record(
+        "dns_proxy",
+        {
+            "mode": mode,
+            "scenario": scenario,
+            "passed": out.get("passed", True),
+            "domain": domain,
+        },
+    )
+    return JSONResponse(out)

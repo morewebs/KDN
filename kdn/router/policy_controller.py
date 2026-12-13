@@ -57,6 +57,7 @@ POLICY_SCENARIOS: Tuple[str, ...] = (
     "ooni-asn-drift-sync",
     "flap-resistance-recovery",
     "cellular-loss-udp-escalation",
+    "ech-doh-upgrade-and-tspu-pivot",
 )
 
 # Candidate evasion + carrier tactics scored dynamically by the closed-loop tuner
@@ -69,6 +70,19 @@ EVASION_CANDIDATES: List[Dict[str, Any]] = [
         "base_score": 92.0,
         "resists_tls_frag_block": True,
         "resists_packet_throttle": False,
+        "survives_nin_blackout": False,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "ech-doh-splithttp",
+        "carrier": "splithttp",
+        "evasion": "ech-rfc9849-doh-type65",
+        "mimicry": "digikala_browsing",
+        "base_score": 91.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "requires_ech_viable": True,
         "survives_nin_blackout": False,
         "survives_dns_only": False,
         "survives_rf_blackout": False,
@@ -249,6 +263,8 @@ class ActivePolicyState:
             "dns_sinkhole_detected": False,
             "high_udp_loss": False,
             "tcp_nat_reassembly": False,
+            "ech_doh_bootstrapped": False,
+            "ech_extension_blocked_tspu": False,
         }
     )
     policy_version: int = 1
@@ -332,6 +348,10 @@ def build_platform_reconfig_hooks(state: ActivePolicyState) -> Dict[str, List[st
         linux_cmds[1] = "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os linux"
         windows_cmds[0] = "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os windows"
         android_cmds[0] = "su -c 'kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os android-root'"
+    elif state.evasion_strategy == "ech-rfc9849-doh-type65":
+        linux_cmds[1] = f"kdn ech-bootstrap --mode synth --public-name {state.sni_candidate} --os linux"
+        windows_cmds[0] = f"kdn ech-bootstrap --mode synth --public-name {state.sni_candidate} --os windows"
+        android_cmds[0] = f"su -c 'kdn ech-bootstrap --mode synth --public-name {state.sni_candidate} --os android-root'"
     return {
         "windows": windows_cmds,
         "linux": linux_cmds,
@@ -380,6 +400,16 @@ def score_evasion_candidates(
             else:
                 score -= 22.0
                 penalties.append("high_udp_loss")
+
+        if cand.get("requires_ech_viable"):
+            if constraints.get("ech_extension_blocked_tspu"):
+                score -= 70.0
+                penalties.append("ech_extension_blocked_tspu")
+            elif constraints.get("ech_doh_bootstrapped"):
+                score += 10.0
+            else:
+                score -= 12.0
+                penalties.append("ech_not_bootstrapped")
 
         if constraints.get("tcp_nat_reassembly"):
             if cand.get("resists_tcp_nat_reassembly"):
@@ -675,6 +705,29 @@ class AutonomousPolicyController:
                 "Detected full-reassembly NAT with strict TCP checksum/SEQ validation; "
                 "quarantining TCP desync carriers and pivoting to obfuscated UDP (Hysteria 2 / AmneziaWG 2.0)."
             )
+        elif stype == "ech_doh_rescued":
+            self.state.active_constraints["ech_doh_bootstrapped"] = True
+            self.state.active_constraints["ech_extension_blocked_tspu"] = False
+            pub = str(signal.details.get("public_name") or "").strip()
+            if pub:
+                self.state.sni_candidate = pub
+            for qid in ("ech-doh-splithttp", "ech-rfc9849-doh-type65"):
+                if qid in self.state.quarantined_strategies:
+                    self.state.quarantined_strategies.remove(qid)
+            reason = (
+                "RFC 8484 DoH rescued DNS Type 65 HTTPS RR (ECHConfigList) past ISP plaintext stripping; "
+                "upgrading SplitHTTP from plaintext SNI fragmentation to RFC 9849 ECH outer-SNI wrapping."
+            )
+        elif stype == "ech_extension_dropped":
+            self.state.active_constraints["ech_extension_blocked_tspu"] = True
+            self.state.active_constraints["ech_doh_bootstrapped"] = False
+            for qid in ("ech-doh-splithttp", "ech-rfc9849-doh-type65"):
+                if qid not in self.state.quarantined_strategies:
+                    self.state.quarantined_strategies.append(qid)
+            reason = (
+                "Active DPI/TSPU dropped TLS ClientHello carrying ECH extension 0xfe0d; "
+                "quarantining ECH and pivoting to non-ECH obfuscated transport."
+            )
         elif stype == "carrier_rst_storm":
             bad_carrier = signal.carrier or self.state.primary_carrier
             for cand in EVASION_CANDIDATES:
@@ -828,6 +881,39 @@ def run_policy_autotuner_scenario(
             (0.0, CensorshipSignal("tcp_nat_reassembly", source="dpi_classifier", asn="AS197207")),
             (8.0, CensorshipSignal("high_udp_loss", source="loss_watchdog", asn="AS197207", details={"loss_rate": 0.25})),
             (20.0, CensorshipSignal("carrier_rst_storm", source="runtime_watchdog", asn="AS197207", carrier="hysteria2")),
+        ]
+        for offset, sig in signals:
+            step_results.append(ctrl.evaluate_signal(sig, now_ts=base_ts + offset))
+
+    elif scenario == "ech-doh-upgrade-and-tspu-pivot":
+        signals = [
+            (
+                0.0,
+                CensorshipSignal(
+                    "ech_doh_rescued",
+                    source="ech_bootstrap",
+                    asn="AS44244",
+                    details={"public_name": "cloudflare-ech.com"},
+                ),
+            ),
+            (
+                12.0,
+                CensorshipSignal(
+                    "ech_extension_dropped",
+                    source="ech_grease_probe",
+                    asn="AS44244",
+                    details={"extension_id": "0xfe0d"},
+                ),
+            ),
+            (
+                24.0,
+                CensorshipSignal(
+                    "high_udp_loss",
+                    source="loss_watchdog",
+                    asn="AS44244",
+                    details={"loss_rate": 0.2},
+                ),
+            ),
         ]
         for offset, sig in signals:
             step_results.append(ctrl.evaluate_signal(sig, now_ts=base_ts + offset))

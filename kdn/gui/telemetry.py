@@ -47,6 +47,10 @@ from kdn.carriers.sidecar_supervisor import (
     run_live_sidecar_supervisor_test,
     run_sidecar_supervisor_scenario_async,
 )
+from kdn.carriers.chinvat_relay import (
+    run_chinvat_scenario_async,
+    run_live_chinvat_chain_test,
+)
 from kdn.router.policy_controller import (
     run_live_policy_autotuner_test,
     run_policy_autotuner_scenario,
@@ -903,6 +907,46 @@ async def run_sidecar_supervise_route(req: Optional[SidecarSuperviseRequest] = N
             "state": snap.get("state"),
             "rotations": snap.get("rotations", 0),
             "fallback_active": snap.get("fallback_active", False),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+
+class ChinvatRelayRequest(BaseModel):
+    mode: str = "live_test"  # "live_test" | "scenario"
+    scenario: str = "dc-dns-sinkhole-failover"
+    platform_target: str = "linux"
+    payload_bytes: int = Field(default=512, ge=64, le=4096)
+
+
+@telemetry_router.post("/runtime/chinvat-relay")
+async def run_chinvat_relay_route(req: Optional[ChinvatRelayRequest] = None) -> JSONResponse:
+    """Execute v2.13.0 Live Chinvat Domestic Relay Orchestrator & Multi-Hop Chain Health Monitor."""
+    params = req or ChinvatRelayRequest()
+    if params.mode == "scenario":
+        out = await run_chinvat_scenario_async(
+            scenario=params.scenario,
+            platform_target=params.platform_target,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_live_chinvat_chain_test(
+            payload_bytes=params.payload_bytes,
+            platform_target=params.platform_target,
+            event_bus=failover_event_bus,
+        )
+    snap = out.get("snapshot") or {}
+    telemetry_recorder.record(
+        "chinvat_relay",
+        {
+            "passed": out.get("passed", False),
+            "mode": params.mode,
+            "active_node_id": snap.get("active_node_id"),
+            "port_hops": snap.get("port_hops", 0),
+            "failover_switches": snap.get("failover_switches", 0),
+            "sinkholes_detected": snap.get("sinkholes_detected", 0),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

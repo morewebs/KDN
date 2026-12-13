@@ -664,3 +664,25 @@ class AutonomousBlackoutAgent:
                 "payload_bytes": payload_bytes,
             },
         )
+
+    async def orchestrate_chinvat(
+        self,
+        action: str = "live_test",
+        scenario: str = "dc-dns-sinkhole-failover",
+        platform_target: str = "linux",
+        relay_host: str = "185.143.232.10",
+        exit_host: str = "198.51.100.42",
+        payload_bytes: int = 512,
+    ) -> Dict[str, Any]:
+        """Run the v2.13.0 Live Chinvat Domestic Relay Orchestrator & Multi-Hop Health Monitor via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_chinvat_orchestrate",
+            {
+                "action": action,
+                "scenario": scenario,
+                "platform_target": platform_target,
+                "relay_host": relay_host,
+                "exit_host": exit_host,
+                "payload_bytes": payload_bytes,
+            },
+        )

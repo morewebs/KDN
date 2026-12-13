@@ -2292,5 +2292,85 @@ def cmd_dns_proxy(
     _emit(res, ctx.obj["json"], title=f"KDN Censorship-Resistant Stub DNS Proxy ({mode})")
 
 
+
+@cli.command("leak-audit")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "scenario", "combined"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live loopback TUN/FakeIP leak audit, deterministic scenario, or both.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "iran-android-tproxy-hardened",
+            "windows-windivert-nrpt-strict",
+            "linux-nftables-tun-strict-route",
+            "exposed-partial-vpn-audit",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-android-tproxy-hardened",
+    show_default=True,
+)
+@click.option("--domain", default="blocked-press.org", show_default=True)
+@click.option("--os", "target_os", type=click.Choice(["linux", "windows", "android-root"]), default="linux", show_default=True)
+@click.option("--simulate-exposed", is_flag=True, default=False, help="Simulate unhardened host leaks to verify detection & policy kill-switch lock-in.")
+@click.pass_context
+def cmd_leak_audit(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    domain: str,
+    target_os: str,
+    simulate_exposed: bool,
+) -> None:
+    """Run the v2.25.0 Live TUN-to-FakeIP Bridge & Multi-Vector Leak Self-Audit (49th CLI command)."""
+    from ..apps.tun_leak_audit import (
+        run_live_tun_leak_audit,
+        run_tun_leak_audit_scenario,
+    )
+
+    m = mode.lower()
+    if m == "scenario":
+        res = run_tun_leak_audit_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+        )
+    elif m == "combined":
+        live_res = asyncio.run(
+            run_live_tun_leak_audit(
+                domain=domain,
+                target_os=target_os,
+                simulate_exposed=simulate_exposed,
+                feed_policy_controller=True,
+            )
+        )
+        scen_res = run_tun_leak_audit_scenario(
+            scenario=scenario.lower(),
+            domain=domain,
+            target_os=target_os,
+        )
+        res = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_audit": live_res,
+            "scenario_audit": scen_res,
+        }
+    else:
+        res = asyncio.run(
+            run_live_tun_leak_audit(
+                domain=domain,
+                target_os=target_os,
+                simulate_exposed=simulate_exposed,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN TUN/FakeIP Leak Self-Audit ({m})")
+
+
 if __name__ == "__main__":
     cli()

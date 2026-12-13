@@ -1747,5 +1747,81 @@ def cmd_cdn_scan(
     )
     _emit(out, ctx.obj["json"], title=f"KDN Multi-CDN Edge Scan ({scenario})")
 
+
+@cli.command("awg2")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "synth"]),
+    default="live-test",
+    help="Run live encrypted UDP loopback test (`live-test`) or synthesize awg0.conf configs (`synth`).",
+)
+@click.option(
+    "--version",
+    "awg_version",
+    type=click.Choice(["awg-2.0", "awg-3.1"]),
+    default="awg-2.0",
+    help="AmneziaWG protocol profile (awg-2.0 dynamic H1-H4 ranges or awg-3.1 HeaderProtectionKey).",
+)
+@click.option(
+    "--cps",
+    "cps_preset",
+    type=click.Choice(["quic_initial", "dns_reply", "sip_invite", "stun_binding", "dtls_hello"]),
+    default="quic_initial",
+    help="CPS I1-I5 pre-handshake protocol mimicry preset.",
+)
+@click.option("--server-host", default="203.0.113.42", help="Server endpoint IP/hostname for --mode synth.")
+@click.option("--server-port", default=443, type=int, help="Server UDP port (443/80/5353/8443).")
+@click.option("--iran-split-tunnel/--full-tunnel", default=True, help="Use Iran-aware split-tunnel AllowedIPs.")
+@click.option(
+    "--target-os",
+    type=click.Choice(["windows", "linux", "android-root"]),
+    default="linux",
+    help="Target OS for launch & firewall commands.",
+)
+@click.option("--payload-bytes", default=2048, type=int, help="Encrypted loopback payload size for --mode live-test.")
+@click.option("--seed", default=None, help="Optional deterministic seed for reproducible parameters.")
+@click.pass_context
+def cmd_awg2(
+    ctx: click.Context,
+    mode: str,
+    awg_version: str,
+    cps_preset: str,
+    server_host: str,
+    server_port: int,
+    iran_split_tunnel: bool,
+    target_os: str,
+    payload_bytes: int,
+    seed: Optional[str],
+) -> None:
+    """Run v2.18.0 AmneziaWG 2.0 / 3.1 Obfuscated UDP Carrier, CPS Signature Engine & Config Synthesizer."""
+    from ..carriers.amneziawg_v2 import (
+        run_live_amneziawg_v2_test,
+        synthesize_awg_v2_bundle,
+    )
+
+    if mode == "synth":
+        out = synthesize_awg_v2_bundle(
+            version=awg_version,
+            cps_preset=cps_preset,
+            server_host=server_host,
+            server_port=server_port,
+            iran_split_tunnel=iran_split_tunnel,
+            target_os=target_os,
+            seed=seed,
+        )
+        _emit(out, ctx.obj["json"], title=f"KDN AmneziaWG {awg_version} Config Bundle ({cps_preset})")
+        return
+
+    out = asyncio.run(
+        run_live_amneziawg_v2_test(
+            version=awg_version,
+            cps_preset=cps_preset,
+            payload_bytes=payload_bytes,
+            target_os=target_os,
+            seed=seed or "kdn-v218-selftest",
+        )
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN AmneziaWG {awg_version} Live UDP Loopback ({cps_preset})")
+
 if __name__ == "__main__":
     cli()

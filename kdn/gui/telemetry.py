@@ -51,6 +51,10 @@ from kdn.carriers.chinvat_relay import (
     run_chinvat_scenario_async,
     run_live_chinvat_chain_test,
 )
+from kdn.platforms.android_adb_bridge import (
+    run_android_adb_bridge_verification,
+    run_live_android_adb_inspect,
+)
 from kdn.router.policy_controller import (
     run_live_policy_autotuner_test,
     run_policy_autotuner_scenario,
@@ -947,6 +951,65 @@ async def run_chinvat_relay_route(req: Optional[ChinvatRelayRequest] = None) -> 
             "port_hops": snap.get("port_hops", 0),
             "failover_switches": snap.get("failover_switches", 0),
             "sinkholes_detected": snap.get("sinkholes_detected", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class AndroidAdbBridgeRequest(BaseModel):
+    mode: str = "verify"  # "verify" | "live_adb"
+    scenario: str = "netd-drift-private-dns-leak"
+    auto_heal: bool = True
+    deploy_module: bool = True
+    bind_tunnels: bool = True
+    serial: Optional[str] = None
+    dry_run: bool = True
+    kdn_uid: int = Field(default=10250, ge=0)
+    tproxy_port: int = Field(default=12345, ge=1, le=65535)
+    dns_port: int = Field(default=5353, ge=1, le=65535)
+    hotspot_iface: str = "wlan1"
+
+
+@telemetry_router.post("/runtime/android-adb")
+async def run_android_adb_route(req: Optional[AndroidAdbBridgeRequest] = None) -> JSONResponse:
+    """Execute v2.14.0 Live Rooted Android (`su`) ADB & Magisk/KernelSU Runtime Verification Bridge."""
+    params = req or AndroidAdbBridgeRequest()
+    if params.mode == "live_adb":
+        out = run_live_android_adb_inspect(
+            serial=params.serial,
+            auto_heal=params.auto_heal,
+            dry_run=params.dry_run,
+            kdn_uid=params.kdn_uid,
+            tproxy_port=params.tproxy_port,
+            dns_port=params.dns_port,
+            hotspot_iface=params.hotspot_iface,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = run_android_adb_bridge_verification(
+            scenario=params.scenario,
+            auto_heal=params.auto_heal,
+            deploy_module=params.deploy_module,
+            bind_tunnels=params.bind_tunnels,
+            kdn_uid=params.kdn_uid,
+            tproxy_port=params.tproxy_port,
+            dns_port=params.dns_port,
+            hotspot_iface=params.hotspot_iface,
+            event_bus=failover_event_bus,
+        )
+    caps = out.get("capabilities") or {}
+    rv = out.get("runtime_verification") or {}
+    telemetry_recorder.record(
+        "android_adb_bridge",
+        {
+            "passed": out.get("passed", caps.get("ready_for_tproxy", False)),
+            "mode": params.mode,
+            "scenario": params.scenario,
+            "root_framework": caps.get("root_framework"),
+            "ready_for_tproxy": caps.get("ready_for_tproxy", False),
+            "drift_detected": rv.get("drift_detected", False),
+            "post_heal_healthy": rv.get("post_heal_healthy"),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

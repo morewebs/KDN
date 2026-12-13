@@ -686,3 +686,34 @@ class AutonomousBlackoutAgent:
                 "payload_bytes": payload_bytes,
             },
         )
+
+    async def android_adb_bridge(
+        self,
+        action: str = "verify",
+        scenario: str = "netd-drift-private-dns-leak",
+        auto_heal: bool = True,
+        deploy_module: bool = True,
+        bind_tunnels: bool = True,
+        serial: Optional[str] = None,
+        dry_run: bool = True,
+        kdn_uid: int = 10250,
+        tproxy_port: int = 12345,
+        dns_port: int = 5353,
+        hotspot_iface: str = "wlan1",
+    ) -> Dict[str, Any]:
+        """Run the v2.14.0 Live Rooted Android (`su`) ADB & Magisk/KernelSU Runtime Verification Bridge via MCP."""
+        payload: Dict[str, Any] = {
+            "action": action,
+            "scenario": scenario,
+            "auto_heal": auto_heal,
+            "deploy_module": deploy_module,
+            "bind_tunnels": bind_tunnels,
+            "dry_run": dry_run,
+            "kdn_uid": kdn_uid,
+            "tproxy_port": tproxy_port,
+            "dns_port": dns_port,
+            "hotspot_iface": hotspot_iface,
+        }
+        if serial:
+            payload["serial"] = serial
+        return await self._call_mcp_tool("kdn_android_adb_bridge", payload)

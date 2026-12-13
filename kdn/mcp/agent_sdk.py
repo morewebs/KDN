@@ -585,3 +585,24 @@ class AutonomousBlackoutAgent:
                 "sni": sni,
             },
         )
+
+    async def export_diagnostic_bundle(
+        self,
+        action: str = "selftest",
+        simulate_regime: str = "NIN_INTRANET_ONLY",
+        profile: str = "aparat_hls_video",
+        sni: str = "cdn.aparat.com",
+        anonymize_ips: bool = True,
+        signing_key: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Collect, redact, and verify a v2.9.0 censorship diagnostic bundle via MCP."""
+        args: Dict[str, Any] = {
+            "action": action,
+            "simulate_regime": simulate_regime,
+            "profile": profile,
+            "sni": sni,
+            "anonymize_ips": anonymize_ips,
+        }
+        if signing_key is not None:
+            args["signing_key"] = signing_key
+        return await self._call_mcp_tool("kdn_diagnostic_bundle", args)

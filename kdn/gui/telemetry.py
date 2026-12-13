@@ -36,6 +36,7 @@ from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
 from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
 from kdn.router.bonder import run_live_bonded_striping_test
 from kdn.evasion.traffic_mimicry import run_live_traffic_mimicry_test
+from kdn.probe.diagnostic_bundle import run_diagnostic_bundle_selftest
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -732,6 +733,36 @@ async def run_traffic_mimicry_test_route(req: Optional[MimicryTestRequest] = Non
             "profile": out.get("profile"),
             "mimicry_score": metrics.get("mimicry_score", 0.0),
             "ml_evasion_improvement_pct": metrics.get("ml_evasion_improvement_pct", 0.0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class DiagnosticBundleRequest(BaseModel):
+    simulate_regime: str = "NIN_INTRANET_ONLY"
+    profile: str = "aparat_hls_video"
+    sni: str = "cdn.aparat.com"
+
+
+@telemetry_router.post("/runtime/diagnostic-bundle")
+async def run_diagnostic_bundle_route(req: Optional[DiagnosticBundleRequest] = None) -> JSONResponse:
+    """Execute v2.9.0 secret-redacted censorship diagnostic bundle export & HMAC tamper self-test."""
+    params = req or DiagnosticBundleRequest()
+    out = await run_diagnostic_bundle_selftest(
+        simulate_regime=params.simulate_regime,
+        mimicry_profile=params.profile,
+        sni=params.sni,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "diagnostic_bundle",
+        {
+            "passed": out.get("passed", False),
+            "bundle_id": out.get("bundle_id"),
+            "regime": out.get("regime"),
+            "sections_count": out.get("sections_count", 0),
+            "archive_size_bytes": out.get("archive_size_bytes", 0),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

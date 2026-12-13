@@ -964,6 +964,28 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_ech_splithttp_test",
+        "description": "Live RFC 8484 DoH Type-65 bootstrap + RFC 9849 ECH-wrapped SplitHTTP carrier loopback test and autonomous ECH policy upgrade / TSPU pivot drill.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "policy_drill", "combined"],
+                    "default": "combined",
+                },
+                "inner_sni": {"type": "string", "default": "blocked-news.org"},
+                "public_name": {"type": "string", "default": "cloudflare-ech.com"},
+                "payload_bytes": {"type": "integer", "default": 1024},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1939,6 +1961,44 @@ class KDNMCPServer:
                     public_name=public_name,
                 )
             raise ValueError(f"Unsupported ech_bootstrap mode: {mode}")
+
+        if name == "kdn_ech_splithttp_test":
+            from kdn.carriers.splithttp_tls import run_live_ech_splithttp_test
+            from kdn.router.policy_controller import run_policy_autotuner_scenario
+
+            mode = str(args.get("mode", "combined"))
+            inner_sni = str(args.get("inner_sni", "blocked-news.org"))
+            public_name = str(args.get("public_name", "cloudflare-ech.com"))
+            payload_bytes = int(args.get("payload_bytes", 1024))
+            target_os = str(args.get("target_os", "linux"))
+            if mode == "live_test":
+                return await run_live_ech_splithttp_test(
+                    inner_sni=inner_sni,
+                    public_name=public_name,
+                    payload_bytes=payload_bytes,
+                )
+            if mode == "policy_drill":
+                return run_policy_autotuner_scenario(
+                    scenario="ech-doh-upgrade-and-tspu-pivot",
+                    target_os=target_os,
+                )
+            if mode == "combined":
+                live_res = await run_live_ech_splithttp_test(
+                    inner_sni=inner_sni,
+                    public_name=public_name,
+                    payload_bytes=payload_bytes,
+                )
+                drill_res = run_policy_autotuner_scenario(
+                    scenario="ech-doh-upgrade-and-tspu-pivot",
+                    target_os=target_os,
+                )
+                return {
+                    "passed": bool(live_res.get("passed")) and bool(drill_res.get("passed")),
+                    "mode": "combined",
+                    "live_ech_splithttp": live_res,
+                    "policy_drill": drill_res,
+                }
+            raise ValueError(f"Unsupported ech_splithttp_test mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

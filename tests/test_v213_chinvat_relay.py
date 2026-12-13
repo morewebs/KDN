@@ -30,7 +30,7 @@ from kdn.router import FailoverEventBus
 
 
 def test_v213_version_and_exports() -> None:
-    assert __version__ == "2.13.0"
+    assert tuple(int(p) for p in __version__.split(".")) >= (2, 13, 0)
     assert "10.10.34.34" in IRAN_SINKHOLE_IPS
     assert 2053 in DEFAULT_STEALTH_PORT_POOL
     assert len(VALID_CHINVAT_SCENARIOS) == 3

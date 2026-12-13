@@ -1962,5 +1962,74 @@ def cmd_udp_failover_test(
     _emit(res, ctx.obj["json"], title=f"KDN UDP Obfs Failover ({mode})")
 
 
+
+@cli.command("ech-bootstrap")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "synth", "scenario"]),
+    default="live-test",
+    show_default=True,
+)
+@click.option("--inner-sni", default="blocked-news.org", show_default=True)
+@click.option("--public-name", default="cloudflare-ech.com", show_default=True)
+@click.option("--doh", default="https://1.1.1.1/dns-query", show_default=True)
+@click.option(
+    "--scenario",
+    type=click.Choice(["iran-dns-type65-stripped", "russia-tspu-ech-dropped", "doh-blocked-chinvat-rescue", "open-ech-native"]),
+    default="iran-dns-type65-stripped",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["windows", "linux", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.option("--seed", default=None)
+@click.pass_context
+def cmd_ech_bootstrap(
+    ctx: click.Context,
+    mode: str,
+    inner_sni: str,
+    public_name: str,
+    doh: str,
+    scenario: str,
+    target_os: str,
+    seed: Optional[str],
+) -> None:
+    """Run RFC 9849 ECH + DNS Type 65 HTTPS RR + RFC 8484 DoH bootstrap verification or synthesis."""
+    from ..evasion.ech_bootstrap import (
+        classify_ech_censorship_scenario,
+        run_live_ech_bootstrap_test,
+        synthesize_ech_bundle,
+    )
+
+    if mode == "synth":
+        res = synthesize_ech_bundle(
+            public_name=public_name,
+            inner_sni=inner_sni,
+            doh_endpoint=doh,
+            target_os=target_os,
+            seed=seed,
+        )
+    elif mode == "scenario":
+        res = classify_ech_censorship_scenario(
+            scenario=scenario,
+            target_os=target_os,
+            inner_sni=inner_sni,
+            public_name=public_name,
+        )
+    else:
+        res = asyncio.run(
+            run_live_ech_bootstrap_test(
+                inner_sni=inner_sni,
+                public_name=public_name,
+                seed=seed or "kdn-v221-ech",
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN ECH Bootstrap ({mode})")
+
+
 if __name__ == "__main__":
     cli()

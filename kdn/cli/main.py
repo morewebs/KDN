@@ -1661,5 +1661,91 @@ def cmd_blockcheck(
     _emit(out, ctx.obj["json"], title=f"KDN Blockcheck ({scenario})")
 
 
+
+@cli.command("cdn-scan")
+@click.option(
+    "--mode",
+    type=click.Choice(["scenario", "live"]),
+    default="scenario",
+    help="Run a loopback multi-CDN anti-stall sweep (`scenario`) or live anycast CIDR scan (`live`).",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "iran-nov2026-cf-throttle",
+            "mixed-cloudflare-clean",
+            "asiatech-cf-timeout",
+            "multi-cdn-healthy",
+            "total-cdn-blackout",
+        ]
+    ),
+    default="iran-nov2026-cf-throttle",
+    help="Loopback multi-CDN edge scenario for --mode scenario.",
+)
+@click.option("--providers", default="cloudflare,fastly,gcore", help="Comma-separated CDN providers for --mode live.")
+@click.option("--ports", default="443", help="Comma-separated HTTPS ports (e.g. 443,8443).")
+@click.option("--sni", default="speed.cloudflare.com", help="Target SNI / Host header to validate.")
+@click.option("--max-per-provider", default=6, type=int, help="Stratified CIDR sample count per provider.")
+@click.option("--timeout", default=2.0, type=float, help="TCP/TLS connect timeout in seconds.")
+@click.option("--stall-timeout", default=1.5, type=float, help="Per-chunk stream-stall watchdog timeout in seconds.")
+@click.option("--target-os", type=click.Choice(["windows", "linux", "android-root"]), default="linux")
+@click.option("--asn", default="AS197207", help="ISP ASN context for PolicyController handoff.")
+@click.option("--top-n", default=5, type=int, help="Number of top clean edges to export.")
+@click.option("--feed-policy/--no-feed-policy", default=True, help="Feed CDN throttle/blackout signals into AutonomousPolicyController.")
+@click.pass_context
+def cmd_cdn_scan(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    providers: str,
+    ports: str,
+    sni: str,
+    max_per_provider: int,
+    timeout: float,
+    stall_timeout: float,
+    target_os: str,
+    asn: str,
+    top_n: int,
+    feed_policy: bool,
+) -> None:
+    """Run v2.17.0 Multi-CDN Clean Anycast Edge IP Scanner & Stall-Resistant Validator."""
+    from ..probe.cdn_scanner import (
+        run_cdn_scan_scenario_async,
+        run_live_cdn_scan_async,
+    )
+
+    if mode == "live":
+        prov_list = [x.strip() for x in providers.split(",") if x.strip()]
+        port_list = [int(x.strip()) for x in ports.split(",") if x.strip()]
+        out = asyncio.run(
+            run_live_cdn_scan_async(
+                providers=prov_list,
+                ports=port_list,
+                sni=sni,
+                max_per_provider=max_per_provider,
+                timeout=timeout,
+                chunk_stall_timeout=stall_timeout,
+                target_os=target_os,
+                asn=asn,
+                top_n=top_n,
+                feed_policy_controller=feed_policy,
+            )
+        )
+        _emit(out, ctx.obj["json"], title=f"KDN Live Multi-CDN Edge Scan ({','.join(prov_list)})")
+        return
+
+    out = asyncio.run(
+        run_cdn_scan_scenario_async(
+            scenario=scenario,
+            sni=sni,
+            target_os=target_os,
+            asn=asn,
+            top_n=top_n,
+            feed_policy_controller=feed_policy,
+        )
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN Multi-CDN Edge Scan ({scenario})")
+
 if __name__ == "__main__":
     cli()

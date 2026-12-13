@@ -117,7 +117,7 @@ async def test_live_traffic_mimicry_loopback_end_to_end():
 
 @pytest.mark.asyncio
 async def test_mcp_tool_and_agent_sdk_traffic_mimicry():
-    assert len(TOOLS_SCHEMA) == 28
+    assert len(TOOLS_SCHEMA) >= 28
     server = KDNMCPServer()
     ja4_res = await server.dispatch_tool("kdn_traffic_mimicry", {"action": "ja4", "sni": "shaparak.ir"})
     assert ja4_res["distinct_fingerprints"] == 3

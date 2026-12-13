@@ -1,9 +1,9 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 30-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
+description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 31-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
 ---
 
-# Project KDN Blackout Networking Skill (v2.10.0)
+# Project KDN Blackout Networking Skill (v2.11.0)
 
 Use this skill to autonomously diagnose censorship regimes and synthesize self-healing covert multi-route connectivity via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
@@ -16,6 +16,7 @@ Use this skill to autonomously diagnose censorship regimes and synthesize self-h
 - Synthesizing & validating Tor Pluggable Transports (`webtunnel`, `obfs4`, `snowflake`, `kdn-chain`) via `kdn tor-synth` / `kdn_synthesize_tor_bridge`.
 - Running Windows WinDivert live packet-splitting & wrong-SEQ DPI evasion (`kdn windivert-live` / `kdn_windivert_live_plan`).
 - Packaging & auto-verifying flashable Rooted Android Magisk/KernelSU `.zip` modules (`kdn magisk-zip` / `kdn_package_magisk_zip`).
+- Running the closed-loop Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller (`kdn policy-tune` / `kdn_policy_autotune`) to adapt to dynamic DPI shifts (TLS fragmentation blocking, packet-count throttling, OONI ASN drift) with hysteresis anti-flapping.
 - Ingesting OONI Probe JSONL, operator CSV logs, or KDN diagnostic bundles to correlate per-ASN censorship drift and synthesize per-ASN bypass profiles (`kdn ooni-ingest` / `kdn_ooni_ingest`).
 - Exporting & HMAC-verifying secret-redacted censorship diagnostic bundles (`.tar.gz`/`.zip` + `INCIDENT_REPORT.md`) via `kdn bundle-export` / `kdn_diagnostic_bundle`.
 - Auditing JA4 TLS fingerprints and shaping tunnel streams to mimic domestic CDN/browser packet-size & IAT distributions (`kdn mimicry-test` / `kdn_traffic_mimicry`).

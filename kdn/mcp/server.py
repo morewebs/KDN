@@ -725,6 +725,43 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_dpi_classifier",
+        "description": "PCAP-Free Live DPI Signature Fingerprinter & Censorship-Block Classifier: classifies active TCP RST injection post-ClientHello, silent SNI blackholing, 6-10 packet graylist throttling, TLS fragmentation blocking, HTTP blockpage injection, DNS sinkholing, and UDP protocol-whitelist drops purely from userspace sockets (no root/PCAP) and feeds verdicts directly into AutonomousPolicyController.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["scenario", "live_probe"],
+                    "default": "scenario",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "mci-rst-injection",
+                        "irancell-tls-frag-block",
+                        "filternet-graylist-throttle",
+                        "tci-dns-http-sinkhole",
+                        "nin-protocol-whitelist",
+                        "open-unfiltered",
+                    ],
+                    "default": "mci-rst-injection",
+                },
+                "host": {"type": "string"},
+                "port": {"type": "integer", "default": 443},
+                "sni": {"type": "string"},
+                "timeout": {"type": "number", "default": 1.5},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "asn": {"type": "string", "default": "AS197207"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1470,6 +1507,32 @@ class KDNMCPServer:
                     hotspot_iface=str(args.get("hotspot_iface", "wlan1")),
                 )
             raise ValueError(f"Unsupported android_adb_bridge action: {action}")
+
+        if name == "kdn_dpi_classifier":
+            from kdn.probe.dpi_classifier import (
+                run_dpi_classifier_scenario_async,
+                run_live_dpi_probe_async,
+            )
+
+            mode = str(args.get("mode", "scenario"))
+            if mode == "live_probe" and args.get("host"):
+                return await run_live_dpi_probe_async(
+                    host=str(args["host"]),
+                    port=int(args.get("port", 443)),
+                    sni=args.get("sni"),
+                    timeout=float(args.get("timeout", 1.5)),
+                    target_os=str(args.get("target_os", "linux")),
+                    asn=str(args.get("asn", "AS197207")),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            if mode == "scenario":
+                return await run_dpi_classifier_scenario_async(
+                    scenario=str(args.get("scenario", "mci-rst-injection")),
+                    target_os=str(args.get("target_os", "linux")),
+                    asn=str(args.get("asn", "AS197207")),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            raise ValueError(f"Unsupported dpi_classifier mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

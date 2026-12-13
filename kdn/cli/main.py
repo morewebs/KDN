@@ -1381,5 +1381,61 @@ def cmd_sidecar_supervise(
     _emit(out, ctx.obj["json"], title="KDN Live Sidecar Supervisor & Failover Verification")
 
 
+
+@cli.command("chinvat-relay")
+@click.option(
+    "--mode",
+    type=click.Choice(["live", "scenario", "plan"]),
+    default="live",
+    help="Run live multi-hop encrypted relay verification, deterministic scenario, or VPS+client deployment plan.",
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(["nin-domestic-port-block", "dc-dns-sinkhole-failover", "multi-hop-nin-escalation"]),
+    default="dc-dns-sinkhole-failover",
+    help="Deterministic Chinvat relay scenario (for --mode scenario).",
+)
+@click.option(
+    "--target-os",
+    type=click.Choice(["linux", "windows", "android"]),
+    default="linux",
+    help="Target client OS for deployment commands.",
+)
+@click.option("--relay-host", default="185.143.232.10", help="Domestic Iranian VPS IP/hostname (for --mode plan).")
+@click.option("--exit-host", default="198.51.100.42", help="Foreign KDN Exit Server IP/hostname (for --mode plan).")
+@click.option("--payload-bytes", default=512, type=int, help="Encrypted payload size for --mode live.")
+@click.pass_context
+def cmd_chinvat_relay(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    target_os: str,
+    relay_host: str,
+    exit_host: str,
+    payload_bytes: int,
+) -> None:
+    """Orchestrate zero-trust Chinvat domestic VPS relays, stealth port-hopping & sinkhole failover."""
+    from ..carriers.chinvat_relay import (
+        DomesticRelayNode,
+        build_chinvat_deployment_plan,
+        run_chinvat_scenario,
+        run_live_chinvat_chain_test,
+    )
+
+    if mode == "plan":
+        relay = DomesticRelayNode(node_id="ir-domestic-01", host=relay_host)
+        out = build_chinvat_deployment_plan(relay, exit_host=exit_host, platform_target=target_os)
+        _emit(out, ctx.obj["json"], title="KDN Chinvat Domestic Relay Deployment Plan")
+        return
+
+    if mode == "scenario":
+        out = run_chinvat_scenario(scenario=scenario, platform_target=target_os)
+        _emit(out, ctx.obj["json"], title=f"KDN Chinvat Relay Scenario ({scenario})")
+        return
+
+    out = asyncio.run(run_live_chinvat_chain_test(payload_bytes=payload_bytes, platform_target=target_os))
+    _emit(out, ctx.obj["json"], title="KDN Live Chinvat Multi-Hop Relay Verification")
+
+
 if __name__ == "__main__":
     cli()

@@ -23,6 +23,16 @@ from .dtn_spool import (
 from .fakehttp import FakeHTTPCarrierClient, FakeHTTPCarrierServer, FakeHTTPConfig, WHITELIST_DOMESTIC_HOSTS
 from .grpc_h2 import GRPCCarrierClient, GRPCCarrierConfig, GRPCCarrierServer
 from .mesh import DTNBundle, MeshNode, MeshPeer
+from .mesh_discovery import (
+    BEACON_MAGIC,
+    DEFAULT_BEACON_PORT,
+    DEFAULT_MULTICAST_GROUP,
+    MeshBeaconDiscovery,
+    SignedMeshBeacon,
+    run_live_mesh_discovery_test,
+    sign_mesh_beacon,
+    verify_mesh_beacon,
+)
 from .quic_masque import (
     CAPSULE_DATAGRAM,
     GREASE_CAPSULE_TYPES,
@@ -110,6 +120,14 @@ __all__ = [
     "DTNBundle",
     "MeshNode",
     "MeshPeer",
+    "BEACON_MAGIC",
+    "DEFAULT_BEACON_PORT",
+    "DEFAULT_MULTICAST_GROUP",
+    "MeshBeaconDiscovery",
+    "SignedMeshBeacon",
+    "run_live_mesh_discovery_test",
+    "sign_mesh_beacon",
+    "verify_mesh_beacon",
     "CAPSULE_DATAGRAM",
     "GREASE_CAPSULE_TYPES",
     "QUIC_VERSION_1",

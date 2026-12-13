@@ -560,6 +560,35 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_diagnostic_bundle",
+        "description": "Collect, secret-redact, export (.tar.gz/.zip), or HMAC-verify a portable KDN censorship diagnostic bundle (Blackout Autopsy + JA4 audit + Traffic Mimicry + 6-strategy DPI Evasion Matrix + host environment).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["selftest", "export", "verify", "redact_preview"],
+                    "default": "selftest",
+                },
+                "simulate_regime": {
+                    "type": "string",
+                    "enum": ["OPEN_INTERNET", "SNI_DPI_FILTERED", "NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL", "TOTAL_RF_BLACKOUT"],
+                    "default": "NIN_INTRANET_ONLY",
+                },
+                "profile": {
+                    "type": "string",
+                    "enum": ["aparat_hls_video", "digikala_browsing", "shaparak_api", "voip_webrtc_media"],
+                    "default": "aparat_hls_video",
+                },
+                "sni": {"type": "string", "default": "cdn.aparat.com"},
+                "anonymize_ips": {"type": "boolean", "default": True},
+                "signing_key": {"type": "string"},
+                "archive_path": {"type": "string"},
+                "sample_payload": {"type": "object"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1100,6 +1129,52 @@ class KDNMCPServer:
                     sni=str(args.get("sni", "cdn.aparat.com")),
                 )
             raise ValueError(f"Unsupported traffic_mimicry action: {action}")
+
+        if name == "kdn_diagnostic_bundle":
+            from ..probe.diagnostic_bundle import (
+                collect_diagnostic_bundle,
+                export_diagnostic_archive,
+                redact_sensitive_data,
+                run_diagnostic_bundle_selftest,
+                verify_diagnostic_bundle,
+            )
+
+            action = str(args.get("action", "selftest")).lower()
+            if action == "selftest":
+                return await run_diagnostic_bundle_selftest(
+                    simulate_regime=str(args.get("simulate_regime", "NIN_INTRANET_ONLY")),
+                    mimicry_profile=str(args.get("profile", "aparat_hls_video")),
+                    sni=str(args.get("sni", "cdn.aparat.com")),
+                )
+            if action == "redact_preview":
+                cleaned, stats = redact_sensitive_data(
+                    args.get("sample_payload") or {},
+                    anonymize_ips=bool(args.get("anonymize_ips", True)),
+                )
+                return {"redacted": cleaned, "stats": stats.to_dict()}
+            if action == "verify":
+                return verify_diagnostic_bundle(
+                    str(args["archive_path"]),
+                    signing_key=args.get("signing_key"),
+                )
+            if action == "export":
+                bundle = await collect_diagnostic_bundle(
+                    simulate_regime=args.get("simulate_regime", "NIN_INTRANET_ONLY"),
+                    mimicry_profile=str(args.get("profile", "aparat_hls_video")),
+                    sni=str(args.get("sni", "cdn.aparat.com")),
+                    anonymize_ips=bool(args.get("anonymize_ips", True)),
+                    signing_key=args.get("signing_key"),
+                )
+                result = {
+                    "manifest": bundle["manifest"],
+                    "verification": verify_diagnostic_bundle(bundle, signing_key=args.get("signing_key")),
+                    "incident_report_md": bundle["incident_report_md"],
+                    "elapsed_ms": bundle["elapsed_ms"],
+                }
+                if args.get("archive_path"):
+                    result["archive"] = export_diagnostic_archive(bundle, str(args["archive_path"]))
+                return result
+            raise ValueError(f"Unsupported diagnostic_bundle action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

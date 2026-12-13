@@ -1426,3 +1426,58 @@ async def run_ech_bootstrap_route(payload: Optional[Dict[str, Any]] = None) -> J
         },
     )
     return JSONResponse(out)
+
+
+@telemetry_router.post("/runtime/ech-splithttp-test")
+async def run_ech_splithttp_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """Run v2.22.0 live DoH + ECH-wrapped SplitHTTP loopback and ECH policy upgrade / TSPU pivot drill."""
+    from kdn.carriers.splithttp_tls import run_live_ech_splithttp_test
+    from kdn.router.policy_controller import run_policy_autotuner_scenario
+
+    body = payload or {}
+    mode = str(body.get("mode", "combined"))
+    inner_sni = str(body.get("inner_sni", "blocked-news.org"))
+    public_name = str(body.get("public_name", "cloudflare-ech.com"))
+    payload_bytes = int(body.get("payload_bytes", 1024))
+    target_os = str(body.get("target_os", "linux"))
+    if mode == "live_test":
+        out = await run_live_ech_splithttp_test(
+            inner_sni=inner_sni,
+            public_name=public_name,
+            payload_bytes=payload_bytes,
+            event_bus=failover_event_bus,
+        )
+    elif mode == "policy_drill":
+        out = run_policy_autotuner_scenario(
+            scenario="ech-doh-upgrade-and-tspu-pivot",
+            target_os=target_os,
+            event_bus=failover_event_bus,
+        )
+    else:
+        live_res = await run_live_ech_splithttp_test(
+            inner_sni=inner_sni,
+            public_name=public_name,
+            payload_bytes=payload_bytes,
+            event_bus=failover_event_bus,
+        )
+        drill_res = run_policy_autotuner_scenario(
+            scenario="ech-doh-upgrade-and-tspu-pivot",
+            target_os=target_os,
+            event_bus=failover_event_bus,
+        )
+        out = {
+            "passed": bool(live_res.get("passed")) and bool(drill_res.get("passed")),
+            "mode": "combined",
+            "elapsed_ms": round(float(live_res.get("elapsed_ms", 0.0)) + float(drill_res.get("elapsed_ms", 0.0)), 2),
+            "live_ech_splithttp": live_res,
+            "policy_drill": drill_res,
+        }
+    telemetry_recorder.record(
+        "ech_splithttp_test",
+        {
+            "mode": mode,
+            "passed": out.get("passed", True),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

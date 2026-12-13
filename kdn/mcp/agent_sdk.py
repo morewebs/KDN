@@ -906,3 +906,24 @@ class AutonomousBlackoutAgent:
         if seed is not None:
             payload["seed"] = seed
         return await self._call_mcp_tool("kdn_ech_bootstrap", payload)
+
+    async def run_ech_splithttp_test(
+        self,
+        *,
+        mode: str = "combined",
+        inner_sni: str = "blocked-news.org",
+        public_name: str = "cloudflare-ech.com",
+        payload_bytes: int = 1024,
+        target_os: str = "linux",
+    ) -> Dict[str, Any]:
+        """Run the v2.22.0 live DoH + ECH-wrapped SplitHTTP loopback & policy auto-upgrade drill via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_ech_splithttp_test",
+            {
+                "mode": mode,
+                "inner_sni": inner_sni,
+                "public_name": public_name,
+                "payload_bytes": payload_bytes,
+                "target_os": target_os,
+            },
+        )

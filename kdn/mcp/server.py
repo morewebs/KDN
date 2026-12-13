@@ -762,6 +762,44 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_blockcheck",
+        "description": "Automated blockcheck-Style Live DPI Desync Auto-Discovery & Cross-Platform Rule Synthesizer: sweeps multi-stage desync strategies (multisplit, tlsrec, multidisorder, fake+badseq, fake+low-ttl, hostfakesplit, fakeddisorder+seqovl, HTTP methodeol/hostdot, QUIC v2 fake Initial), ranks the minimal fastest winner, compiles Windows (WinDivert), Linux (nftables NFQUEUE), and Rooted Android (su iptables+netd+Magisk) rules, and feeds AutonomousPolicyController.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["scenario", "live"],
+                    "default": "scenario",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "stateless-sni-dpi",
+                        "stateful-reassembly-dpi",
+                        "mci-rst-hop-sensitive",
+                        "http-host-blockpage",
+                        "quic-initial-dpi",
+                        "open-unfiltered",
+                    ],
+                    "default": "stateful-reassembly-dpi",
+                },
+                "host": {"type": "string"},
+                "port": {"type": "integer", "default": 443},
+                "target_sni": {"type": "string"},
+                "timeout": {"type": "number", "default": 1.5},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "asn": {"type": "string", "default": "AS197207"},
+                "dpi_block_class": {"type": "string"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1533,6 +1571,35 @@ class KDNMCPServer:
                     feed_policy_controller=bool(args.get("feed_policy_controller", True)),
                 )
             raise ValueError(f"Unsupported dpi_classifier mode: {mode}")
+
+        if name == "kdn_blockcheck":
+            from kdn.probe.blockcheck import (
+                run_blockcheck_scenario_async,
+                run_live_blockcheck_async,
+            )
+
+            mode = str(args.get("mode", "scenario"))
+            if mode == "live" and args.get("host"):
+                return await run_live_blockcheck_async(
+                    host=str(args["host"]),
+                    port=int(args.get("port", 443)),
+                    target_sni=args.get("target_sni"),
+                    target_os=str(args.get("target_os", "linux")),
+                    timeout=float(args.get("timeout", 1.5)),
+                    asn=str(args.get("asn", "AS197207")),
+                    dpi_block_class=args.get("dpi_block_class"),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            if mode == "scenario":
+                return await run_blockcheck_scenario_async(
+                    scenario=str(args.get("scenario", "stateful-reassembly-dpi")),
+                    target_sni=str(args.get("target_sni") or "blocked.example.com"),
+                    target_os=str(args.get("target_os", "linux")),
+                    asn=str(args.get("asn", "AS197207")),
+                    dpi_block_class=args.get("dpi_block_class"),
+                    feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+                )
+            raise ValueError(f"Unsupported blockcheck mode: {mode}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

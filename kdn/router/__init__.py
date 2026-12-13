@@ -42,6 +42,21 @@ from .policy_controller import (
     score_evasion_candidates,
 )
 
+from .split_tunnel import (
+    DEFAULT_IRAN_BANKING_DOMAINS,
+    DEFAULT_IRAN_NIN_CIDRS,
+    DEFAULT_PRIVATE_CIDRS,
+    SPLIT_TUNNEL_SCENARIOS,
+    AppSplitRule,
+    FlowDecision,
+    SplitTunnelFlowInspector,
+    SplitTunnelPolicy,
+    build_default_policy,
+    compile_split_tunnel_rules,
+    run_live_split_tunnel_test,
+    run_split_tunnel_compile_only,
+)
+
 __all__ = [
     "MultiRouteBonder",
     "RouteEntry",
@@ -77,4 +92,16 @@ __all__ = [
     "run_live_policy_autotuner_test",
     "run_policy_autotuner_scenario",
     "score_evasion_candidates",
+    "DEFAULT_IRAN_BANKING_DOMAINS",
+    "DEFAULT_IRAN_NIN_CIDRS",
+    "DEFAULT_PRIVATE_CIDRS",
+    "SPLIT_TUNNEL_SCENARIOS",
+    "AppSplitRule",
+    "FlowDecision",
+    "SplitTunnelFlowInspector",
+    "SplitTunnelPolicy",
+    "build_default_policy",
+    "compile_split_tunnel_rules",
+    "run_live_split_tunnel_test",
+    "run_split_tunnel_compile_only",
 ]

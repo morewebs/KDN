@@ -1481,3 +1481,75 @@ async def run_ech_splithttp_route(payload: Optional[Dict[str, Any]] = None) -> J
         },
     )
     return JSONResponse(out)
+
+
+@telemetry_router.post("/probe/dns-race")
+async def run_encrypted_dns_race_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """Run the Multi-Provider Encrypted DNS Racer (DoH/DoT/DoQ/Chinvat) & ECH Type 65 failover."""
+    from kdn.probe.encrypted_dns_racer import (
+        run_encrypted_dns_race_scenario,
+        run_live_encrypted_dns_race_test,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "live_test"))
+    scenario = str(body.get("scenario", "russia-aug2026-doh-dot-block"))
+    domain = str(body.get("domain", "blocked-news.org"))
+    public_name = str(body.get("public_name", "cloudflare-ech.com"))
+    verify_splithttp = bool(body.get("verify_splithttp", True))
+    payload_bytes = int(body.get("payload_bytes", 512))
+    target_os = str(body.get("target_os", "linux"))
+    feed_policy = bool(body.get("feed_policy_controller", True))
+
+    if mode == "scenario":
+        out = run_encrypted_dns_race_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+    elif mode == "combined":
+        live_res = await run_live_encrypted_dns_race_test(
+            domain=domain,
+            public_name=public_name,
+            verify_splithttp=verify_splithttp,
+            payload_bytes=payload_bytes,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        scen_res = run_encrypted_dns_race_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        out = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_race": live_res,
+            "scenario_race": scen_res,
+        }
+    else:
+        out = await run_live_encrypted_dns_race_test(
+            domain=domain,
+            public_name=public_name,
+            verify_splithttp=verify_splithttp,
+            payload_bytes=payload_bytes,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    telemetry_recorder.record(
+        "encrypted_dns_race",
+        {
+            "mode": mode,
+            "scenario": scenario,
+            "passed": out.get("passed", True),
+            "domain": domain,
+        },
+    )
+    return JSONResponse(out)

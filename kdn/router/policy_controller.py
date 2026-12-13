@@ -1,0 +1,889 @@
+"""
+Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller
+(`kdn.router.policy_controller`)
+=========================================================================
+
+Closes the real-time feedback loop between Project KDN's censorship telemetry
+(`OONI_INTEL_CORRELATED` from `kdn.probe.ooni_bridge`, `BlackoutAutopsyProbe`,
+and live `FailoverEventBus` fault signals) and KDN's active transport / evasion
+control plane (`LiveFailoverRuntime`, `DNSCarrierClient`, and Windows / Linux /
+Rooted Android platform hooks).
+
+Grounded in real-world dynamic DPI behaviors (including late-2026 Iran Filternet
+/ IRGFW shifts such as dynamic TLS fragmentation blocking, 6-10 packet graylist
+throttling on hosting IP prefixes, DNS sinkholing to `10.10.34.34-36`, and
+per-ISP ASN divergence across Irancell `AS44244`, MCI `AS197207`, TCI `AS58224`,
+and Asiatech `AS43754`) as well as closed-loop evasion scoring inspired by
+Geneva and CircumVolve.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from kdn.apps import KDNExitDispatcher
+from kdn.carriers import (
+    AmneziaUDPCarrierClient,
+    AmneziaUDPCarrierServer,
+    AmneziaUDPConfig,
+    FakeHTTPCarrierClient,
+    FakeHTTPCarrierServer,
+    FakeHTTPConfig,
+)
+from kdn.crypto import KeyPair
+from kdn.probe.ooni_bridge import (
+    CensorshipIntelligenceEngine,
+    generate_sample_ooni_dataset,
+)
+
+from .failover_daemon import FailoverDaemonConfig
+from .live_runtime import FailoverEventBus, LiveFailoverRuntime
+
+
+REGIME_SEVERITY: Dict[str, int] = {
+    "OPEN_INTERNET": 0,
+    "SNI_DPI_FILTERED": 1,
+    "NIN_INTRANET_ONLY": 2,
+    "DNS_ONLY_SURVIVAL": 3,
+    "TOTAL_RF_BLACKOUT": 4,
+}
+
+POLICY_SCENARIOS: Tuple[str, ...] = (
+    "irancell-nov2026-escalation",
+    "ooni-asn-drift-sync",
+    "flap-resistance-recovery",
+)
+
+# Candidate evasion + carrier tactics scored dynamically by the closed-loop tuner
+EVASION_CANDIDATES: List[Dict[str, Any]] = [
+    {
+        "id": "quic-v2-masque",
+        "carrier": "quic-masque",
+        "evasion": "quic-v2-grease-padding",
+        "mimicry": "voip_webrtc_media",
+        "base_score": 92.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": False,
+        "survives_nin_blackout": False,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "tls-record-split-splithttp",
+        "carrier": "splithttp",
+        "evasion": "tls-record-split",
+        "mimicry": "digikala_browsing",
+        "base_score": 88.0,
+        "resists_tls_frag_block": False,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": False,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "wrong-seq-firefox-fakehttp",
+        "carrier": "fakehttp",
+        "evasion": "wrong-seq-firefox",
+        "mimicry": "aparat_hls_video",
+        "base_score": 86.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "amnezia-udp-junk-burst",
+        "carrier": "amnezia-udp",
+        "evasion": "amnezia-jc-junk-headers",
+        "mimicry": "voip_webrtc_media",
+        "base_score": 84.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "dns-txt-vaydns-101b",
+        "carrier": "dns",
+        "evasion": "vaydns-101b-txt-striping",
+        "mimicry": "shaparak_api",
+        "base_score": 74.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": True,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "dns-aaaa-chinvat-stealth",
+        "carrier": "dns",
+        "evasion": "polymorphic-aaaa-chinvat",
+        "mimicry": "shaparak_api",
+        "base_score": 70.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": True,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "mesh-dtn-offgrid",
+        "carrier": "mesh",
+        "evasion": "dtn-store-and-forward-mesh",
+        "mimicry": "aparat_hls_video",
+        "base_score": 60.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": True,
+        "survives_rf_blackout": True,
+    },
+]
+
+
+@dataclass
+class PolicyControllerConfig:
+    """Tuning knobs and hysteresis guards for `AutonomousPolicyController`."""
+
+    target_os: str = "linux"  # "windows" | "linux" | "android-root"
+    asn: str = "AS44244"
+    escalation_threshold: int = 1
+    recovery_streak_required: int = 3
+    deescalation_cooldown_sec: float = 30.0
+    default_sni: str = "cdn.aparat.com"
+    default_resolvers: Tuple[str, ...] = ("178.22.122.100", "185.51.200.2", "1.1.1.1")
+    packet_throttle_rotation_cap: int = 8  # Rotate flows before 10-packet IRGFW graylist throttle
+
+
+@dataclass
+class CensorshipSignal:
+    """
+    A normalized real-time telemetry or fault signal fed into `AutonomousPolicyController`.
+
+    Supported `signal_type` values:
+    - `tls_frag_blocked`: DPI is dropping fragmented TLS ClientHello packets (e.g. IRGFW Nov 2026).
+    - `packet_count_throttle`: Flows stall after ~6-10 packets on graylisted hosting IP prefixes.
+    - `dns_txt_blocked`: ISP recursive resolvers block or strip TXT tunnel replies.
+    - `dns_sinkhole_detected`: DNS queries return Filternet sinkhole IPs (`10.10.34.34-36`).
+    - `intl_blackout`: International TCP/UDP 443 severed; domestic NIN still alive.
+    - `dns_only_cut`: Domestic HTTP/443 severed; only recursive UDP:53 survives.
+    - `total_rf_blackout`: Total WAN/RF isolation; requires offline KDN-Mesh + DTN spool.
+    - `carrier_rst_storm`: Active carrier hit by DPI RST injection storm.
+    - `recovery_clean`: Consecutive clean probe/transfer window observed.
+    """
+
+    signal_type: str
+    source: str = "runtime_watchdog"
+    asn: Optional[str] = None
+    carrier: Optional[str] = None
+    severity: str = "high"  # "info" | "medium" | "high" | "critical"
+    details: Dict[str, Any] = field(default_factory=dict)
+    timestamp: float = field(default_factory=lambda: round(time.time(), 3))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "signal_type": self.signal_type,
+            "source": self.source,
+            "asn": self.asn,
+            "carrier": self.carrier,
+            "severity": self.severity,
+            "details": dict(self.details),
+            "timestamp": self.timestamp,
+        }
+
+
+@dataclass
+class ActivePolicyState:
+    """Current live carrier, DPI evasion, DNS, and OS-hook posture."""
+
+    regime: str = "SNI_DPI_FILTERED"
+    primary_carrier: str = "splithttp"
+    backup_carrier: str = "fakehttp"
+    evasion_strategy: str = "tls-record-split"
+    mimicry_profile: str = "digikala_browsing"
+    sni_candidate: str = "cdn.aparat.com"
+    dns_record_type: str = "TXT"
+    dns_resolvers: List[str] = field(default_factory=lambda: ["178.22.122.100", "185.51.200.2"])
+    max_flow_packets_before_rotate: Optional[int] = None
+    quarantined_strategies: List[str] = field(default_factory=list)
+    active_constraints: Dict[str, bool] = field(
+        default_factory=lambda: {
+            "tls_frag_blocked": False,
+            "packet_count_throttle": False,
+            "dns_txt_blocked": False,
+            "dns_sinkhole_detected": False,
+        }
+    )
+    policy_version: int = 1
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "regime": self.regime,
+            "primary_carrier": self.primary_carrier,
+            "backup_carrier": self.backup_carrier,
+            "evasion_strategy": self.evasion_strategy,
+            "mimicry_profile": self.mimicry_profile,
+            "sni_candidate": self.sni_candidate,
+            "dns_record_type": self.dns_record_type,
+            "dns_resolvers": list(self.dns_resolvers),
+            "max_flow_packets_before_rotate": self.max_flow_packets_before_rotate,
+            "quarantined_strategies": list(self.quarantined_strategies),
+            "active_constraints": dict(self.active_constraints),
+            "policy_version": self.policy_version,
+        }
+
+
+@dataclass
+class PolicyTransition:
+    """Immutable audit record of a single autonomous policy reconfiguration."""
+
+    transition_id: int
+    action: str  # "ESCALATE" | "ADAPT" | "OONI_SYNC" | "ROLLBACK"
+    trigger_signal: str
+    reason: str
+    before: Dict[str, Any]
+    after: Dict[str, Any]
+    platform_hooks: Dict[str, List[str]]
+    applied_to_live_runtime: bool = False
+    timestamp: float = field(default_factory=lambda: round(time.time(), 3))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "transition_id": self.transition_id,
+            "action": self.action,
+            "trigger_signal": self.trigger_signal,
+            "reason": self.reason,
+            "before": copy.deepcopy(self.before),
+            "after": copy.deepcopy(self.after),
+            "platform_hooks": copy.deepcopy(self.platform_hooks),
+            "applied_to_live_runtime": self.applied_to_live_runtime,
+            "timestamp": self.timestamp,
+        }
+
+
+def build_platform_reconfig_hooks(state: ActivePolicyState) -> Dict[str, List[str]]:
+    """
+    Generate concrete, dry-run platform reconfiguration commands for Windows,
+    Linux, and Rooted Android (`su`) matching `state`.
+    """
+    primary_resolver = state.dns_resolvers[0] if state.dns_resolvers else "178.22.122.100"
+    win_mode = "wrong-seq" if state.active_constraints.get("tls_frag_blocked") else "sni-split"
+    windows_cmds = [
+        f"kdn windivert-live --mode {win_mode} --fake-sni {state.sni_candidate} --live",
+        f"kdn os-hook --os windows --op win_nrpt --apply  # pin DNS to {primary_resolver}",
+    ]
+    linux_op = "chinvat" if state.regime in ("NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL") else "tproxy"
+    linux_cmds = [
+        f"kdn os-hook --os linux --op {linux_op} --apply",
+        f"kdn up --carrier {state.primary_carrier} --backup-carrier {state.backup_carrier} --spoof-host {state.sni_candidate} --auto-failover",
+    ]
+    android_op = "android_wifi_p2p_adb" if state.regime == "TOTAL_RF_BLACKOUT" else "android_uid_tproxy"
+    android_cmds = [
+        f"su -c 'kdn os-hook --os android-root --op {android_op} --apply'",
+        "su -c 'kdn android-netd --table wlan0 --fwmark 0x2000 --pref 8900'",
+    ]
+    if state.regime == "DNS_ONLY_SURVIVAL":
+        linux_cmds[1] = (
+            f"kdn up --carrier dns --dns-record-type {state.dns_record_type} "
+            f"--dns-resolver {primary_resolver}:53 --auto-failover"
+        )
+    return {
+        "windows": windows_cmds,
+        "linux": linux_cmds,
+        "android_root": android_cmds,
+    }
+
+
+def score_evasion_candidates(
+    regime: str,
+    constraints: Dict[str, bool],
+    quarantined: Sequence[str] = (),
+    available_carriers: Optional[Sequence[str]] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Closed-loop evasion candidate scorer inspired by Geneva / CircumVolve.
+    Evaluates each candidate carrier + evasion pair against the active censorship
+    regime and observed DPI constraints, returning a descending ranked list.
+    """
+    q_set = set(quarantined)
+    avail_set = set(available_carriers) if available_carriers else None
+    scored: List[Dict[str, Any]] = []
+
+    for cand in EVASION_CANDIDATES:
+        score = float(cand["base_score"])
+        penalties: List[str] = []
+
+        if cand["id"] in q_set or cand["evasion"] in q_set:
+            score -= 60.0
+            penalties.append("quarantined")
+
+        if constraints.get("tls_frag_blocked") and not cand["resists_tls_frag_block"]:
+            score -= 55.0
+            penalties.append("tls_frag_blocked")
+
+        if constraints.get("packet_count_throttle") and not cand["resists_packet_throttle"]:
+            score -= 35.0
+            penalties.append("packet_count_throttle")
+
+        if constraints.get("dns_txt_blocked") and cand["id"] == "dns-txt-vaydns-101b":
+            score -= 50.0
+            penalties.append("dns_txt_blocked")
+
+        if regime == "NIN_INTRANET_ONLY" and not cand["survives_nin_blackout"]:
+            score -= 65.0
+            penalties.append("blocked_in_nin")
+        elif regime == "DNS_ONLY_SURVIVAL" and not cand["survives_dns_only"]:
+            score -= 75.0
+            penalties.append("blocked_in_dns_only")
+        elif regime == "TOTAL_RF_BLACKOUT" and not cand["survives_rf_blackout"]:
+            score -= 85.0
+            penalties.append("blocked_in_rf_blackout")
+
+        if avail_set is not None:
+            if cand["carrier"] in avail_set:
+                score += 12.0
+            else:
+                score -= 25.0
+                penalties.append("carrier_not_loaded")
+
+        scored.append(
+            {
+                "id": cand["id"],
+                "carrier": cand["carrier"],
+                "evasion": cand["evasion"],
+                "mimicry": cand["mimicry"],
+                "score": round(max(0.0, min(100.0, score)), 2),
+                "penalties": penalties,
+            }
+        )
+
+    scored.sort(key=lambda item: item["score"], reverse=True)
+    return scored
+
+
+class AutonomousPolicyController:
+    """
+    Continuous closed-loop carrier & DPI-evasion auto-tuner.
+
+    Consumes live `CensorshipSignal` events and `OONI_INTEL_CORRELATED` per-ASN
+    profiles, enforces hysteresis & cooldown anti-flapping, hot-reconfigures
+    attached `LiveFailoverRuntime` / `DNSCarrierClient` instances, and emits
+    `POLICY_AUTOTUNED` / `POLICY_ROLLBACK` events to `FailoverEventBus`.
+    """
+
+    def __init__(
+        self,
+        config: Optional[PolicyControllerConfig] = None,
+        initial_state: Optional[ActivePolicyState] = None,
+        event_bus: Optional[FailoverEventBus] = None,
+    ) -> None:
+        self.config = config or PolicyControllerConfig()
+        self.state = initial_state or ActivePolicyState(
+            sni_candidate=self.config.default_sni,
+            dns_resolvers=list(self.config.default_resolvers),
+        )
+        self.event_bus = event_bus
+        self._runtime: Optional[LiveFailoverRuntime] = None
+        self._dns_client: Optional[Any] = None
+        self._transitions: List[PolicyTransition] = []
+        self._recovery_streak: int = 0
+        self._last_transition_ts: float = 0.0
+        self._signals_processed: int = 0
+        self._flaps_suppressed: int = 0
+
+    def attach_runtime(self, runtime: LiveFailoverRuntime) -> None:
+        """Bind a live `LiveFailoverRuntime` so policy shifts re-rank/switch active sessions."""
+        self._runtime = runtime
+
+    def attach_dns_client(self, dns_client: Any) -> None:
+        """Bind a live `DNSCarrierClient` so DNS record-type (TXT->AAAA) and resolver changes apply live."""
+        self._dns_client = dns_client
+
+    @property
+    def transitions(self) -> List[PolicyTransition]:
+        return list(self._transitions)
+
+    def _available_runtime_carriers(self) -> Optional[List[str]]:
+        if self._runtime is None:
+            return None
+        return list(getattr(self._runtime, "_sessions", {}).keys()) or None
+
+    def _apply_to_attached_components(self, reason: str) -> bool:
+        applied = False
+        if self._runtime is not None:
+            sessions = getattr(self._runtime, "_sessions", {})
+            target = self.state.primary_carrier
+            daemon = getattr(self._runtime, "daemon", None)
+            if target in sessions and daemon is not None:
+                if hasattr(daemon, "circuits") and target in daemon.circuits:
+                    daemon.active_carrier = target
+                    applied = True
+        if self._dns_client is not None and hasattr(self._dns_client, "config"):
+            self._dns_client.config.record_type = self.state.dns_record_type
+            applied = True
+        return applied
+
+    def _record_transition(
+        self,
+        action: str,
+        trigger_signal: str,
+        reason: str,
+        before: Dict[str, Any],
+        now_ts: float,
+    ) -> PolicyTransition:
+        self.state.policy_version += 1
+        applied = self._apply_to_attached_components(reason)
+        hooks = build_platform_reconfig_hooks(self.state)
+        transition = PolicyTransition(
+            transition_id=len(self._transitions) + 1,
+            action=action,
+            trigger_signal=trigger_signal,
+            reason=reason,
+            before=before,
+            after=self.state.to_dict(),
+            platform_hooks=hooks,
+            applied_to_live_runtime=applied,
+            timestamp=round(now_ts, 3),
+        )
+        self._transitions.append(transition)
+        self._last_transition_ts = now_ts
+        if self.event_bus is not None:
+            event_type = "POLICY_ROLLBACK" if action == "ROLLBACK" else "POLICY_AUTOTUNED"
+            self.event_bus.publish(
+                {
+                    "event_type": event_type,
+                    "action": action,
+                    "trigger_signal": trigger_signal,
+                    "reason": reason,
+                    "asn": self.config.asn,
+                    "regime": self.state.regime,
+                    "primary_carrier": self.state.primary_carrier,
+                    "backup_carrier": self.state.backup_carrier,
+                    "evasion_strategy": self.state.evasion_strategy,
+                    "policy_version": self.state.policy_version,
+                    "applied_to_live_runtime": applied,
+                }
+            )
+        return transition
+
+    def _recompute_best_tactics(self) -> List[Dict[str, Any]]:
+        ranked = score_evasion_candidates(
+            regime=self.state.regime,
+            constraints=self.state.active_constraints,
+            quarantined=self.state.quarantined_strategies,
+            available_carriers=self._available_runtime_carriers(),
+        )
+        if ranked:
+            best = ranked[0]
+            self.state.primary_carrier = best["carrier"]
+            self.state.evasion_strategy = best["evasion"]
+            self.state.mimicry_profile = best["mimicry"]
+            # Pick a distinct backup carrier if available
+            for alt in ranked[1:]:
+                if alt["carrier"] != best["carrier"]:
+                    self.state.backup_carrier = alt["carrier"]
+                    break
+        return ranked
+
+    def evaluate_signal(
+        self,
+        signal: CensorshipSignal,
+        now_ts: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Process a single `CensorshipSignal`, updating constraints/regime and
+        triggering an autonomous policy transition when warranted.
+        """
+        ts = float(now_ts if now_ts is not None else time.time())
+        self._signals_processed += 1
+        stype = signal.signal_type.strip().lower()
+        before = self.state.to_dict()
+
+        if stype == "recovery_clean":
+            self._recovery_streak += 1
+            elapsed = ts - self._last_transition_ts if self._last_transition_ts > 0 else 9999.0
+            if (
+                self._recovery_streak < self.config.recovery_streak_required
+                or elapsed < self.config.deescalation_cooldown_sec
+            ):
+                self._flaps_suppressed += 1
+                return {
+                    "changed": False,
+                    "suppressed_flap": True,
+                    "recovery_streak": self._recovery_streak,
+                    "required_streak": self.config.recovery_streak_required,
+                    "cooldown_remaining_sec": round(
+                        max(0.0, self.config.deescalation_cooldown_sec - elapsed), 2
+                    ),
+                    "state": self.state.to_dict(),
+                }
+
+            # Controlled step-down rollback
+            self._recovery_streak = 0
+            if self.state.regime == "TOTAL_RF_BLACKOUT":
+                self.state.regime = "DNS_ONLY_SURVIVAL"
+            elif self.state.regime == "DNS_ONLY_SURVIVAL":
+                self.state.regime = "NIN_INTRANET_ONLY"
+            elif self.state.regime == "NIN_INTRANET_ONLY":
+                self.state.regime = "SNI_DPI_FILTERED"
+            elif self.state.regime == "SNI_DPI_FILTERED":
+                self.state.regime = "OPEN_INTERNET"
+                for k in self.state.active_constraints:
+                    self.state.active_constraints[k] = False
+                self.state.quarantined_strategies.clear()
+                self.state.max_flow_packets_before_rotate = None
+            else:
+                return {"changed": False, "suppressed_flap": False, "state": self.state.to_dict()}
+
+            ranked = self._recompute_best_tactics()
+            tr = self._record_transition(
+                action="ROLLBACK",
+                trigger_signal=stype,
+                reason=f"Sustained clean window verified; stepped down regime to {self.state.regime}.",
+                before=before,
+                now_ts=ts,
+            )
+            return {
+                "changed": True,
+                "transition": tr.to_dict(),
+                "ranked_candidates": ranked[:3],
+                "state": self.state.to_dict(),
+            }
+
+        # Any adverse signal resets recovery streak
+        self._recovery_streak = 0
+        action = "ADAPT"
+        reason = ""
+
+        if stype == "tls_frag_blocked":
+            self.state.active_constraints["tls_frag_blocked"] = True
+            if "tls-record-split" not in self.state.quarantined_strategies:
+                self.state.quarantined_strategies.append("tls-record-split")
+            reason = (
+                "DPI blocked TLS ClientHello fragmentation (IRGFW Nov-2026 signature); "
+                "quarantining tls-record-split and pivoting to wrong-SEQ / non-fragmented carrier."
+            )
+        elif stype == "packet_count_throttle":
+            self.state.active_constraints["packet_count_throttle"] = True
+            self.state.max_flow_packets_before_rotate = self.config.packet_throttle_rotation_cap
+            reason = (
+                f"Detected graylist packet-count throttling; capping flows at "
+                f"{self.state.max_flow_packets_before_rotate} packets before rotation "
+                "and enabling domestic CDN mimicry."
+            )
+        elif stype == "dns_txt_blocked":
+            self.state.active_constraints["dns_txt_blocked"] = True
+            self.state.dns_record_type = "AAAA"
+            if "dns-txt-vaydns-101b" not in self.state.quarantined_strategies:
+                self.state.quarantined_strategies.append("dns-txt-vaydns-101b")
+            reason = "ISP recursive resolvers blocked TXT records; switched DNS carrier to polymorphic AAAA + Chinvat."
+        elif stype == "dns_sinkhole_detected":
+            self.state.active_constraints["dns_sinkhole_detected"] = True
+            poisoned = set(signal.details.get("poisoned_resolvers") or [])
+            if poisoned:
+                self.state.dns_resolvers = [r for r in self.state.dns_resolvers if r not in poisoned]
+            if not self.state.dns_resolvers:
+                self.state.dns_resolvers = list(self.config.default_resolvers)
+            reason = "Detected Filternet DNS sinkhole (10.10.34.34-36); pruned poisoned resolvers."
+        elif stype == "intl_blackout":
+            action = "ESCALATE"
+            if REGIME_SEVERITY.get(self.state.regime, 0) < REGIME_SEVERITY["NIN_INTRANET_ONLY"]:
+                self.state.regime = "NIN_INTRANET_ONLY"
+            reason = "International TCP/UDP 443 severed while domestic NIN survived; escalating to NIN_INTRANET_ONLY."
+        elif stype == "dns_only_cut":
+            action = "ESCALATE"
+            if REGIME_SEVERITY.get(self.state.regime, 0) < REGIME_SEVERITY["DNS_ONLY_SURVIVAL"]:
+                self.state.regime = "DNS_ONLY_SURVIVAL"
+            self.state.dns_record_type = "AAAA" if self.state.active_constraints.get("dns_txt_blocked") else "TXT"
+            reason = "Domestic HTTP/443 cut; escalating to DNS_ONLY_SURVIVAL with multi-resolver striping."
+        elif stype == "total_rf_blackout":
+            action = "ESCALATE"
+            self.state.regime = "TOTAL_RF_BLACKOUT"
+            reason = "Total WAN/RF blackout detected; escalating to off-grid KDN-Mesh + DTN spool."
+        elif stype == "carrier_rst_storm":
+            bad_carrier = signal.carrier or self.state.primary_carrier
+            for cand in EVASION_CANDIDATES:
+                if cand["carrier"] == bad_carrier and cand["id"] not in self.state.quarantined_strategies:
+                    self.state.quarantined_strategies.append(cand["id"])
+            reason = f"DPI RST storm on carrier '{bad_carrier}'; quarantined and rotating to highest-scoring survivor."
+        else:
+            return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
+
+        ranked = self._recompute_best_tactics()
+        tr = self._record_transition(
+            action=action,
+            trigger_signal=stype,
+            reason=reason,
+            before=before,
+            now_ts=ts,
+        )
+        return {
+            "changed": True,
+            "transition": tr.to_dict(),
+            "ranked_candidates": ranked[:3],
+            "state": self.state.to_dict(),
+        }
+
+    def apply_ooni_asn_profile(
+        self,
+        asn_profile: Dict[str, Any],
+        now_ts: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Ingest a synthesized per-ASN profile from `CensorshipIntelligenceEngine.correlate_by_asn()`
+        and hot-tune the live carrier, SNI, clean DNS resolvers, and evasion posture.
+        """
+        ts = float(now_ts if now_ts is not None else time.time())
+        before = self.state.to_dict()
+        asn = str(asn_profile.get("asn") or self.config.asn)
+        self.config.asn = asn
+
+        detected_regime = str(asn_profile.get("detected_regime") or self.state.regime)
+        if detected_regime in REGIME_SEVERITY:
+            self.state.regime = detected_regime
+
+        clean_resolvers = list(asn_profile.get("recommended_dns_resolvers") or [])
+        if clean_resolvers:
+            self.state.dns_resolvers = clean_resolvers
+
+        clean_snis = list(asn_profile.get("recommended_sni_candidates") or [])
+        if clean_snis:
+            self.state.sni_candidate = clean_snis[0]
+
+        if asn_profile.get("sinkhole_ips_detected"):
+            self.state.active_constraints["dns_sinkhole_detected"] = True
+
+        trend = str((asn_profile.get("drift") or {}).get("trend", "stable"))
+        if trend == "escalating":
+            self.state.max_flow_packets_before_rotate = self.config.packet_throttle_rotation_cap
+
+        ranked = self._recompute_best_tactics()
+        if asn_profile.get("primary_carrier") and self._runtime is None:
+            self.state.primary_carrier = str(asn_profile["primary_carrier"])
+        if asn_profile.get("backup_carrier") and self._runtime is None:
+            self.state.backup_carrier = str(asn_profile["backup_carrier"])
+
+        tr = self._record_transition(
+            action="OONI_SYNC",
+            trigger_signal="OONI_INTEL_CORRELATED",
+            reason=(
+                f"Synchronized policy with OONI/KDN intelligence for {asn} "
+                f"(regime={self.state.regime}, trend={trend})."
+            ),
+            before=before,
+            now_ts=ts,
+        )
+        return {
+            "changed": True,
+            "asn": asn,
+            "trend": trend,
+            "transition": tr.to_dict(),
+            "ranked_candidates": ranked[:3],
+            "state": self.state.to_dict(),
+        }
+
+    def snapshot(self) -> Dict[str, Any]:
+        return {
+            "asn": self.config.asn,
+            "target_os": self.config.target_os,
+            "signals_processed": self._signals_processed,
+            "transitions_count": len(self._transitions),
+            "flaps_suppressed": self._flaps_suppressed,
+            "state": self.state.to_dict(),
+            "platform_hooks": build_platform_reconfig_hooks(self.state),
+        }
+
+
+def run_policy_autotuner_scenario(
+    scenario: str = "irancell-nov2026-escalation",
+    target_os: str = "linux",
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    Execute a deterministic autonomous policy auto-tuner drill for one of:
+    - `irancell-nov2026-escalation`
+    - `ooni-asn-drift-sync`
+    - `flap-resistance-recovery`
+    """
+    if scenario not in POLICY_SCENARIOS:
+        raise ValueError(f"Unknown policy scenario '{scenario}'. Valid: {POLICY_SCENARIOS}")
+
+    t0 = time.monotonic()
+    cfg = PolicyControllerConfig(target_os=target_os, deescalation_cooldown_sec=30.0)
+    ctrl = AutonomousPolicyController(config=cfg, event_bus=event_bus)
+    base_ts = 1765584000.0
+    step_results: List[Dict[str, Any]] = []
+
+    if scenario == "irancell-nov2026-escalation":
+        signals = [
+            (0.0, CensorshipSignal("tls_frag_blocked", source="dpi_probe", asn="AS44244")),
+            (10.0, CensorshipSignal("packet_count_throttle", source="flow_watchdog", asn="AS44244")),
+            (25.0, CensorshipSignal("dns_sinkhole_detected", source="dns_probe", asn="AS44244", details={"poisoned_resolvers": ["185.51.200.2"]})),
+            (40.0, CensorshipSignal("dns_txt_blocked", source="dns_probe", asn="AS44244")),
+            (55.0, CensorshipSignal("dns_only_cut", source="blackout_autopsy", asn="AS44244")),
+        ]
+        for offset, sig in signals:
+            step_results.append(ctrl.evaluate_signal(sig, now_ts=base_ts + offset))
+
+    elif scenario == "ooni-asn-drift-sync":
+        intel = CensorshipIntelligenceEngine()
+        intel.ingest_ooni_jsonl(generate_sample_ooni_dataset("iran-multi-asn"))
+        correlated = intel.correlate_by_asn()
+        reports = correlated.get("asn_reports") or {}
+        for asn_key, report in reports.items():
+            prof = dict(report.get("bypass_profile") or {})
+            prof.setdefault("asn", asn_key)
+            prof.setdefault("detected_regime", report.get("detected_regime"))
+            prof.setdefault("drift", report.get("temporal_drift") or {})
+            prof.setdefault("sinkhole_ips_detected", report.get("sinkhole_ips_detected") or [])
+            step_results.append(ctrl.apply_ooni_asn_profile(prof, now_ts=base_ts + len(step_results) * 15.0))
+
+    elif scenario == "flap-resistance-recovery":
+        # Escalate to NIN_INTRANET_ONLY, then send clean signals too fast (must suppress flap),
+        # then send sustained clean signals past cooldown (must roll back cleanly).
+        step_results.append(ctrl.evaluate_signal(CensorshipSignal("intl_blackout", asn="AS58224"), now_ts=base_ts))
+        step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 5.0))
+        step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 10.0))
+        step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 15.0))
+        # Now past 30s cooldown with 4th clean signal -> rolls back to SNI_DPI_FILTERED
+        step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 45.0))
+
+    elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
+    return {
+        "passed": len(ctrl.transitions) >= 1,
+        "scenario": scenario,
+        "elapsed_ms": elapsed_ms,
+        "snapshot": ctrl.snapshot(),
+        "transitions": [t.to_dict() for t in ctrl.transitions],
+        "steps_executed": len(step_results),
+    }
+
+
+async def run_live_policy_autotuner_test(
+    payload_bytes: int = 512,
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    End-to-end live encrypted loopback verification of `AutonomousPolicyController`:
+    1. Starts live encrypted `FakeHTTP` (primary) and `AmneziaUDP` (backup) exit servers
+       bound into `LiveFailoverRuntime` + `FailoverEventBus`.
+    2. Verifies encrypted echo over `FakeHTTP`.
+    3. Feeds an OONI escalation + `carrier_rst_storm` on `FakeHTTP` into
+       `AutonomousPolicyController` and verifies it hot-reconfigures the live runtime
+       to `amnezia-udp`, publishes `POLICY_AUTOTUNED` events, and completes encrypted
+       echo over `AmneziaUDP` with zero data loss.
+    """
+    t0 = time.monotonic()
+    bus = event_bus or FailoverEventBus(maxlen=100)
+    kp = KeyPair.generate()
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+
+    fake_srv = FakeHTTPCarrierServer(FakeHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream)
+    amn_srv = AmneziaUDPCarrierServer(AmneziaUDPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream)
+    await fake_srv.start()
+    await amn_srv.start()
+
+    try:
+        fake_cli = FakeHTTPCarrierClient(
+            FakeHTTPConfig(host="127.0.0.1", port=fake_srv.bound_port, spoof_host="cdn.aparat.com"),
+            kp.public_bytes,
+        )
+        amn_cli = AmneziaUDPCarrierClient(
+            AmneziaUDPConfig(host="127.0.0.1", port=amn_srv.bound_port),
+            kp.public_bytes,
+        )
+        fake_sess = await fake_cli.connect()
+        amn_sess = await amn_cli.connect()
+
+        runtime = LiveFailoverRuntime(
+            sessions=[("fakehttp", fake_sess), ("amnezia-udp", amn_sess)],
+            config=FailoverDaemonConfig(policy="failover", probe_interval_sec=60.0, failure_threshold=2),
+            event_bus=bus,
+        )
+
+        ctrl = AutonomousPolicyController(
+            config=PolicyControllerConfig(asn="AS44244", target_os="linux"),
+            initial_state=ActivePolicyState(
+                regime="SNI_DPI_FILTERED",
+                primary_carrier="fakehttp",
+                backup_carrier="amnezia-udp",
+                evasion_strategy="wrong-seq-firefox",
+            ),
+            event_bus=bus,
+        )
+        ctrl.attach_runtime(runtime)
+
+        # Phase 1: Encrypted echo over initial primary (fakehttp)
+        payload1 = (b"KDN-AUTOTUNER-PHASE1-" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        st1 = await runtime.open_stream("subsys:echo")
+        await st1.write(payload1)
+        echo1 = await st1.readexactly(len(payload1))
+        await st1.close()
+        phase1_ok = echo1 == payload1
+        initial_carrier = runtime.active_carrier
+
+        # Phase 2: Ingest OONI escalation + DPI RST storm on fakehttp
+        intel = CensorshipIntelligenceEngine()
+        intel.ingest_ooni_jsonl(generate_sample_ooni_dataset("irancell-escalation"))
+        corr = intel.correlate_by_asn(asn_filter="AS44244", event_bus=bus)
+        reports = corr.get("asn_reports") or {}
+        if reports:
+            first_asn, first_rep = next(iter(reports.items()))
+            prof = dict(first_rep.get("bypass_profile") or {})
+            prof.setdefault("asn", first_asn)
+            prof.setdefault("detected_regime", first_rep.get("detected_regime"))
+            prof.setdefault("drift", first_rep.get("temporal_drift") or {})
+            ctrl.apply_ooni_asn_profile(prof)
+
+        rst_res = ctrl.evaluate_signal(
+            CensorshipSignal(
+                signal_type="carrier_rst_storm",
+                source="live_dpi_detector",
+                asn="AS44244",
+                carrier=initial_carrier,
+                severity="critical",
+            )
+        )
+
+        # Phase 3: Encrypted echo after hot-reconfiguration (must traverse amnezia-udp)
+        payload2 = (b"KDN-AUTOTUNER-PHASE2-" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        st2 = await runtime.open_stream("subsys:echo")
+        await st2.write(payload2)
+        echo2 = await st2.readexactly(len(payload2))
+        await st2.close()
+        phase2_ok = echo2 == payload2
+        final_carrier = runtime.active_carrier
+
+        await runtime.stop(close_sessions=True)
+        recent_events = bus.recent(20)
+        autotune_events = [e for e in recent_events if e.get("event_type") == "POLICY_AUTOTUNED"]
+
+        passed = (
+            phase1_ok
+            and phase2_ok
+            and initial_carrier is not None
+            and final_carrier is not None
+            and final_carrier != initial_carrier
+            and bool(rst_res.get("changed"))
+            and len(autotune_events) >= 1
+        )
+        return {
+            "passed": passed,
+            "elapsed_ms": round((time.monotonic() - t0) * 1000.0, 2),
+            "initial_carrier": initial_carrier,
+            "final_carrier": final_carrier,
+            "phase1_echo_ok": phase1_ok,
+            "phase2_echo_ok": phase2_ok,
+            "autotune_events_published": len(autotune_events),
+            "snapshot": ctrl.snapshot(),
+            "transitions": [t.to_dict() for t in ctrl.transitions],
+        }
+    finally:
+        await fake_srv.stop()
+        await amn_srv.stop()

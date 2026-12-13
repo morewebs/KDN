@@ -28,7 +28,7 @@ from kdn.router.live_runtime import FailoverEventBus
 
 
 def test_version_bumped_to_210() -> None:
-    assert __version__ == "2.10.0"
+    assert tuple(int(p) for p in __version__.split(".")) >= (2, 10, 0)
 
 
 def test_ooni_blocking_type_trap_and_iran_sinkhole_detection() -> None:

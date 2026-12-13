@@ -25,6 +25,21 @@ from .live_runtime import (
     run_live_failover_loopback_test,
 )
 
+from .policy_controller import (
+    EVASION_CANDIDATES,
+    POLICY_SCENARIOS,
+    REGIME_SEVERITY,
+    ActivePolicyState,
+    AutonomousPolicyController,
+    CensorshipSignal,
+    PolicyControllerConfig,
+    PolicyTransition,
+    build_platform_reconfig_hooks,
+    run_live_policy_autotuner_test,
+    run_policy_autotuner_scenario,
+    score_evasion_candidates,
+)
+
 __all__ = [
     "MultiRouteBonder",
     "RouteEntry",
@@ -46,4 +61,16 @@ __all__ = [
     "LiveFailoverRuntime",
     "run_live_dns_striping_failover_test",
     "run_live_failover_loopback_test",
+    "EVASION_CANDIDATES",
+    "POLICY_SCENARIOS",
+    "REGIME_SEVERITY",
+    "ActivePolicyState",
+    "AutonomousPolicyController",
+    "CensorshipSignal",
+    "PolicyControllerConfig",
+    "PolicyTransition",
+    "build_platform_reconfig_hooks",
+    "run_live_policy_autotuner_test",
+    "run_policy_autotuner_scenario",
+    "score_evasion_candidates",
 ]

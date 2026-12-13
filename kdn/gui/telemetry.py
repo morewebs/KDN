@@ -35,6 +35,7 @@ from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
 from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
 from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
 from kdn.router.bonder import run_live_bonded_striping_test
+from kdn.evasion.traffic_mimicry import run_live_traffic_mimicry_test
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -699,6 +700,38 @@ async def run_bonded_striping_test_route(req: Optional[BondTestRequest] = None) 
             "passed": out.get("passed", False),
             "carriers_used": len(p1.get("carriers_used") or []),
             "aggregate_kbps": p1.get("aggregate_kbps", 0.0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class MimicryTestRequest(BaseModel):
+    profile: str = "aparat_hls_video"
+    payload_bytes: int = Field(default=24576, ge=1024, le=131072)
+    chaff_ratio: Optional[float] = Field(default=None, ge=0.0, le=0.5)
+    sni: str = "cdn.aparat.com"
+
+
+@telemetry_router.post("/runtime/mimicry-test")
+async def run_traffic_mimicry_test_route(req: Optional[MimicryTestRequest] = None) -> JSONResponse:
+    """Execute v2.8.0 JA4 fingerprint audit & live FakeHTTP adaptive traffic mimicry test."""
+    params = req or MimicryTestRequest()
+    out = await run_live_traffic_mimicry_test(
+        profile_name=params.profile,
+        payload_bytes=params.payload_bytes,
+        chaff_ratio=params.chaff_ratio,
+        sni=params.sni,
+        event_bus=failover_event_bus,
+    )
+    metrics = out.get("mimicry_metrics") or {}
+    telemetry_recorder.record(
+        "traffic_mimicry",
+        {
+            "passed": out.get("passed", False),
+            "profile": out.get("profile"),
+            "mimicry_score": metrics.get("mimicry_score", 0.0),
+            "ml_evasion_improvement_pct": metrics.get("ml_evasion_improvement_pct", 0.0),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

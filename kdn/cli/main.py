@@ -1120,5 +1120,37 @@ def cmd_bond_test(
     _emit(out, ctx.obj["json"], title="KDN Active Multi-Route Packet Bonding & Striping")
 
 
+@cli.command("mimicry-test")
+@click.option(
+    "--profile",
+    type=click.Choice(["aparat_hls_video", "digikala_browsing", "shaparak_api", "voip_webrtc_media"]),
+    default="aparat_hls_video",
+    help="Target domestic/browser traffic profile to mimic.",
+)
+@click.option("--payload-bytes", default=24576, type=int, help="Payload size in bytes for live shaped loopback transfer.")
+@click.option("--chaff-ratio", default=None, type=float, help="Optional chaff frame ratio override (0.0..0.5).")
+@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 ClientHello audit.")
+@click.pass_context
+def cmd_mimicry_test(
+    ctx: click.Context,
+    profile: str,
+    payload_bytes: int,
+    chaff_ratio: Optional[float],
+    sni: str,
+) -> None:
+    """Audit JA4 TLS fingerprints & verify lossless adaptive traffic mimicry over live FakeHTTP."""
+    from ..evasion.traffic_mimicry import run_live_traffic_mimicry_test
+
+    out = asyncio.run(
+        run_live_traffic_mimicry_test(
+            profile_name=profile,
+            payload_bytes=payload_bytes,
+            chaff_ratio=chaff_ratio,
+            sni=sni,
+        )
+    )
+    _emit(out, ctx.obj["json"], title=f"KDN Traffic Mimicry & JA4 Audit ({profile})")
+
+
 if __name__ == "__main__":
     cli()

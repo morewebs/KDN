@@ -568,3 +568,20 @@ class AutonomousBlackoutAgent:
                 "max_concurrency": max_concurrency,
             },
         )
+
+    async def verify_traffic_mimicry(
+        self,
+        profile: str = "aparat_hls_video",
+        payload_bytes: int = 24576,
+        sni: str = "cdn.aparat.com",
+    ) -> Dict[str, Any]:
+        """Run the v2.8.0 JA4 audit & live FakeHTTP adaptive traffic mimicry verification via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_traffic_mimicry",
+            {
+                "action": "selftest",
+                "profile": profile,
+                "payload_bytes": payload_bytes,
+                "sni": sni,
+            },
+        )

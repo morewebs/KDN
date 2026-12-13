@@ -534,6 +534,32 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_traffic_mimicry",
+        "description": (
+            "Audit spec-accurate JA4 TLS ClientHello fingerprints (Firefox/Chrome GREASE-stripped/legacy), "
+            "list domestic traffic profiles (aparat_hls_video, digikala_browsing, shaparak_api, voip_webrtc_media), "
+            "or run a live encrypted FakeHTTP lossless traffic-shaping & ML-evasion (JSD/Wasserstein) verification."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["selftest", "ja4", "profiles"],
+                    "default": "selftest",
+                },
+                "profile": {
+                    "type": "string",
+                    "enum": ["aparat_hls_video", "digikala_browsing", "shaparak_api", "voip_webrtc_media"],
+                    "default": "aparat_hls_video",
+                },
+                "payload_bytes": {"type": "integer", "default": 24576},
+                "chaff_ratio": {"type": "number"},
+                "sni": {"type": "string", "default": "cdn.aparat.com"},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1049,6 +1075,31 @@ class KDNMCPServer:
                 chunk_size=int(args.get("chunk_size", 512)),
                 max_concurrency=int(args.get("max_concurrency", 6)),
             )
+
+        if name == "kdn_traffic_mimicry":
+            from ..evasion.traffic_mimicry import (
+                BUILTIN_TRAFFIC_PROFILES,
+                audit_kdn_ja4_profiles,
+                run_live_traffic_mimicry_test,
+            )
+
+            action = str(args.get("action", "selftest")).lower()
+            if action == "ja4":
+                return audit_kdn_ja4_profiles(sni=str(args.get("sni", "cdn.aparat.com")))
+            if action == "profiles":
+                return {
+                    "count": len(BUILTIN_TRAFFIC_PROFILES),
+                    "profiles": {k: v.to_dict() for k, v in BUILTIN_TRAFFIC_PROFILES.items()},
+                }
+            if action == "selftest":
+                chaff = args.get("chaff_ratio")
+                return await run_live_traffic_mimicry_test(
+                    profile_name=str(args.get("profile", "aparat_hls_video")),
+                    payload_bytes=int(args.get("payload_bytes", 24576)),
+                    chaff_ratio=float(chaff) if chaff is not None else None,
+                    sni=str(args.get("sni", "cdn.aparat.com")),
+                )
+            raise ValueError(f"Unsupported traffic_mimicry action: {action}")
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

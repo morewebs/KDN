@@ -1059,6 +1059,41 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_split_tunnel",
+        "description": (
+            "Project KDN v2.26.0 Live Per-App Split-Tunnel Rule Compiler & Real-Time Flow Inspector: "
+            "compiles domestic-NIN vs. international-tunnel vs. strict-block policies across Windows "
+            "(process_name/NRPT/Firewall), Linux (nftables socket cgroupv2 + meta skuid), Rooted Android "
+            "(su per-UID iptables + AndroidTProxyShell applist.conf), sing-box, and Xray-core, and "
+            "evaluates live FakeIP/app/sinkhole/STUN flows."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "compile"],
+                    "default": "live_test",
+                },
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nin-banking-direct",
+                        "android-root-per-uid-tproxy",
+                        "linux-cgroupv2-split",
+                        "windows-process-strict-tunnel",
+                    ],
+                    "default": "iran-nin-banking-direct",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                },
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2217,6 +2252,24 @@ class KDNMCPServer:
                     "scenario_race": scen_res,
                 }
             raise ValueError(f"Unsupported encrypted_dns_race mode: {mode}")
+
+        if name == "kdn_split_tunnel":
+            from kdn.router.split_tunnel import (
+                run_live_split_tunnel_test,
+                run_split_tunnel_compile_only,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            scenario = str(args.get("scenario", "iran-nin-banking-direct"))
+            target_os = args.get("target_os")
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "compile":
+                return run_split_tunnel_compile_only(scenario=scenario, target_os=target_os)
+            return await run_live_split_tunnel_test(
+                scenario=scenario,
+                target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
 
         if name == "kdn_self_test_loopback":
             return await self._run_self_test()

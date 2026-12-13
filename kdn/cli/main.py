@@ -1129,7 +1129,7 @@ def cmd_bond_test(
 )
 @click.option("--payload-bytes", default=24576, type=int, help="Payload size in bytes for live shaped loopback transfer.")
 @click.option("--chaff-ratio", default=None, type=float, help="Optional chaff frame ratio override (0.0..0.5).")
-@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 TLS ClientHello audit.")
+@click.option("--sni", default="cdn.aparat.com", help="SNI hostname for JA4 ClientHello audit.")
 @click.pass_context
 def cmd_mimicry_test(
     ctx: click.Context,
@@ -1263,6 +1263,45 @@ def cmd_ooni_ingest(
     out = engine.correlate_by_asn(asn_filter=asn)
     out["ingested_counts"] = ingested
     _emit(out, ctx.obj["json"], title="KDN Per-ASN Censorship Intelligence & Bypass Profiles")
+
+
+@cli.command("policy-tune")
+@click.option(
+    "--scenario",
+    type=click.Choice(["irancell-nov2026-escalation", "ooni-asn-drift-sync", "flap-resistance-recovery"]),
+    default="irancell-nov2026-escalation",
+    help="Deterministic autonomous policy auto-tuner scenario.",
+)
+@click.option(
+    "--target-os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    help="Target OS for platform reconfiguration hooks.",
+)
+@click.option("--live-test", is_flag=True, help="Run live dual-carrier encrypted loopback policy hot-reconfig test.")
+@click.option("--payload-bytes", default=512, type=int, help="Payload size for --live-test.")
+@click.pass_context
+def cmd_policy_tune(
+    ctx: click.Context,
+    scenario: str,
+    target_os: str,
+    live_test: bool,
+    payload_bytes: int,
+) -> None:
+    """Run KDN's Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller."""
+    from ..router.policy_controller import (
+        run_live_policy_autotuner_test,
+        run_policy_autotuner_scenario,
+    )
+
+    if live_test:
+        out = asyncio.run(run_live_policy_autotuner_test(payload_bytes=payload_bytes))
+        _emit(out, ctx.obj["json"], title="KDN Live Policy Auto-Tuner Loopback Verification")
+        return
+
+    out = run_policy_autotuner_scenario(scenario=scenario, target_os=target_os)
+    _emit(out, ctx.obj["json"], title=f"KDN Policy Auto-Tuner ({scenario})")
+
 
 if __name__ == "__main__":
     cli()

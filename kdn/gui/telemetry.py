@@ -1344,3 +1344,39 @@ async def run_amneziawg_v2_route(req: Optional[AmneziaWGv2Request] = None) -> JS
         },
     )
     return JSONResponse(out)
+
+
+@telemetry_router.post("/runtime/udp-obfs-failover")
+async def run_udp_obfs_failover_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """Run live 3-tier FakeHTTP -> Hysteria 2 (Gecko/Brutal) -> AmneziaWG 2.0/3.1 failover or drill."""
+    body = payload or {}
+    mode = str(body.get("mode", "live_test"))
+    if mode == "policy_drill":
+        from kdn.router.policy_controller import run_policy_autotuner_scenario
+
+        out = run_policy_autotuner_scenario(
+            scenario="cellular-loss-udp-escalation",
+            target_os=str(body.get("target_os", "linux")),
+        )
+    elif mode == "failover_drill":
+        from kdn.router.failover_daemon import run_failover_drill
+
+        out = run_failover_drill(scenario="high-loss-cellular-blackout")
+    else:
+        from kdn.router.live_runtime import run_live_udp_obfs_failover_test
+
+        out = await run_live_udp_obfs_failover_test(
+            payload_bytes=int(body.get("payload_bytes", 1024)),
+            simulated_loss_rate=float(body.get("simulated_loss_rate", 0.15)),
+            event_bus=failover_event_bus,
+        )
+    telemetry_recorder.record(
+        "udp_obfs_failover",
+        {
+            "mode": mode,
+            "passed": out.get("passed", True),
+            "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

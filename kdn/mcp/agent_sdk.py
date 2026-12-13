@@ -863,3 +863,22 @@ class AutonomousBlackoutAgent:
         if seed is not None:
             payload["seed"] = seed
         return await self._call_mcp_tool("kdn_amneziawg_v2", payload)
+
+    async def run_live_udp_obfs_failover(
+        self,
+        *,
+        mode: str = "live_test",
+        payload_bytes: int = 1024,
+        simulated_loss_rate: float = 0.15,
+        target_os: str = "linux",
+    ) -> Dict[str, Any]:
+        """Run 3-tier FakeHTTP -> Hysteria 2 (Gecko/Brutal) -> AmneziaWG 2.0/3.1 failover or drill."""
+        return await self._call_mcp_tool(
+            "kdn_live_udp_obfs_failover",
+            {
+                "mode": mode,
+                "payload_bytes": payload_bytes,
+                "simulated_loss_rate": simulated_loss_rate,
+                "target_os": target_os,
+            },
+        )

@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.14.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.15.0</span>
       </div>
     </div>
   </header>
@@ -262,6 +262,7 @@
           <button id="runSidecarSuperviseBtn" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs font-semibold text-white">Sidecar Supervisor</button>
           <button id="runChinvatRelayBtn" class="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-xs font-semibold text-white">Chinvat Relay</button>
           <button id="runAndroidAdbBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white">Android ADB Bridge</button>
+          <button id="runDpiClassifyBtn" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-xs font-semibold text-white">DPI Classifier</button>
             <button id="runPolicyAutotuneBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Policy Auto-Tuner</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
@@ -274,7 +275,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.14.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.15.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -294,7 +295,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.14.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.15.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -703,7 +704,7 @@ Content-Type: text/plain
       if (!statusPayload) return;
       const ts = statusPayload.telemetry_summary || {};
       document.getElementById('telEngineInfo').textContent =
-        `v${statusPayload.version || '2.14.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+        `v${statusPayload.version || '2.15.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
       document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
       document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
       document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
@@ -714,7 +715,7 @@ Content-Type: text/plain
         const resp = await fetch('/api/v2/telemetry/history');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        updateTelemetryCards({ version: '2.14.0', mcp_tool_count: 34, telemetry_summary: data.summary });
+        updateTelemetryCards({ version: '2.15.0', mcp_tool_count: 35, telemetry_summary: data.summary });
         document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
       } catch (_) {
         document.getElementById('liveHistoryLog').textContent =
@@ -1238,6 +1239,30 @@ Content-Type: text/plain
           phase2_sinkhole_failover_ok: data.phase2_sinkhole_failover_ok,
           phase3_secondary_relay_ok: data.phase3_secondary_relay_ok,
           snapshot: data.snapshot
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runDpiClassifyBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running PCAP-Free Live DPI Signature Fingerprinter & Censorship-Block Classifier...';
+      try {
+        const resp = await fetch('/api/v2/probe/dpi-classify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'scenario', scenario: 'mci-rst-injection', feed_policy_controller: true })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          scenario: data.scenario,
+          verdict: data.verdict,
+          policy_handoff: data.policy_handoff,
+          events_published: data.events_published
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

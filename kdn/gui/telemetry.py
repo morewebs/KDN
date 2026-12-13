@@ -43,6 +43,10 @@ from kdn.router.live_runtime import (
     run_live_dns_striping_failover_test,
     run_live_failover_loopback_test,
 )
+from kdn.carriers.sidecar_supervisor import (
+    run_live_sidecar_supervisor_test,
+    run_sidecar_supervisor_scenario_async,
+)
 from kdn.router.policy_controller import (
     run_live_policy_autotuner_test,
     run_policy_autotuner_scenario,
@@ -861,3 +865,45 @@ async def telemetry_failover_sse_stream(
             yield f"event: heartbeat\ndata: {json.dumps(hb)}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+class SidecarSuperviseRequest(BaseModel):
+    mode: str = "live_test"  # "live_test" | "scenario"
+    scenario: str = "dpi-xhttp-rotation-and-failover"
+    engine: str = "xray"
+    platform_target: str = "linux"
+    fallback_carrier: str = "fakehttp"
+    payload_bytes: int = Field(default=512, ge=64, le=4096)
+
+
+@telemetry_router.post("/runtime/sidecar-supervise")
+async def run_sidecar_supervise_route(req: Optional[SidecarSuperviseRequest] = None) -> JSONResponse:
+    """Execute v2.12.0 Live Xray-core / sing-box Process Supervisor & Sidecar Failover Bridge."""
+    params = req or SidecarSuperviseRequest()
+    if params.mode == "scenario":
+        out = await run_sidecar_supervisor_scenario_async(
+            scenario=params.scenario,
+            engine=params.engine,
+            platform_target=params.platform_target,
+            fallback_carrier=params.fallback_carrier,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_live_sidecar_supervisor_test(
+            payload_bytes=params.payload_bytes,
+            platform_target=params.platform_target,
+            event_bus=failover_event_bus,
+        )
+    snap = out.get("final_snapshot") or {}
+    telemetry_recorder.record(
+        "sidecar_supervisor",
+        {
+            "passed": out.get("passed", False),
+            "mode": params.mode,
+            "engine": snap.get("engine", params.engine),
+            "state": snap.get("state"),
+            "rotations": snap.get("rotations", 0),
+            "fallback_active": snap.get("fallback_active", False),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

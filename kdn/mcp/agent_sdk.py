@@ -642,3 +642,25 @@ class AutonomousBlackoutAgent:
                 "payload_bytes": payload_bytes,
             },
         )
+
+    async def supervise_sidecar(
+        self,
+        action: str = "live_test",
+        scenario: str = "dpi-xhttp-rotation-and-failover",
+        engine: str = "xray",
+        platform_target: str = "linux",
+        fallback_carrier: str = "fakehttp",
+        payload_bytes: int = 512,
+    ) -> Dict[str, Any]:
+        """Run the v2.12.0 Xray-core / sing-box Sidecar Process Supervisor & Failover Bridge via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_sidecar_supervise",
+            {
+                "action": action,
+                "scenario": scenario,
+                "engine": engine,
+                "platform_target": platform_target,
+                "fallback_carrier": fallback_carrier,
+                "payload_bytes": payload_bytes,
+            },
+        )

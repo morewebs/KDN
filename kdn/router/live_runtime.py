@@ -751,3 +751,191 @@ async def run_live_dns_striping_failover_test(
         await chinvat_relay.stop()
         await fake_srv.stop()
         await dns_srv.stop()
+
+
+async def run_live_udp_obfs_failover_test(
+    payload_bytes: int = 1024,
+    simulated_loss_rate: float = 0.15,
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    End-to-end 3-tier next-gen UDP/QUIC obfuscated failover verification over real
+    encrypted loopback servers:
+      1. Tier 1 (`fakehttp`): Encrypted echo succeeds over FakeHTTP.
+      2. Tier 2 (`hysteria2`, Gecko + Salamander + Brutal CC under simulated packet loss):
+         FakeHTTP is cut (`tcp_nat_reassembly_cut`) -> `LiveFailoverRuntime` auto-fails
+         over to `hysteria2`, completing encrypted echo with zero drop.
+      3. Tier 3 (`amneziawg-v2`, AWG 2.0 + `quic_initial` CPS):
+         Hysteria 2 is cut (`udp_port_block`) -> `LiveFailoverRuntime` auto-fails over to
+         `amneziawg-v2`, completing encrypted echo with zero drop and publishing all
+         circuit-breaker & policy transitions to `FailoverEventBus`.
+    """
+    from kdn.apps import KDNExitDispatcher
+    from kdn.carriers.amneziawg_v2 import (
+        AmneziaWGv2CarrierClient,
+        AmneziaWGv2CarrierServer,
+        AmneziaWGv2Config,
+        generate_awg_profile,
+    )
+    from kdn.carriers.fakehttp import (
+        FakeHTTPCarrierClient,
+        FakeHTTPCarrierServer,
+        FakeHTTPConfig,
+    )
+    from kdn.carriers.hysteria2 import (
+        Hysteria2CarrierClient,
+        Hysteria2CarrierServer,
+        Hysteria2Config,
+    )
+    from kdn.crypto import KeyPair
+
+    t_start = time.perf_counter()
+    kp = KeyPair.generate()
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+    bus = event_bus or FailoverEventBus(maxlen=100)
+
+    awg_prof = generate_awg_profile(version="awg-2.0", cps_preset="quic_initial", seed="kdn-v220-udp-failover")
+    fake_srv = FakeHTTPCarrierServer(
+        FakeHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream
+    )
+    hy2_srv = Hysteria2CarrierServer(
+        Hysteria2Config(
+            host="127.0.0.1",
+            port=0,
+            obfs_mode="gecko",
+            simulated_loss_rate=max(0.0, min(0.35, float(simulated_loss_rate))),
+            up_mbps=50,
+            down_mbps=100,
+        ),
+        kp,
+        dispatcher.handle_stream,
+    )
+    awg_srv = AmneziaWGv2CarrierServer(
+        AmneziaWGv2Config(host="127.0.0.1", port=0, profile=awg_prof),
+        kp,
+        dispatcher.handle_stream,
+    )
+    await fake_srv.start()
+    await hy2_srv.start()
+    await awg_srv.start()
+
+    runtime: Optional[LiveFailoverRuntime] = None
+    try:
+        fake_cli = FakeHTTPCarrierClient(
+            FakeHTTPConfig(host="127.0.0.1", port=fake_srv.bound_port, spoof_host="cdn.aparat.com"),
+            kp.public_bytes,
+        )
+        hy2_cli = Hysteria2CarrierClient(
+            Hysteria2Config(
+                host="127.0.0.1",
+                port=hy2_srv.bound_port,
+                obfs_mode="gecko",
+                simulated_loss_rate=max(0.0, min(0.35, float(simulated_loss_rate))),
+                up_mbps=50,
+                down_mbps=100,
+            ),
+            kp.public_bytes,
+        )
+        awg_cli = AmneziaWGv2CarrierClient(
+            AmneziaWGv2Config(host="127.0.0.1", port=awg_srv.bound_port, profile=awg_prof),
+            kp.public_bytes,
+        )
+
+        fake_sess = await fake_cli.connect()
+        hy2_sess = await hy2_cli.connect()
+        awg_sess = await awg_cli.connect()
+
+        runtime = LiveFailoverRuntime(
+            sessions=[("fakehttp", fake_sess), ("hysteria2", hy2_sess), ("amneziawg-v2", awg_sess)],
+            config=FailoverDaemonConfig(
+                policy="failover",
+                failure_threshold=1,
+                cooldown_sec=30.0,
+                hysteresis_min_dwell_sec=0.0,
+                ladder=("fakehttp", "hysteria2", "amneziawg-v2"),
+            ),
+            event_bus=bus,
+        )
+        # Ensure explicit priority order fakehttp -> hysteria2 -> amneziawg-v2 for this 3-tier drill
+        runtime.daemon.circuits["fakehttp"].priority = 100
+        runtime.daemon.circuits["hysteria2"].priority = 90
+        runtime.daemon.circuits["amneziawg-v2"].priority = 80
+        runtime.daemon.active_carrier = "fakehttp"
+
+        # Tier 1: FakeHTTP primary
+        tier1_carrier = runtime.active_carrier
+        p1 = (b"KDN-V220-T1-FAKEHTTP-" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s1 = await runtime.open_stream("subsys:echo", timeout=5.0)
+        await s1.write(p1)
+        e1 = await asyncio.wait_for(s1.readexactly(len(p1)), timeout=8.0)
+        await s1.close()
+        tier1_ok = e1 == p1
+
+        # Tier 2: Cut FakeHTTP -> auto-failover to Hysteria 2 (Gecko + Brutal CC under loss)
+        await fake_sess.close()
+        runtime.inject_fault(
+            "fakehttp",
+            reason="tcp_nat_reassembly_6pkt_cut",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier2_carrier = runtime.active_carrier
+        p2 = (b"KDN-V220-T2-HYSTERIA-" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s2 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s2.write(p2)
+        e2 = await asyncio.wait_for(s2.readexactly(len(p2)), timeout=10.0)
+        await s2.close()
+        tier2_ok = e2 == p2
+
+        # Tier 3: Cut Hysteria 2 -> auto-failover to AmneziaWG 2.0 (CPS quic_initial)
+        await hy2_sess.close()
+        runtime.inject_fault(
+            "hysteria2",
+            reason="udp_port_range_blocked",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier3_carrier = runtime.active_carrier
+        p3 = (b"KDN-V220-T3-AWG2-CPS-" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s3 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s3.write(p3)
+        e3 = await asyncio.wait_for(s3.readexactly(len(p3)), timeout=10.0)
+        await s3.close()
+        tier3_ok = e3 == p3
+
+        snap = runtime.snapshot()
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+        passed = bool(
+            tier1_ok
+            and tier2_ok
+            and tier3_ok
+            and tier1_carrier == "fakehttp"
+            and tier2_carrier == "hysteria2"
+            and tier3_carrier == "amneziawg-v2"
+            and snap["switch_count"] >= 2
+        )
+        return {
+            "passed": passed,
+            "elapsed_ms": elapsed_ms,
+            "payload_bytes": payload_bytes,
+            "simulated_loss_rate": simulated_loss_rate,
+            "tier1_carrier": tier1_carrier,
+            "tier2_carrier": tier2_carrier,
+            "tier3_carrier": tier3_carrier,
+            "tier1_fakehttp_ok": tier1_ok,
+            "tier2_hysteria2_gecko_brutal_ok": tier2_ok,
+            "tier3_amneziawg_v2_cps_ok": tier3_ok,
+            "switch_count": snap["switch_count"],
+            "events_published": bus.published_count,
+            "events": snap["recent_events"],
+            "cli_hint": (
+                "kdn udp-failover-test --payload-bytes 1024 --loss-rate 0.15 "
+                "&& kdn hy2 --mode synth --obfs gecko && kdn awg2 --mode synth --version awg-3.1"
+            ),
+        }
+    finally:
+        if runtime is not None:
+            await runtime.stop(close_sessions=True)
+        await fake_srv.stop()
+        await hy2_srv.stop()
+        await awg_srv.stop()

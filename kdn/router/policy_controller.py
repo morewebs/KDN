@@ -56,6 +56,7 @@ POLICY_SCENARIOS: Tuple[str, ...] = (
     "irancell-nov2026-escalation",
     "ooni-asn-drift-sync",
     "flap-resistance-recovery",
+    "cellular-loss-udp-escalation",
 )
 
 # Candidate evasion + carrier tactics scored dynamically by the closed-loop tuner
@@ -92,6 +93,34 @@ EVASION_CANDIDATES: List[Dict[str, Any]] = [
         "base_score": 86.0,
         "resists_tls_frag_block": True,
         "resists_packet_throttle": True,
+        "survives_nin_blackout": True,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "hysteria2-gecko-brutal",
+        "carrier": "hysteria2",
+        "evasion": "gecko-salamander-brutal",
+        "mimicry": "voip_webrtc_media",
+        "base_score": 85.5,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "resists_high_udp_loss": True,
+        "resists_tcp_nat_reassembly": True,
+        "survives_nin_blackout": False,
+        "survives_dns_only": False,
+        "survives_rf_blackout": False,
+    },
+    {
+        "id": "amneziawg-v2-cps-udp",
+        "carrier": "amneziawg-v2",
+        "evasion": "awg2-cps-quic-padding",
+        "mimicry": "voip_webrtc_media",
+        "base_score": 85.0,
+        "resists_tls_frag_block": True,
+        "resists_packet_throttle": True,
+        "resists_high_udp_loss": True,
+        "resists_tcp_nat_reassembly": True,
         "survives_nin_blackout": True,
         "survives_dns_only": False,
         "survives_rf_blackout": False,
@@ -218,6 +247,8 @@ class ActivePolicyState:
             "packet_count_throttle": False,
             "dns_txt_blocked": False,
             "dns_sinkhole_detected": False,
+            "high_udp_loss": False,
+            "tcp_nat_reassembly": False,
         }
     )
     policy_version: int = 1
@@ -293,6 +324,14 @@ def build_platform_reconfig_hooks(state: ActivePolicyState) -> Dict[str, List[st
             f"kdn up --carrier dns --dns-record-type {state.dns_record_type} "
             f"--dns-resolver {primary_resolver}:53 --auto-failover"
         )
+    elif state.primary_carrier == "hysteria2":
+        linux_cmds[1] = f"kdn hy2 --mode synth --obfs gecko --sni {state.sni_candidate} --target-os linux"
+        windows_cmds[0] = f"kdn hy2 --mode synth --obfs gecko --sni {state.sni_candidate} --target-os windows"
+        android_cmds[0] = f"su -c 'kdn hy2 --mode synth --obfs gecko --sni {state.sni_candidate} --target-os android-root'"
+    elif state.primary_carrier == "amneziawg-v2":
+        linux_cmds[1] = "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os linux"
+        windows_cmds[0] = "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os windows"
+        android_cmds[0] = "su -c 'kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial --target-os android-root'"
     return {
         "windows": windows_cmds,
         "linux": linux_cmds,
@@ -334,6 +373,20 @@ def score_evasion_candidates(
         if constraints.get("dns_txt_blocked") and cand["id"] == "dns-txt-vaydns-101b":
             score -= 50.0
             penalties.append("dns_txt_blocked")
+
+        if constraints.get("high_udp_loss"):
+            if cand.get("resists_high_udp_loss"):
+                score += 12.0 if cand["carrier"] == "hysteria2" else 8.0
+            else:
+                score -= 22.0
+                penalties.append("high_udp_loss")
+
+        if constraints.get("tcp_nat_reassembly"):
+            if cand.get("resists_tcp_nat_reassembly"):
+                score += 10.0
+            elif cand["carrier"] in ("splithttp", "fakehttp"):
+                score -= 35.0
+                penalties.append("tcp_nat_reassembly")
 
         if regime == "NIN_INTRANET_ONLY" and not cand["survives_nin_blackout"]:
             score -= 65.0
@@ -606,6 +659,22 @@ class AutonomousPolicyController:
             action = "ESCALATE"
             self.state.regime = "TOTAL_RF_BLACKOUT"
             reason = "Total WAN/RF blackout detected; escalating to off-grid KDN-Mesh + DTN spool."
+        elif stype == "high_udp_loss":
+            self.state.active_constraints["high_udp_loss"] = True
+            reason = (
+                "Detected severe cellular UDP packet loss / TIC AS12880 throttling (15-40%); "
+                "promoting Hysteria 2 (Gecko + Brutal loss-compensated CC) and AmneziaWG 2.0/3.1."
+            )
+        elif stype == "tcp_nat_reassembly":
+            self.state.active_constraints["tcp_nat_reassembly"] = True
+            self.state.active_constraints["tls_frag_blocked"] = True
+            for bad_id in ("tls-record-split-splithttp", "wrong-seq-firefox-fakehttp"):
+                if bad_id not in self.state.quarantined_strategies:
+                    self.state.quarantined_strategies.append(bad_id)
+            reason = (
+                "Detected full-reassembly NAT with strict TCP checksum/SEQ validation; "
+                "quarantining TCP desync carriers and pivoting to obfuscated UDP (Hysteria 2 / AmneziaWG 2.0)."
+            )
         elif stype == "carrier_rst_storm":
             bad_carrier = signal.carrier or self.state.primary_carrier
             for cand in EVASION_CANDIDATES:
@@ -753,6 +822,15 @@ def run_policy_autotuner_scenario(
         step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 15.0))
         # Now past 30s cooldown with 4th clean signal -> rolls back to SNI_DPI_FILTERED
         step_results.append(ctrl.evaluate_signal(CensorshipSignal("recovery_clean", asn="AS58224"), now_ts=base_ts + 45.0))
+
+    elif scenario == "cellular-loss-udp-escalation":
+        signals = [
+            (0.0, CensorshipSignal("tcp_nat_reassembly", source="dpi_classifier", asn="AS197207")),
+            (8.0, CensorshipSignal("high_udp_loss", source="loss_watchdog", asn="AS197207", details={"loss_rate": 0.25})),
+            (20.0, CensorshipSignal("carrier_rst_storm", source="runtime_watchdog", asn="AS197207", carrier="hysteria2")),
+        ]
+        for offset, sig in signals:
+            step_results.append(ctrl.evaluate_signal(sig, now_ts=base_ts + offset))
 
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
     return {

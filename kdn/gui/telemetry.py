@@ -43,6 +43,10 @@ from kdn.router.live_runtime import (
     run_live_dns_striping_failover_test,
     run_live_failover_loopback_test,
 )
+from kdn.router.policy_controller import (
+    run_live_policy_autotuner_test,
+    run_policy_autotuner_scenario,
+)
 from kdn.probe import (
     ALL_BENCH_CARRIERS,
     AdaptiveDNSBenchmarker,
@@ -789,6 +793,42 @@ async def run_ooni_ingest_route(req: Optional[OONIIngestRequest] = None) -> JSON
             "scenario": out.get("scenario"),
             "asns_analyzed": out.get("asns_analyzed", 0),
             "escalating_asns": out.get("escalating_asns", []),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+
+class PolicyAutotuneRequest(BaseModel):
+    mode: str = "live_test"  # "live_test" | "scenario"
+    scenario: str = "irancell-nov2026-escalation"
+    target_os: str = "linux"
+    payload_bytes: int = Field(default=512, ge=64, le=8192)
+
+
+@telemetry_router.post("/runtime/policy-autotune")
+async def run_policy_autotune_route(req: Optional[PolicyAutotuneRequest] = None) -> JSONResponse:
+    """Execute v2.11.0 Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller."""
+    params = req or PolicyAutotuneRequest()
+    if params.mode == "scenario":
+        out = run_policy_autotuner_scenario(
+            scenario=params.scenario,
+            target_os=params.target_os,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_live_policy_autotuner_test(
+            payload_bytes=params.payload_bytes,
+            event_bus=failover_event_bus,
+        )
+    telemetry_recorder.record(
+        "policy_autotune",
+        {
+            "passed": out.get("passed", False),
+            "mode": params.mode,
+            "final_carrier": out.get("final_carrier") or (out.get("snapshot", {}).get("state", {}).get("primary_carrier")),
+            "transitions_count": len(out.get("transitions") or []),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

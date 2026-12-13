@@ -624,3 +624,21 @@ class AutonomousBlackoutAgent:
         if asn_filter is not None:
             args["asn_filter"] = asn_filter
         return await self._call_mcp_tool("kdn_ooni_ingest", args)
+
+    async def autotune_evasion_policy(
+        self,
+        action: str = "live_test",
+        scenario: str = "irancell-nov2026-escalation",
+        target_os: str = "linux",
+        payload_bytes: int = 512,
+    ) -> Dict[str, Any]:
+        """Run the v2.11.0 Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_policy_autotune",
+            {
+                "action": action,
+                "scenario": scenario,
+                "target_os": target_os,
+                "payload_bytes": payload_bytes,
+            },
+        )

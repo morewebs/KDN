@@ -1,4 +1,9 @@
-from .bonder import MultiRouteBonder, RouteEntry
+from .bonder import (
+    MultiRouteBonder,
+    RouteEntry,
+    StripedTransferResult,
+    run_live_bonded_striping_test,
+)
 from .failover_daemon import (
     CARRIER_DEFAULTS,
     DEFAULT_FAILOVER_LADDER,
@@ -23,6 +28,8 @@ from .live_runtime import (
 __all__ = [
     "MultiRouteBonder",
     "RouteEntry",
+    "StripedTransferResult",
+    "run_live_bonded_striping_test",
     "CircuitState",
     "DEFAULT_FAILOVER_LADDER",
     "CARRIER_DEFAULTS",

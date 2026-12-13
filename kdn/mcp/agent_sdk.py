@@ -927,3 +927,30 @@ class AutonomousBlackoutAgent:
                 "target_os": target_os,
             },
         )
+
+    async def run_encrypted_dns_race(
+        self,
+        *,
+        mode: str = "live_test",
+        scenario: str = "russia-aug2026-doh-dot-block",
+        domain: str = "blocked-news.org",
+        public_name: str = "cloudflare-ech.com",
+        verify_splithttp: bool = True,
+        payload_bytes: int = 512,
+        target_os: str = "linux",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.23.0 Multi-Provider Encrypted DNS Racer (DoH/DoT/DoQ/Chinvat) & ECH Type 65 failover via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_encrypted_dns_race",
+            {
+                "mode": mode,
+                "scenario": scenario,
+                "domain": domain,
+                "public_name": public_name,
+                "verify_splithttp": verify_splithttp,
+                "payload_bytes": payload_bytes,
+                "target_os": target_os,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )

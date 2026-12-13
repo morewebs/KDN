@@ -728,6 +728,34 @@ class AutonomousPolicyController:
                 "Active DPI/TSPU dropped TLS ClientHello carrying ECH extension 0xfe0d; "
                 "quarantining ECH and pivoting to non-ECH obfuscated transport."
             )
+        elif stype == "encrypted_dns_raced":
+            ech_rescued = bool(signal.details.get("ech_rescued"))
+            winner_id = str(signal.details.get("winner_provider_id") or "")
+            winner_proto = str(signal.details.get("winner_protocol") or "")
+            surviving = list(signal.details.get("surviving_protocols") or [])
+            if ech_rescued and winner_id:
+                self.state.active_constraints["ech_doh_bootstrapped"] = True
+                self.state.active_constraints["ech_extension_blocked_tspu"] = False
+                self.state.active_constraints["encrypted_dns_blocked"] = False
+                pub = str(signal.details.get("public_name") or "").strip()
+                if pub:
+                    self.state.sni_candidate = pub
+                for qid in ("ech-doh-splithttp", "ech-rfc9849-doh-type65"):
+                    if qid in self.state.quarantined_strategies:
+                        self.state.quarantined_strategies.remove(qid)
+                reason = (
+                    f"Encrypted DNS racer rescued Type 65 ECHConfigList via {winner_id} ({winner_proto}); "
+                    f"promoting ECH-wrapped SplitHTTP with surviving protocols {surviving}."
+                )
+            else:
+                self.state.active_constraints["ech_doh_bootstrapped"] = False
+                self.state.active_constraints["encrypted_dns_blocked"] = True
+                self.state.active_constraints["dns_sinkhole_detected"] = True
+                self.state.dns_record_type = "AAAA"
+                reason = (
+                    "All tested encrypted DNS providers (DoH/DoT/DoQ) failed or stripped Type 65; "
+                    "pivoting to VayDNS AAAA / Chinvat domestic relay fallback."
+                )
         elif stype == "carrier_rst_storm":
             bad_carrier = signal.carrier or self.state.primary_carrier
             for cand in EVASION_CANDIDATES:

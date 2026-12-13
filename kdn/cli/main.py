@@ -1915,5 +1915,52 @@ def cmd_awg2(
     )
     _emit(out, ctx.obj["json"], title=f"KDN AmneziaWG {awg_version} Live UDP Loopback ({cps_preset})")
 
+
+@cli.command("udp-failover-test")
+@click.option(
+    "--mode",
+    type=click.Choice(["live_test", "policy_drill", "failover_drill"]),
+    default="live_test",
+    show_default=True,
+)
+@click.option("--payload-bytes", type=int, default=1024, show_default=True)
+@click.option("--loss-rate", type=float, default=0.15, show_default=True)
+@click.option(
+    "--target-os",
+    type=click.Choice(["windows", "linux", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_udp_failover_test(
+    ctx: click.Context,
+    mode: str,
+    payload_bytes: int,
+    loss_rate: float,
+    target_os: str,
+) -> None:
+    """Run 3-tier FakeHTTP -> Hysteria 2 (Gecko/Brutal) -> AmneziaWG 2.0/3.1 failover verification."""
+    if mode == "policy_drill":
+        from ..router.policy_controller import run_policy_autotuner_scenario
+
+        res = run_policy_autotuner_scenario(
+            scenario="cellular-loss-udp-escalation", target_os=target_os
+        )
+    elif mode == "failover_drill":
+        from ..router.failover_daemon import run_failover_drill
+
+        res = run_failover_drill(scenario="high-loss-cellular-blackout")
+    else:
+        from ..router.live_runtime import run_live_udp_obfs_failover_test
+
+        res = asyncio.run(
+            run_live_udp_obfs_failover_test(
+                payload_bytes=payload_bytes,
+                simulated_loss_rate=loss_rate,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN UDP Obfs Failover ({mode})")
+
+
 if __name__ == "__main__":
     cli()

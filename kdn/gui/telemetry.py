@@ -1680,3 +1680,51 @@ async def api_v2_runtime_leak_audit(payload: Dict[str, Any]) -> JSONResponse:
         },
     )
     return JSONResponse(out)
+
+_recent_split_tunnel_flows: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/runtime/split-tunnel")
+async def api_v2_runtime_split_tunnel(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.26.0: Compile Per-App Split-Tunnel Rules & Run Real-Time Flow Inspector."""
+    from kdn.router.split_tunnel import (
+        run_live_split_tunnel_test,
+        run_split_tunnel_compile_only,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    scenario = str(payload.get("scenario", "iran-nin-banking-direct"))
+    target_os = payload.get("target_os")
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "compile":
+        out = run_split_tunnel_compile_only(scenario=scenario, target_os=target_os)
+    else:
+        out = await run_live_split_tunnel_test(
+            scenario=scenario,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        flows = out.get("flows") or []
+        _recent_split_tunnel_flows.extend(flows)
+        del _recent_split_tunnel_flows[:-256]
+
+    telemetry_recorder.record(
+        "split_tunnel",
+        {
+            "mode": mode,
+            "scenario": scenario,
+            "target_os": out.get("target_os"),
+            "passed": out.get("passed", True),
+            "flows_inspected": len(out.get("flows") or []),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/flows")
+async def api_v2_runtime_flows(limit: int = 50) -> JSONResponse:
+    """v2.26.0: Return recent ring-buffered Split-Tunnel Flow Inspector verdicts."""
+    sliced = _recent_split_tunnel_flows[-max(1, min(limit, 256)):]
+    return JSONResponse({"count": len(sliced), "flows": sliced})

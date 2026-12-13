@@ -134,7 +134,14 @@ from .sidecar_supervisor import (
     run_sidecar_supervisor_scenario,
     run_sidecar_supervisor_scenario_async,
 )
-from .splithttp_tls import SplitHTTPCarrierClient, SplitHTTPCarrierServer, SplitHTTPConfig
+from .splithttp_tls import (
+    ECH_ACK_LINE,
+    TLS_ALERT_DECRYPT_ERROR,
+    SplitHTTPCarrierClient,
+    SplitHTTPCarrierServer,
+    SplitHTTPConfig,
+    run_live_ech_splithttp_test,
+)
 from .stego_icmp import (
     ICMP_ECHO_REPLY,
     ICMP_ECHO_REQUEST,
@@ -279,7 +286,10 @@ __all__ = [
     "run_sidecar_supervisor_scenario_async",
     "SplitHTTPCarrierClient",
     "SplitHTTPCarrierServer",
+    "ECH_ACK_LINE",
+    "TLS_ALERT_DECRYPT_ERROR",
     "SplitHTTPConfig",
+    "run_live_ech_splithttp_test",
     "ICMP_ECHO_REPLY",
     "ICMP_ECHO_REQUEST",
     "StegoDatagramCarrierClient",

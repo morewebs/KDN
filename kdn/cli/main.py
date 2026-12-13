@@ -1748,6 +1748,98 @@ def cmd_cdn_scan(
     _emit(out, ctx.obj["json"], title=f"KDN Multi-CDN Edge Scan ({scenario})")
 
 
+@cli.command("hy2")
+@click.option(
+    "--mode",
+    type=click.Choice(["live_test", "synth", "validate"]),
+    default="live_test",
+    show_default=True,
+)
+@click.option(
+    "--obfs",
+    "obfs_mode",
+    type=click.Choice(["none", "salamander", "gecko"]),
+    default="gecko",
+    show_default=True,
+)
+@click.option("--host", "server_host", default="203.0.113.42", show_default=True)
+@click.option("--port", "server_port", default=443, type=int, show_default=True)
+@click.option("--sni", default="cdn.aparat.com", show_default=True)
+@click.option("--up-mbps", default=50, type=int, show_default=True)
+@click.option("--down-mbps", default=100, type=int, show_default=True)
+@click.option("--mport", "port_hopping_spec", default="20000-25000", show_default=True)
+@click.option("--loss-rate", "simulated_loss_rate", default=0.0, type=float, show_default=True)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["windows", "linux", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.option("--bytes", "payload_bytes", default=2048, type=int, show_default=True)
+@click.option("--seed", default=None)
+@click.pass_context
+def cmd_hy2(
+    ctx: click.Context,
+    mode: str,
+    obfs_mode: str,
+    server_host: str,
+    server_port: int,
+    sni: str,
+    up_mbps: int,
+    down_mbps: int,
+    port_hopping_spec: str,
+    simulated_loss_rate: float,
+    target_os: str,
+    payload_bytes: int,
+    seed: Optional[str],
+) -> None:
+    """Hysteria 2 (Salamander/Gecko, HTTP/3 233 HyOK, Brutal CC & port hopping) live test or config synthesizer."""
+    from ..carriers.hysteria2 import (
+        Hysteria2Config,
+        run_live_hysteria2_test,
+        synthesize_hysteria2_bundle,
+        validate_hysteria2_config,
+    )
+
+    if mode == "synth":
+        res = synthesize_hysteria2_bundle(
+            server_host=server_host,
+            server_port=server_port,
+            sni=sni,
+            obfs_mode=obfs_mode,
+            up_mbps=up_mbps,
+            down_mbps=down_mbps,
+            port_hopping_spec=port_hopping_spec,
+            target_os=target_os,
+            seed=seed,
+        )
+    elif mode == "validate":
+        cfg = Hysteria2Config(
+            host=server_host,
+            port=server_port,
+            sni=sni,
+            obfs_mode=obfs_mode,
+            up_mbps=up_mbps,
+            down_mbps=down_mbps,
+            port_hopping_spec=port_hopping_spec,
+        )
+        res = {"config": cfg.to_dict(), "validation": validate_hysteria2_config(cfg)}
+    else:
+        res = asyncio.run(
+            run_live_hysteria2_test(
+                obfs_mode=obfs_mode,
+                payload_bytes=payload_bytes,
+                simulated_loss_rate=simulated_loss_rate,
+                up_mbps=up_mbps,
+                down_mbps=down_mbps,
+                target_os=target_os,
+                seed=seed or "kdn-v219-hy2",
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN-Hysteria2 ({mode} / {obfs_mode})")
+
+
 @cli.command("awg2")
 @click.option(
     "--mode",

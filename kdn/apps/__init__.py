@@ -13,6 +13,19 @@ from .dns_proxy import (
     run_live_dns_proxy_verification,
     synthesize_dns_proxy_platform_configs,
 )
+from .tun_leak_audit import (
+    LEAK_AUDIT_SCENARIOS,
+    TUN_LEAK_AUDIT_SCHEMA_VERSION,
+    LeakVectorProbeResult,
+    TUNBridgeConfig,
+    TransparentFakeIPBridge,
+    build_stun_binding_request,
+    compute_immunity_score,
+    is_stun_packet,
+    run_live_tun_leak_audit,
+    run_tun_leak_audit_scenario,
+    synthesize_tun_leak_remediation,
+)
 
 __all__ = [
     "DNS_PROXY_SCENARIOS",
@@ -25,10 +38,21 @@ __all__ = [
     "KDNExitDispatcher",
     "KDNSFTPClient",
     "KDNSSHClient",
+    "LEAK_AUDIT_SCENARIOS",
+    "LeakVectorProbeResult",
     "SOCKS5ProxyServer",
     "SplitHorizonRouter",
+    "TUNBridgeConfig",
+    "TUN_LEAK_AUDIT_SCHEMA_VERSION",
+    "TransparentFakeIPBridge",
     "UpstreamEndpoint",
+    "build_stun_binding_request",
+    "compute_immunity_score",
+    "is_stun_packet",
     "run_dns_proxy_scenario",
     "run_live_dns_proxy_verification",
+    "run_live_tun_leak_audit",
+    "run_tun_leak_audit_scenario",
     "synthesize_dns_proxy_platform_configs",
+    "synthesize_tun_leak_remediation",
 ]

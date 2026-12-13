@@ -795,6 +795,21 @@ class AutonomousPolicyController:
                 if cand["carrier"] == bad_carrier and cand["id"] not in self.state.quarantined_strategies:
                     self.state.quarantined_strategies.append(cand["id"])
             reason = f"DPI RST storm on carrier '{bad_carrier}'; quarantined and rotating to highest-scoring survivor."
+        elif stype == "split_tunnel_policy_update":
+            prof = str(signal.details.get("profile_name", "iran-nin-banking-direct"))
+            self.state.active_constraints["split_tunnel_active"] = True
+            self.state.active_constraints["split_tunnel_profile"] = prof
+            self.state.active_constraints["direct_app_count"] = int(signal.details.get("direct_app_count", 0))
+            self.state.active_constraints["tunnel_app_count"] = int(signal.details.get("tunnel_app_count", 0))
+            self.state.active_constraints["block_app_count"] = int(signal.details.get("block_app_count", 0))
+            if signal.details.get("block_quic_udp443"):
+                self.state.active_constraints["block_quic_udp443"] = True
+            reason = (
+                f"Per-App Split-Tunnel policy '{prof}' compiled "
+                f"({self.state.active_constraints['direct_app_count']} direct, "
+                f"{self.state.active_constraints['tunnel_app_count']} tunnel, "
+                f"{self.state.active_constraints['block_app_count']} blocked)."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

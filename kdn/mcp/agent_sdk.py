@@ -1003,3 +1003,21 @@ class AutonomousBlackoutAgent:
                 "feed_policy_controller": feed_policy_controller,
             },
         )
+
+    async def run_split_tunnel(
+        self,
+        *,
+        mode: str = "live_test",
+        scenario: str = "iran-nin-banking-direct",
+        target_os: Optional[str] = None,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.26.0 Live Per-App Split-Tunnel Rule Compiler & Real-Time Flow Inspector via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "scenario": scenario,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if target_os is not None:
+            args["target_os"] = target_os
+        return await self._call_mcp_tool("kdn_split_tunnel", args)

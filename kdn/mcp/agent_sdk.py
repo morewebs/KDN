@@ -498,3 +498,14 @@ class AutonomousBlackoutAgent:
             "kdn_live_dns_striping_failover",
             {"payload_bytes": payload_bytes},
         )
+
+    async def verify_dtn_mesh_sync(
+        self,
+        bundle_count: int = 2,
+        payload_bytes: int = 192,
+    ) -> Dict[str, Any]:
+        """Run live 3-node offline DTN spool gossip sync + FakeHTTP egress drain verification via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_live_dtn_mesh_sync",
+            {"bundle_count": bundle_count, "payload_bytes": payload_bytes},
+        )

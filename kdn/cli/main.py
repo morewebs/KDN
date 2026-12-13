@@ -961,5 +961,29 @@ def cmd_dns_failover_test(ctx: click.Context, payload_bytes: int) -> None:
     _emit(out, ctx.obj["json"], title="KDN Live DNS Striping & Chinvat Failover Verification")
 
 
+@cli.command("dtn-sync-test")
+@click.option("--bundles", default=2, type=int, help="Number of encrypted DTN bundles to spool and sync.")
+@click.option("--payload-bytes", default=192, type=int, help="Plaintext payload size per bundle in bytes.")
+@click.option("--spool-dir", default=None, type=str, help="Optional directory to persist DTN spool files.")
+@click.pass_context
+def cmd_dtn_sync_test(
+    ctx: click.Context,
+    bundles: int,
+    payload_bytes: int,
+    spool_dir: Optional[str],
+) -> None:
+    """Run live 3-node offline DTN store-and-forward gossip sync + FakeHTTP egress drain test."""
+    from ..carriers.dtn_spool import run_live_dtn_mesh_sync_test
+
+    out = asyncio.run(
+        run_live_dtn_mesh_sync_test(
+            bundle_count=bundles,
+            payload_bytes=payload_bytes,
+            spool_dir=spool_dir,
+        )
+    )
+    _emit(out, ctx.obj["json"], title="KDN Offline DTN Spool & Mesh Gossip Sync Verification")
+
+
 if __name__ == "__main__":
     cli()

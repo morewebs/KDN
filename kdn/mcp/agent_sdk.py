@@ -882,3 +882,27 @@ class AutonomousBlackoutAgent:
                 "target_os": target_os,
             },
         )
+
+    async def run_ech_bootstrap(
+        self,
+        *,
+        mode: str = "live_test",
+        inner_sni: str = "blocked-news.org",
+        public_name: str = "cloudflare-ech.com",
+        doh_endpoint: str = "https://1.1.1.1/dns-query",
+        scenario: str = "iran-dns-type65-stripped",
+        target_os: str = "linux",
+        seed: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run the v2.21.0 RFC 9849 ECH + DNS Type 65 / DoH bootstrap engine via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "inner_sni": inner_sni,
+            "public_name": public_name,
+            "doh_endpoint": doh_endpoint,
+            "scenario": scenario,
+            "target_os": target_os,
+        }
+        if seed is not None:
+            payload["seed"] = seed
+        return await self._call_mcp_tool("kdn_ech_bootstrap", payload)

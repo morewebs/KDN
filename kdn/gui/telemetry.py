@@ -1380,3 +1380,49 @@ async def run_udp_obfs_failover_route(payload: Optional[Dict[str, Any]] = None) 
         },
     )
     return JSONResponse(out)
+
+
+@telemetry_router.post("/evasion/ech-bootstrap")
+async def run_ech_bootstrap_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """Run v2.21.0 RFC 9849 ECH + DNS Type 65 HTTPS RR + RFC 8484 DoH bootstrap engine."""
+    from kdn.evasion.ech_bootstrap import (
+        classify_ech_censorship_scenario,
+        run_live_ech_bootstrap_test,
+        synthesize_ech_bundle,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "live_test"))
+    inner_sni = str(body.get("inner_sni", "blocked-news.org"))
+    public_name = str(body.get("public_name", "cloudflare-ech.com"))
+    target_os = str(body.get("target_os", "linux"))
+    if mode == "synth":
+        out = synthesize_ech_bundle(
+            public_name=public_name,
+            inner_sni=inner_sni,
+            doh_endpoint=str(body.get("doh_endpoint", "https://1.1.1.1/dns-query")),
+            target_os=target_os,
+            seed=body.get("seed"),
+        )
+    elif mode == "scenario":
+        out = classify_ech_censorship_scenario(
+            scenario=str(body.get("scenario", "iran-dns-type65-stripped")),
+            target_os=target_os,
+            inner_sni=inner_sni,
+            public_name=public_name,
+        )
+    else:
+        out = await run_live_ech_bootstrap_test(
+            inner_sni=inner_sni,
+            public_name=public_name,
+            event_bus=failover_event_bus,
+        )
+    telemetry_recorder.record(
+        "ech_bootstrap",
+        {
+            "mode": mode,
+            "passed": out.get("passed", True),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

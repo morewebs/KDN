@@ -980,3 +980,26 @@ class AutonomousBlackoutAgent:
                 "feed_policy_controller": feed_policy_controller,
             },
         )
+
+    async def run_tun_leak_audit(
+        self,
+        *,
+        mode: str = "live_test",
+        scenario: str = "iran-android-tproxy-hardened",
+        domain: str = "blocked-press.org",
+        target_os: str = "linux",
+        simulate_exposed: bool = False,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.25.0 Live TUN-to-FakeIP Bridge & Multi-Vector Leak Self-Audit via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_tun_leak_audit",
+            {
+                "mode": mode,
+                "scenario": scenario,
+                "domain": domain,
+                "target_os": target_os,
+                "simulate_exposed": simulate_exposed,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )

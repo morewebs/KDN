@@ -769,6 +769,26 @@ class AutonomousPolicyController:
                 f"Local Stub DNS Proxy blocked ISP sinkhole response ({', '.join(sinkholes) or 'sinkhole'}) "
                 f"for '{signal.details.get('domain', 'unknown')}'; FakeIP zero-leak shield & encrypted upstream failover active."
             )
+        elif stype == "leak_audit_exposure":
+            leaked = list(signal.details.get("leaked_vectors", []))
+            score = float(signal.details.get("immunity_score", 0.0))
+            self.state.active_constraints["strict_kill_switch"] = True
+            self.state.active_constraints["fakeip_shield_active"] = True
+            self.state.active_constraints["leaked_vectors"] = leaked
+            self.state.active_constraints["last_leak_immunity_score"] = score
+            if "quic_udp443_bypass" in leaked:
+                self.state.active_constraints["block_quic_udp443"] = True
+            if "android_private_dns_dot853" in leaked:
+                self.state.active_constraints["block_dot_853"] = True
+            if "ipv6_dualstack_rdnss" in leaked:
+                self.state.active_constraints["block_ipv6_leaks"] = True
+            if "webrtc_stun_ip_leak" in leaked:
+                self.state.active_constraints["block_webrtc_stun"] = True
+            reason = (
+                f"TUN/FakeIP Leak Audit detected {len(leaked)} exposed vector(s) "
+                f"(immunity={score}/100: {', '.join(leaked) or 'none'}); "
+                f"enforcing strict kill-switch and FakeIP zero-leak isolation."
+            )
         elif stype == "carrier_rst_storm":
             bad_carrier = signal.carrier or self.state.primary_carrier
             for cand in EVASION_CANDIDATES:

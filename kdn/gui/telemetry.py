@@ -1619,3 +1619,64 @@ async def api_v2_runtime_dns_proxy(payload: Dict[str, Any]) -> JSONResponse:
         },
     )
     return JSONResponse(out)
+
+@telemetry_router.post("/runtime/leak-audit")
+async def api_v2_runtime_leak_audit(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.25.0: Run Live TUN-to-FakeIP Bridge & Multi-Vector Leak Self-Audit."""
+    from kdn.apps.tun_leak_audit import (
+        run_live_tun_leak_audit,
+        run_tun_leak_audit_scenario,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    scenario = str(payload.get("scenario", "iran-android-tproxy-hardened"))
+    domain = str(payload.get("domain", "blocked-press.org"))
+    target_os = str(payload.get("target_os", "linux"))
+    simulate_exposed = bool(payload.get("simulate_exposed", False))
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "scenario":
+        out = run_tun_leak_audit_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+        )
+    elif mode == "combined":
+        live_res = await run_live_tun_leak_audit(
+            domain=domain,
+            target_os=target_os,
+            simulate_exposed=simulate_exposed,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        scen_res = run_tun_leak_audit_scenario(
+            scenario=scenario,
+            domain=domain,
+            target_os=target_os,
+        )
+        out = {
+            "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+            "mode": "combined",
+            "live_audit": live_res,
+            "scenario_audit": scen_res,
+        }
+    else:
+        out = await run_live_tun_leak_audit(
+            domain=domain,
+            target_os=target_os,
+            simulate_exposed=simulate_exposed,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    telemetry_recorder.record(
+        "tun_leak_audit",
+        {
+            "mode": mode,
+            "scenario": scenario,
+            "target_os": target_os,
+            "passed": out.get("passed", True),
+            "immunity_score": out.get("summary", {}).get("immunity_score"),
+        },
+    )
+    return JSONResponse(out)

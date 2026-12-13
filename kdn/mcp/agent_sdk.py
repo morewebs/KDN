@@ -717,3 +717,29 @@ class AutonomousBlackoutAgent:
         if serial:
             payload["serial"] = serial
         return await self._call_mcp_tool("kdn_android_adb_bridge", payload)
+
+    async def dpi_classify(
+        self,
+        mode: str = "scenario",
+        scenario: str = "mci-rst-injection",
+        host: Optional[str] = None,
+        port: int = 443,
+        sni: Optional[str] = None,
+        target_os: str = "linux",
+        asn: str = "AS197207",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.15.0 PCAP-Free Live DPI Signature Fingerprinter & Censorship-Block Classifier via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "scenario": scenario,
+            "port": port,
+            "target_os": target_os,
+            "asn": asn,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if host:
+            payload["host"] = host
+        if sni:
+            payload["sni"] = sni
+        return await self._call_mcp_tool("kdn_dpi_classifier", payload)

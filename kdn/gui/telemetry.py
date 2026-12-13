@@ -38,6 +38,10 @@ from kdn.router.bonder import run_live_bonded_striping_test
 from kdn.evasion.traffic_mimicry import run_live_traffic_mimicry_test
 from kdn.probe.diagnostic_bundle import run_diagnostic_bundle_selftest
 from kdn.probe.ooni_bridge import run_ooni_bridge_selftest
+from kdn.probe.dpi_classifier import (
+    run_dpi_classifier_scenario_async,
+    run_live_dpi_probe_async,
+)
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -1011,6 +1015,57 @@ async def run_android_adb_route(req: Optional[AndroidAdbBridgeRequest] = None) -
             "drift_detected": rv.get("drift_detected", False),
             "post_heal_healthy": rv.get("post_heal_healthy"),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class DPIClassifyRequest(BaseModel):
+    mode: str = "scenario"  # "scenario" | "live_probe"
+    scenario: str = "mci-rst-injection"
+    host: Optional[str] = None
+    port: int = Field(default=443, ge=1, le=65535)
+    sni: Optional[str] = None
+    timeout: float = Field(default=1.5, ge=0.1, le=10.0)
+    target_os: str = "linux"
+    asn: str = "AS197207"
+    feed_policy_controller: bool = True
+
+
+@telemetry_router.post("/probe/dpi-classify")
+async def run_dpi_classify_route(req: Optional[DPIClassifyRequest] = None) -> JSONResponse:
+    """Execute v2.15.0 PCAP-Free Live DPI Signature Fingerprinter & Censorship-Block Classifier."""
+    params = req or DPIClassifyRequest()
+    if params.mode == "live_probe" and params.host:
+        out = await run_live_dpi_probe_async(
+            host=params.host,
+            port=params.port,
+            sni=params.sni,
+            timeout=params.timeout,
+            target_os=params.target_os,
+            asn=params.asn,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    else:
+        out = await run_dpi_classifier_scenario_async(
+            scenario=params.scenario,
+            target_os=params.target_os,
+            asn=params.asn,
+            feed_policy_controller=params.feed_policy_controller,
+            event_bus=failover_event_bus,
+        )
+    verdict = out.get("verdict") or {}
+    telemetry_recorder.record(
+        "dpi_classifier",
+        {
+            "passed": out.get("passed", False),
+            "mode": out.get("mode"),
+            "scenario": params.scenario,
+            "block_class": verdict.get("block_class"),
+            "confidence": verdict.get("confidence"),
+            "recommended_carrier": verdict.get("recommended_carrier"),
+            "recommended_evasion": verdict.get("recommended_evasion"),
         },
     )
     return JSONResponse(out)

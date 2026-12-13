@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.24.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.25.0</span>
       </div>
     </div>
   </header>
@@ -272,6 +272,7 @@
           <button id="runEchSplitHttpBtn" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">ECH SplitHTTP Live</button>
           <button id="runDnsRaceBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">DoH/DoT/DoQ Race</button>
           <button id="runDnsProxyBtn" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-semibold text-white">Stub DNS + FakeIP</button>
+          <button id="runLeakAuditBtn" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">TUN Leak Audit</button>
             <button id="runPolicyAutotuneBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Policy Auto-Tuner</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
@@ -284,7 +285,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.24.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.25.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -304,7 +305,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.24.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.25.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -1517,6 +1518,33 @@ Content-Type: text/plain
           ech_type65_cached_ok: data.ech_type65_cached_ok,
           poisoned_isp_sinkhole_blocked: data.poisoned_isp_sinkhole_blocked,
           rescued_domestic_ips: data.rescued_domestic_ips
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runLeakAuditBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running Live TUN-to-FakeIP Bridge & 6-Vector Leak Self-Audit (UDP:53, DoT:853, IPv6, QUIC:443, WebRTC STUN, Hotspot)...';
+      try {
+        const resp = await fetch('/api/v2/runtime/leak-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'live_test', domain: 'blocked-press.org', target_os: 'linux' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          elapsed_ms: data.elapsed_ms,
+          immunity_score: data.summary?.immunity_score,
+          grade: data.summary?.grade,
+          leaked_vectors: data.summary?.leaked_vectors,
+          fakeip_v4: data.fakeip_v4,
+          fakeip_v6: data.fakeip_v6,
+          socks5_fakeip_reverse_resolved: data.socks5_fakeip_reverse_resolved
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

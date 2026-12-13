@@ -31,6 +31,7 @@ from kdn import __engine_name__, __version__
 from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
+from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
 from kdn.router.live_runtime import (
     FailoverEventBus,
     run_live_dns_striping_failover_test,
@@ -583,6 +584,33 @@ async def run_live_dns_failover_test_route(req: Optional[LiveFailoverTestRequest
             "striped_resolvers_used": out.get("striped_resolvers_used", 0),
             "active_dns_record_type": out.get("active_dns_record_type"),
             "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class DTNSyncTestRequest(BaseModel):
+    bundle_count: int = Field(default=2, ge=1, le=10)
+    payload_bytes: int = Field(default=192, ge=32, le=4096)
+
+
+@telemetry_router.post("/runtime/dtn-sync-test")
+async def run_live_dtn_sync_test_route(req: Optional[DTNSyncTestRequest] = None) -> JSONResponse:
+    """Execute live 3-node offline DTN spool gossip sync + FakeHTTP egress drain test."""
+    params = req or DTNSyncTestRequest()
+    out = await run_live_dtn_mesh_sync_test(
+        bundle_count=params.bundle_count,
+        payload_bytes=params.payload_bytes,
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "live_dtn_mesh_sync",
+        {
+            "passed": out.get("passed", False),
+            "bundle_count": out.get("bundle_count", 0),
+            "drained_count": (out.get("drain_result") or {}).get("drained_count", 0),
+            "tombstone_purged_on_mule": out.get("tombstone_purged_on_mule", False),
             "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )

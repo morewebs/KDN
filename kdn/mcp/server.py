@@ -457,6 +457,22 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_dtn_mesh_sync",
+        "description": (
+            "Run a live 3-node TOTAL_RF_BLACKOUT DTN store-and-forward test: isolated Node A seals "
+            "X25519+ChaCha20-Poly1305 bundles to disk, syncs via TCP anti-entropy gossip through "
+            "zero-trust mule Node B to gateway Node C, opportunistically drains over FakeHTTP to Exit, "
+            "and purges delivered bundles on Node B via tombstone back-sync."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bundle_count": {"type": "integer", "default": 2},
+                "payload_bytes": {"type": "integer", "default": 192},
+            },
+        },
+    },
+    {
         "name": "kdn_self_test_loopback",
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -898,6 +914,14 @@ class KDNMCPServer:
 
             return await run_live_dns_striping_failover_test(
                 payload_bytes=int(args.get("payload_bytes", 256))
+            )
+
+        if name == "kdn_live_dtn_mesh_sync":
+            from ..carriers.dtn_spool import run_live_dtn_mesh_sync_test
+
+            return await run_live_dtn_mesh_sync_test(
+                bundle_count=int(args.get("bundle_count", 2)),
+                payload_bytes=int(args.get("payload_bytes", 192)),
             )
 
         if name == "kdn_self_test_loopback":

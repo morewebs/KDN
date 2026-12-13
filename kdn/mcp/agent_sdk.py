@@ -802,3 +802,30 @@ class AutonomousBlackoutAgent:
         if ports is not None:
             payload["ports"] = ports
         return await self._call_mcp_tool("kdn_cdn_scan", payload)
+
+    async def run_amneziawg_v2(
+        self,
+        mode: str = "live_test",
+        version: str = "awg-2.0",
+        cps_preset: str = "quic_initial",
+        server_host: str = "203.0.113.42",
+        server_port: int = 443,
+        iran_split_tunnel: bool = True,
+        target_os: str = "linux",
+        payload_bytes: int = 2048,
+        seed: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Run the v2.18.0 AmneziaWG 2.0 / 3.1 Obfuscated UDP Carrier & CPS Synthesizer via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "version": version,
+            "cps_preset": cps_preset,
+            "server_host": server_host,
+            "server_port": server_port,
+            "iran_split_tunnel": iran_split_tunnel,
+            "target_os": target_os,
+            "payload_bytes": payload_bytes,
+        }
+        if seed is not None:
+            payload["seed"] = seed
+        return await self._call_mcp_tool("kdn_amneziawg_v2", payload)

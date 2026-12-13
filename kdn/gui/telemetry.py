@@ -31,6 +31,10 @@ from kdn import __engine_name__, __version__
 from kdn.mcp.agent_sdk import AutonomousBlackoutAgent
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
 from kdn.platforms import MagiskModuleConfig, build_magisk_module_files, detect_host_environment
+from kdn.carriers.amneziawg_v2 import (
+    run_live_amneziawg_v2_test,
+    synthesize_awg_v2_bundle,
+)
 from kdn.carriers.dtn_spool import run_live_dtn_mesh_sync_test
 from kdn.carriers.mesh_discovery import run_live_mesh_discovery_test
 from kdn.crypto.bootstrap import run_bootstrap_roundtrip_test
@@ -1196,6 +1200,65 @@ async def run_cdn_scan_route(req: Optional[CDNScanRequest] = None) -> JSONRespon
             "cloudflare_throttled": rep.get("cloudflare_throttled", False),
             "recommended_provider": rep.get("recommended_provider"),
             "elapsed_ms": rep.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+class AmneziaWGv2Request(BaseModel):
+    mode: str = "live_test"  # "live_test" | "synth"
+    version: str = "awg-2.0"
+    cps_preset: str = "quic_initial"
+    server_host: str = "203.0.113.42"
+    server_port: int = Field(default=443, ge=1, le=65535)
+    iran_split_tunnel: bool = True
+    target_os: str = "linux"
+    payload_bytes: int = Field(default=2048, ge=128, le=16384)
+    seed: Optional[str] = None
+
+
+@telemetry_router.post("/runtime/amneziawg-v2")
+async def run_amneziawg_v2_route(req: Optional[AmneziaWGv2Request] = None) -> JSONResponse:
+    """Execute v2.18.0 AmneziaWG 2.0 / 3.1 Obfuscated UDP Carrier & CPS Signature Synthesizer."""
+    params = req or AmneziaWGv2Request()
+    if params.mode == "synth":
+        out = synthesize_awg_v2_bundle(
+            version=params.version,
+            cps_preset=params.cps_preset,
+            server_host=params.server_host,
+            server_port=params.server_port,
+            iran_split_tunnel=params.iran_split_tunnel,
+            target_os=params.target_os,
+            seed=params.seed,
+        )
+        telemetry_recorder.record(
+            "amneziawg_v2",
+            {
+                "mode": "synth",
+                "version": out.get("version"),
+                "cps_preset": out.get("cps_preset"),
+                "valid": (out.get("validation") or {}).get("valid", False),
+            },
+        )
+        return JSONResponse(out)
+
+    out = await run_live_amneziawg_v2_test(
+        version=params.version,
+        cps_preset=params.cps_preset,
+        payload_bytes=params.payload_bytes,
+        target_os=params.target_os,
+        seed=params.seed or "kdn-v218-selftest",
+        event_bus=failover_event_bus,
+    )
+    telemetry_recorder.record(
+        "amneziawg_v2",
+        {
+            "mode": "live_test",
+            "passed": out.get("passed", False),
+            "version": out.get("version"),
+            "cps_preset": out.get("cps_preset"),
+            "rtt_ms": out.get("rtt_ms", 0.0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
         },
     )
     return JSONResponse(out)

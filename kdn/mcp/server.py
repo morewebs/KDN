@@ -1015,6 +1015,26 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         "description": "Execute a real in-process end-to-end encrypted loopback test verifying KDN-FakeHTTP, KDN-DNS (TXT & AAAA), and 3-hop KDN-Mesh zero-trust relays transferring live payloads.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "kdn_dns_proxy",
+        "description": "Run the v2.24.0 Live Censorship-Resistant Local Stub DNS Proxy verification or scenario: RFC 2544 FakeIP (198.18.0.0/15 + fc00::/18) with SOCKS5 reverse-resolution, Iran 10.10.34.34-36 sinkhole blocking + encrypted DoH/DoQ failover, RFC 9460 Type 65 ECH cache, and Windows/Linux/Rooted-Android config synthesis.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["live_test", "scenario", "combined"], "default": "live_test"},
+                "scenario": {
+                    "type": "string",
+                    "enum": ["iran-isp-sinkhole-shield", "fakeip-socks5-zero-leak", "ech-type65-cache-and-racer-failover"],
+                    "default": "iran-isp-sinkhole-shield",
+                },
+                "domain": {"type": "string", "default": "blocked-news.org"},
+                "domestic_domain": {"type": "string", "default": "cdn.aparat.com"},
+                "public_name": {"type": "string", "default": "cloudflare-ech.com"},
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2024,6 +2044,54 @@ class KDNMCPServer:
                     "policy_drill": drill_res,
                 }
             raise ValueError(f"Unsupported ech_splithttp_test mode: {mode}")
+
+        if name == "kdn_dns_proxy":
+            from ..apps.dns_proxy import (
+                run_dns_proxy_scenario,
+                run_live_dns_proxy_verification,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            scenario = str(args.get("scenario", "iran-isp-sinkhole-shield"))
+            domain = str(args.get("domain", "blocked-news.org"))
+            domestic_domain = str(args.get("domestic_domain", "cdn.aparat.com"))
+            public_name = str(args.get("public_name", "cloudflare-ech.com"))
+            target_os = str(args.get("target_os", "linux"))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "scenario":
+                return run_dns_proxy_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                )
+            if mode == "combined":
+                live_res = await run_live_dns_proxy_verification(
+                    domain=domain,
+                    domestic_domain=domestic_domain,
+                    public_name=public_name,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                )
+                scen_res = run_dns_proxy_scenario(
+                    scenario=scenario,
+                    domain=domain,
+                    target_os=target_os,
+                    feed_policy_controller=feed_policy,
+                )
+                return {
+                    "passed": bool(live_res.get("passed") and scen_res.get("passed")),
+                    "mode": "combined",
+                    "live_verification": live_res,
+                    "scenario_verification": scen_res,
+                }
+            return await run_live_dns_proxy_verification(
+                domain=domain,
+                domestic_domain=domestic_domain,
+                public_name=public_name,
+                target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
 
         if name == "kdn_encrypted_dns_race":
             from kdn.probe.encrypted_dns_racer import (

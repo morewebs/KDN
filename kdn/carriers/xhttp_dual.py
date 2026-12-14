@@ -461,7 +461,10 @@ class XHTTPDualCarrierServer(CarrierServer):
         for srv in (self._uplink_srv, self._downlink_srv):
             if srv is not None:
                 srv.close()
-                await srv.wait_closed()
+                try:
+                    await asyncio.wait_for(srv.wait_closed(), timeout=0.5)
+                except Exception:
+                    pass
         self._uplink_srv = None
         self._downlink_srv = None
 
@@ -792,17 +795,51 @@ class XHTTPDualCarrierClient(CarrierClient):
         if b"200 OK" not in dn_head:
             raise ConnectionError(f"XHTTP downlink rejected: {dn_head[:80]!r}")
 
-        up_lock = asyncio.Lock()
+        up_write_lock = asyncio.Lock()
+        max_inflight_uploads = 16
+        inflight_sem = asyncio.Semaphore(max_inflight_uploads)
+        inflight_queue: asyncio.Queue[Optional[Tuple[Any, int]]] = asyncio.Queue()
         metrics = CarrierMetrics("xhttp_dual")
         metrics.update_rtt(round((time.monotonic() - t0) * 1000.0, 2))
         metrics.healthy = True
 
+        async def _uplink_ack_loop() -> None:
+            try:
+                while True:
+                    item = await inflight_queue.get()
+                    if item is None:
+                        break
+                    conn_handle, _enc_len = item
+                    try:
+                        rhead = await asyncio.wait_for(up_reader.readuntil(b"\r\n\r\n"), timeout=10.0)
+                        rheaders: Dict[str, str] = {}
+                        for line in rhead.decode("latin-1").split("\r\n")[1:]:
+                            if ":" in line:
+                                k, v = line.split(":", 1)
+                                rheaders[k.strip().lower()] = v.strip()
+                        rclen = int(rheaders.get("content-length", "0"))
+                        if rclen > 0:
+                            await asyncio.wait_for(up_reader.readexactly(rclen), timeout=10.0)
+                    finally:
+                        self.xmux_pool.release(conn_handle)
+                        inflight_sem.release()
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                metrics.healthy = False
+            finally:
+                for _ in range(max_inflight_uploads):
+                    inflight_sem.release()
+
+        ack_task = asyncio.create_task(_uplink_ack_loop())
+
         async def _send_frame(data: bytes) -> None:
-            enc = cipher.encrypt_frame(data)
-            async with up_lock:
-                self._seq += 1
-                c = self.xmux_pool.acquire()
-                try:
+            await inflight_sem.acquire()
+            c = self.xmux_pool.acquire()
+            try:
+                async with up_write_lock:
+                    enc = cipher.encrypt_frame(data)
+                    self._seq += 1
                     head = self._build_request_head(
                         "POST",
                         f"{prefix}/{self.session_id}/{self._seq}",
@@ -811,19 +848,13 @@ class XHTTPDualCarrierClient(CarrierClient):
                     )
                     up_writer.write(head + enc)
                     await up_writer.drain()
-                    rhead = await asyncio.wait_for(up_reader.readuntil(b"\r\n\r\n"), timeout=5.0)
-                    rheaders: Dict[str, str] = {}
-                    for line in rhead.decode("latin-1").split("\r\n")[1:]:
-                        if ":" in line:
-                            k, v = line.split(":", 1)
-                            rheaders[k.strip().lower()] = v.strip()
-                    rclen = int(rheaders.get("content-length", "0"))
-                    if rclen > 0:
-                        await asyncio.wait_for(up_reader.readexactly(rclen), timeout=5.0)
+                    await inflight_queue.put((c, len(enc)))
                     metrics.bytes_tx += len(enc)
                     metrics.packets_tx += 1
-                finally:
-                    self.xmux_pool.release(c)
+            except Exception:
+                self.xmux_pool.release(c)
+                inflight_sem.release()
+                raise
 
         mux = KDNMux(send_raw_fn=_send_frame, is_client=True, enable_chaff=False)
 
@@ -850,10 +881,12 @@ class XHTTPDualCarrierClient(CarrierClient):
 
         async def _close() -> None:
             dl_task.cancel()
-            try:
-                await dl_task
-            except (asyncio.CancelledError, Exception):
-                pass
+            ack_task.cancel()
+            for t in (dl_task, ack_task):
+                try:
+                    await t
+                except (asyncio.CancelledError, Exception):
+                    pass
             for w in (up_writer, dn_writer):
                 try:
                     w.close()

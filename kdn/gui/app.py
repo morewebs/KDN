@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from kdn import __version__
 from kdn.mcp.server import KDNMCPServer, TOOLS_SCHEMA
@@ -52,5 +52,14 @@ async def run_tool(tool_name: str, args: Dict[str, Any]) -> JSONResponse:
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
 
-from kdn.gui.telemetry import telemetry_router
+from kdn.gui.telemetry import render_prometheus_metrics_text, telemetry_router
 app.include_router(telemetry_router)
+
+
+@app.get("/metrics")
+async def prometheus_metrics() -> PlainTextResponse:
+    """v2.32.0: Standard Prometheus 0.0.4 text exposition scrape endpoint."""
+    return PlainTextResponse(
+        content=render_prometheus_metrics_text(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )

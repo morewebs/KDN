@@ -1094,6 +1094,41 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_ruleset_compile",
+        "description": (
+            "Project KDN v2.27.0 Live GeoIP/GeoSite Rule-Set Compiler & Iran NIN Whitelist Auto-Updater: "
+            "compiles canonical CIDR-collapsed sing-box v3 (.json/.srs), Xray-core (IPIfNonMatch + iran.dat), "
+            "Clash YAML, and Windows/Linux/Rooted-Android rules; seals & verifies signed offline delta URIs "
+            "(kdn://ruleset/v1/... + SMS chunks) with Iran DNS sinkhole sanitization and live hot-reload."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "compile"],
+                    "default": "live_test",
+                },
+                "profile": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nin-full",
+                        "iran-banking-minimal",
+                        "iran-nin-blackout-strict",
+                        "dual-stack-custom",
+                    ],
+                    "default": "iran-nin-full",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2267,6 +2302,24 @@ class KDNMCPServer:
                 return run_split_tunnel_compile_only(scenario=scenario, target_os=target_os)
             return await run_live_split_tunnel_test(
                 scenario=scenario,
+                target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_ruleset_compile":
+            from kdn.router.ruleset_compiler import (
+                run_live_ruleset_update_test,
+                run_ruleset_compile_only,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            profile = str(args.get("profile", "iran-nin-full"))
+            target_os = str(args.get("target_os", "linux"))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "compile":
+                return run_ruleset_compile_only(profile=profile, target_os=target_os)
+            return await run_live_ruleset_update_test(
+                profile=profile,
                 target_os=target_os,
                 feed_policy_controller=feed_policy,
             )

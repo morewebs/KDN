@@ -2534,6 +2534,60 @@ def cmd_sub_sync(
     _emit(res, ctx.obj["json"], title=f"KDN OOB Bridge & Carrier Subscription Sync ({m})")
 
 
+
+
+@cli.command("observability")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "plan"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+)
+@click.option(
+    "--preset",
+    type=click.Choice(
+        ["iran-nin-2026-escalation", "cellular-udp-throttle-storm", "multi-vector-dpi-middlebox"],
+        case_sensitive=False,
+    ),
+    default="iran-nin-2026-escalation",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.option("--feed-policy/--no-feed-policy", default=True, show_default=True)
+@click.pass_context
+def cmd_observability(
+    ctx: click.Context,
+    mode: str,
+    preset: str,
+    target_os: str,
+    feed_policy: bool,
+) -> None:
+    """v2.32.0: Run PCAP-Free Censorship Incident Replay & Prometheus/OTLP Exporter."""
+    from ..gui.observability import (
+        run_live_observability_replay_test,
+        run_observability_plan,
+    )
+
+    norm_mode = mode.lower().replace("-", "_")
+    if norm_mode == "plan":
+        res = run_observability_plan(preset=preset.lower(), target_os=target_os.lower())
+    else:
+        res = asyncio.run(
+            run_live_observability_replay_test(
+                preset=preset.lower(),
+                target_os=target_os.lower(),
+                feed_policy_controller=feed_policy,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Observability & Incident Replay ({preset.lower()})")
+
+
 if __name__ == "__main__":
     cli()
 
@@ -2714,3 +2768,4 @@ def cmd_oob_rendezvous(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN Air-Gapped OOB Rendezvous ({channel.lower()})")
+

@@ -48,6 +48,7 @@ SUPPORTED_TARGET_OS: Tuple[str, ...] = ("linux", "windows", "android-root")
 # Extend v2.32.0 presets with a 2026 regional ISP SNI-whitelist lockdown scenario
 TRIAGE_PRESETS: Tuple[str, ...] = tuple(INCIDENT_PRESETS) + (
     "regional-isp-sni-whitelist-lockdown",
+    "asymmetric-cdn-upload-throttle-and-tls-dpi",
 )
 
 
@@ -197,6 +198,43 @@ def generate_triage_timeline(preset: str = "iran-nin-2026-escalation") -> Incide
             ts_unix=base + 6.0,
         )
         return rec
+    if preset == "asymmetric-cdn-upload-throttle-and-tls-dpi":
+        rec = IncidentTimelineRecorder()
+        base = 1765692000.0
+        rec.record_event(
+            "asymmetric_upload_throttle",
+            asn="AS197207",
+            carrier="splithttp",
+            evasion="sni-split",
+            rtt_ms=1420.0,
+            loss_rate=0.08,
+            severity="warning",
+            details={"asymmetric_upload_throttle": True, "provider": "cloudflare"},
+            ts_unix=base,
+        )
+        rec.record_event(
+            "tls_in_tls_fingerprinted",
+            asn="AS44244",
+            carrier="splithttp",
+            evasion="tls-record-split",
+            rtt_ms=1780.0,
+            loss_rate=0.11,
+            severity="critical",
+            details={"tls_in_tls_fingerprinted": True, "record_len_anomaly": True},
+            ts_unix=base + 2.0,
+        )
+        rec.record_event(
+            "cdn_edge_throttled",
+            asn="AS197207",
+            carrier="quic_masque",
+            evasion="ech-doh-splithttp",
+            rtt_ms=1510.0,
+            loss_rate=0.13,
+            severity="critical",
+            details={"provider": "cloudflare", "upload_kbps_capped": 48},
+            ts_unix=base + 4.0,
+        )
+        return rec
     raise ValueError(f"Unknown triage preset {preset!r}; expected one of {TRIAGE_PRESETS}")
 
 
@@ -219,8 +257,24 @@ class AlertStormCorrelator:
         ev_types = {e.event_type for e in events}
         max_loss = max((e.loss_rate for e in events), default=0.0)
         whitelist_hit = any(bool(e.details.get("whitelist_enforced")) for e in events)
+        asymmetric_or_tls_fp = (
+            "asymmetric_upload_throttle" in ev_types
+            or "tls_in_tls_fingerprinted" in ev_types
+            or any(bool(e.details.get("asymmetric_upload_throttle")) for e in events)
+            or any(bool(e.details.get("tls_in_tls_fingerprinted")) for e in events)
+        )
 
-        if whitelist_hit or (
+        if asymmetric_or_tls_fp:
+            root_cause = "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI"
+            severity = "critical"
+            confidence = 0.95
+            primary, backup = "xhttp-dual", "anytls"
+            summary = (
+                "Simultaneous asymmetric CDN upload throttling and nested TLS-in-TLS "
+                "record-length fingerprinting detected; separate uplink/downlink via "
+                "KDN-XHTTP Dual-Path with KDN-AnyTLS aggressive padding hot-standby."
+            )
+        elif whitelist_hit or (
             "dpi_rst_burst" in rules
             and "dns_sinkhole_storm" in rules
             and "cdn_edge_throttled" in ev_types
@@ -487,6 +541,60 @@ class PlaybookCompiler:
                 ]
             )
             mttr = 3100
+        elif rc == "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI":
+            steps.extend(
+                [
+                    PlaybookStep(
+                        step_id="step-1-xhttp-dual-synth",
+                        stage="remediate",
+                        title="Synthesize KDN-XHTTP v2 Dual-Path asymmetric CDN bundle",
+                        mcp_tool="kdn_xhttp_dual",
+                        tool_args={"mode": "synth", "preset": "cdn-asymmetric-iran", "target_os": norm_os},
+                        cli_command=f"kdn --json xhttp-dual --mode synth --preset cdn-asymmetric-iran --os {norm_os}",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (config synthesis only)",
+                        rationale="Decouple uplink/downlink across independent CDNs with XMUX reuse and randomized X-Padding.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-2-anytls-standby",
+                        stage="remediate",
+                        title="Stage KDN-AnyTLS aggressive Iran DPI padding hot-standby",
+                        mcp_tool="kdn_anytls",
+                        tool_args={"mode": "synth", "padding_preset": "aggressive-iran-dpi", "target_os": norm_os},
+                        cli_command=f"kdn --json anytls --mode synth --padding-preset aggressive-iran-dpi --os {norm_os}",
+                        risk_level="medium",
+                        requires_approval=(norm_autonomy != "supervised"),
+                        rollback_command="kdn --json daemon --scenario recovery-flap-guard",
+                        rationale="Defeat nested TLS-in-TLS record-length & burst-timing DPI with CMD_WASTE padding.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-3-os-hardening",
+                        stage="os_hardening",
+                        title=f"Stage {norm_os} kernel routing & DNS leak-shield hook",
+                        mcp_tool="kdn_os_hook_plan",
+                        tool_args={"target_os": norm_os, "operation": hook_op, "dry_run": True},
+                        cli_command=hook_cli,
+                        risk_level="high",
+                        requires_approval=True,
+                        rollback_command=hook_rollback,
+                        rationale="Pin local traffic cleanly into asymmetric dual-path tunnel with explicit rollback.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-4-xhttp-failover-verify",
+                        stage="verify",
+                        title="Verify 3-tier XHTTP Dual-Path -> AnyTLS -> Hysteria 2 failover readiness",
+                        mcp_tool="kdn_live_xhttp_failover",
+                        tool_args={"mode": "failover_drill"},
+                        cli_command="kdn --json xhttp-failover-test --mode failover_drill",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (read-only failover drill)",
+                        rationale="Confirm deterministic escalation path if asymmetric CDN uplink is blocked.",
+                    ),
+                ]
+            )
+            mttr = 2900
         elif rc == "REGIONAL_SNI_WHITELIST_LOCKDOWN":
             steps.extend(
                 [

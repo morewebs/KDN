@@ -328,6 +328,49 @@ CHAOS_SUITE_SPECS: Dict[str, Dict[str, Any]] = {
             ),
         ],
     },
+    "asymmetric-cdn-and-tls-in-tls-dpi": {
+        "description": (
+            "v2.39.0 2026 Iran asymmetric upload throttling + nested TLS-in-TLS DPI suite: "
+            "separated 2-port KDN-XHTTP Dual-Path CDN stealth, KDN-AnyTLS anti-fingerprinting "
+            "padding + decoy, live 3-tier XHTTP -> AnyTLS -> Hysteria 2 failover, and "
+            "ContextualBanditRouter concept-drift adaptation."
+        ),
+        "default_sla_min_score": 92.0,
+        "stages": [
+            ChaosFaultSpec(
+                stage_id="xhttp_dual_asymmetric_cdn",
+                title="KDN-XHTTP v2 Dual-Path Asymmetric CDN Separation & XMUX Reuse",
+                category="transport",
+                fault_injection="Separate uplink/downlink ports, randomizable X-Padding, Cloudflare decoy",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="anytls_anti_fingerprint",
+                title="KDN-AnyTLS TLS-in-TLS Anti-Fingerprinting & CMD_WASTE Padding",
+                category="dpi",
+                fault_injection="Aggressive Iran DPI padding scheme, idle session pool, nginx decoy",
+                weight=1.2,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="xhttp_3tier_failover",
+                title="Live 3-Tier Asymmetric CDN Failover (XHTTP Dual-Path -> AnyTLS -> Hysteria 2)",
+                category="transport",
+                fault_injection="Sever XHTTP Dual-Path -> fail over to AnyTLS -> escalate to Hysteria 2 Gecko",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="bandit_asymmetric_drift",
+                title="Bandit Concept-Drift Adaptation (asymmetric-upload-throttle-drift)",
+                category="policy",
+                fault_injection="Trigger asymmetric upload throttling mid-session and verify xhttp-dual convergence",
+                weight=1.1,
+                critical=True,
+            ),
+        ],
+    },
 }
 
 CHAOS_SUITES = tuple(CHAOS_SUITE_SPECS.keys())
@@ -362,6 +405,10 @@ def build_chaos_platform_remediation(
         windows_cmds.append("kdn --json os-hook --os windows --op win_nrpt")
         linux_cmds.append("kdn --json dns-race --os linux --mode live-test")
         android_cmds.append("kdn --json android-netd --table wlan0 --fwmark 0x2000 --pref 8900")
+    if "transport" in failed or "dpi" in failed:
+        windows_cmds.append("kdn --json xhttp-failover-test --mode live_test")
+        linux_cmds.append("kdn --json xhttp-failover-test --mode live_test")
+        android_cmds.append("kdn --json anytls --mode test --padding-preset aggressive-iran-dpi --os android-root")
     return {
         "target_os": [target_os],
         "windows": windows_cmds,
@@ -642,6 +689,71 @@ class CensorshipChaosHarness:
                 "sinkhole_sanitized": raw.get("sinkhole_contamination_sanitized"),
             }
             return raw, metrics, bool((raw.get("policy_handoff") or {}).get("changed", False))
+
+        if stage_id == "xhttp_dual_asymmetric_cdn":
+            from ..carriers.xhttp_dual import run_live_xhttp_dual_test
+
+            raw = await run_live_xhttp_dual_test(
+                preset="cdn-asymmetric-iran",
+                payload_bytes=1024,
+                target_os=self.target_os,
+                feed_policy_controller=self.feed_policy_controller,
+            )
+            metrics = {
+                "uplink_port": raw.get("uplink_bound_port"),
+                "downlink_port": raw.get("downlink_bound_port"),
+                "stealth_score": (raw.get("stealth_audit") or {}).get("stealth_score"),
+                "active_probe_decoy_ok": raw.get("active_probe_decoy_ok"),
+            }
+            return raw, metrics, bool((raw.get("policy_handoff") or {}).get("changed", False))
+
+        if stage_id == "anytls_anti_fingerprint":
+            from ..carriers.anytls import run_live_anytls_test
+
+            raw = await run_live_anytls_test(
+                padding_preset="aggressive-iran-dpi",
+                target_os=self.target_os,
+                feed_policy_controller=self.feed_policy_controller,
+            )
+            metrics = {
+                "padding_preset": raw.get("padding_preset"),
+                "stealth_score": (raw.get("tls_in_tls_audit") or {}).get("stealth_score"),
+                "waste_padding_bytes": raw.get("waste_padding_bytes_sent"),
+                "active_probe_decoy_ok": raw.get("active_probe_decoy_ok"),
+            }
+            return raw, metrics, bool((raw.get("policy_handoff") or {}).get("changed", False))
+
+        if stage_id == "xhttp_3tier_failover":
+            from ..router.live_runtime import run_live_xhttp_dual_failover_test
+
+            raw = await run_live_xhttp_dual_failover_test(
+                payload_bytes=1024,
+                preset="cdn-asymmetric-iran",
+            )
+            metrics = {
+                "tier1_carrier": raw.get("tier1_carrier"),
+                "tier2_carrier": raw.get("tier2_carrier"),
+                "tier3_carrier": raw.get("tier3_carrier"),
+                "switch_count": raw.get("switch_count"),
+            }
+            return raw, metrics, bool(raw.get("switch_count", 0) >= 2)
+
+        if stage_id == "bandit_asymmetric_drift":
+            from ..router.bandit_selector import run_live_bandit_simulation
+
+            raw = await run_live_bandit_simulation(
+                scenario="asymmetric-upload-throttle-drift",
+                algorithm="discounted_thompson",
+                rounds_per_phase=36,
+                target_os=self.target_os,
+                feed_policy_controller=self.feed_policy_controller,
+            )
+            metrics = {
+                "final_winning_arm": raw.get("final_winning_arm"),
+                "final_carrier": raw.get("final_carrier"),
+                "drift_detected": raw.get("drift_detected"),
+            }
+            return raw, metrics, bool(raw.get("drift_detected", False))
 
         raise ValueError(f"Unknown chaos stage_id: {stage_id}")
 

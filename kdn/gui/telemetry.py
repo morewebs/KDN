@@ -2500,3 +2500,40 @@ async def api_v2_xhttp_dual_history(limit: int = 16) -> JSONResponse:
     """v2.37.0: Return recent KDN-XHTTP v2 Dual-Path runs."""
     sliced = _recent_xhttp_dual_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})
+
+
+@telemetry_router.post("/runtime/xhttp-failover-test")
+async def run_xhttp_failover_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.38.0: Run 3-tier KDN-XHTTP Dual-Path -> KDN-AnyTLS -> Hysteria 2 live failover, daemon drill, or bandit drift drill."""
+    body = payload or {}
+    mode = str(body.get("mode", "live_test")).lower()
+    if mode == "failover_drill":
+        from kdn.router.failover_daemon import run_failover_drill
+
+        out = run_failover_drill(scenario="asymmetric-cdn-dpi-escalation")
+    elif mode == "bandit_drill":
+        from kdn.router.bandit_selector import run_live_bandit_simulation
+
+        out = await run_live_bandit_simulation(
+            scenario="asymmetric-upload-throttle-drift",
+            target_os=str(body.get("target_os", "linux")),
+            event_bus=failover_event_bus,
+        )
+    else:
+        from kdn.router.live_runtime import run_live_xhttp_dual_failover_test
+
+        out = await run_live_xhttp_dual_failover_test(
+            payload_bytes=int(body.get("payload_bytes", 1024)),
+            preset=str(body.get("preset", "cdn-asymmetric-iran")),
+            event_bus=failover_event_bus,
+        )
+    telemetry_recorder.record(
+        "xhttp_dual_failover",
+        {
+            "mode": mode,
+            "passed": out.get("passed", True),
+            "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

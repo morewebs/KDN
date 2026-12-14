@@ -2934,3 +2934,66 @@ def cmd_bandit(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN Multi-Armed Bandit Selector ({alg_norm})")
+
+@cli.command("anytls")
+@click.option(
+    "--mode",
+    type=click.Choice(["test", "synth"], case_sensitive=False),
+    default="test",
+    show_default=True,
+)
+@click.option(
+    "--preset",
+    "padding_preset",
+    type=click.Choice(["default", "aggressive-iran-dpi", "low-overhead-mobile"], case_sensitive=False),
+    default="default",
+    show_default=True,
+)
+@click.option("--sni", default="cdn.cloudflare.net", show_default=True)
+@click.option("--server", default="edge.example.org", show_default=True)
+@click.option("--port", type=int, default=8445, show_default=True)
+@click.option("--min-idle", "min_idle_session", type=int, default=5, show_default=True)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.option("--feed-policy/--no-feed-policy", default=True, show_default=True)
+@click.pass_context
+def cmd_anytls(
+    ctx: click.Context,
+    mode: str,
+    padding_preset: str,
+    sni: str,
+    server: str,
+    port: int,
+    min_idle_session: int,
+    target_os: str,
+    feed_policy: bool,
+) -> None:
+    """Run the v2.35.0 KDN-AnyTLS TLS-in-TLS anti-fingerprinting carrier (59th CLI command)."""
+    from ..carriers.anytls import run_live_anytls_test, synthesize_anytls_bundle
+
+    m = mode.lower()
+    if m == "synth":
+        res = synthesize_anytls_bundle(
+            server=server,
+            port=port,
+            sni=sni,
+            padding_preset=padding_preset.lower(),
+            min_idle_session=min_idle_session,
+            target_os=target_os.lower(),
+        )
+    else:
+        res = asyncio.run(
+            run_live_anytls_test(
+                padding_preset=padding_preset.lower(),
+                sni=sni,
+                target_os=target_os.lower(),
+                min_idle_session=min_idle_session,
+                feed_policy_controller=feed_policy,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN-AnyTLS Carrier ({padding_preset})")

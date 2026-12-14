@@ -2534,6 +2534,10 @@ def cmd_sub_sync(
     _emit(res, ctx.obj["json"], title=f"KDN OOB Bridge & Carrier Subscription Sync ({m})")
 
 
+if __name__ == "__main__":
+    cli()
+
+
 @cli.command("migrate-session")
 @click.option(
     "--mode",
@@ -2593,5 +2597,59 @@ def cmd_migrate_session(
     _emit(res, ctx.obj["json"], title=f"KDN QUICstep/Stork Session Migration ({m})")
 
 
-if __name__ == "__main__":
-    cli()
+@cli.command("chaos-test")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "live_test", "plan"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+)
+@click.option(
+    "--suite",
+    type=click.Choice(
+        [
+            "iran-2026-stealth-blackout",
+            "total-dpi-protocol-sabotage",
+            "mobile-android-root-blackout",
+            "full-stack-ci-regression",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-2026-stealth-blackout",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.option("--min-score", type=float, default=85.0, show_default=True)
+@click.pass_context
+def cmd_chaos_test(
+    ctx: click.Context,
+    mode: str,
+    suite: str,
+    target_os: str,
+    min_score: float,
+) -> None:
+    """Run the v2.30.0 Automated Censorship Chaos & Multi-Fault Resilience Harness (54th CLI command)."""
+    from ..probe.chaos_harness import (
+        run_chaos_plan_only,
+        run_live_chaos_suite,
+    )
+
+    m = mode.lower().replace("-", "_")
+    if m == "plan":
+        res = run_chaos_plan_only(suite=suite.lower(), target_os=target_os, min_score=min_score)
+    else:
+        res = asyncio.run(
+            run_live_chaos_suite(
+                suite=suite.lower(),
+                target_os=target_os,
+                min_score=min_score,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Censorship Chaos Harness ({suite.lower()})")

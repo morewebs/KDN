@@ -1170,3 +1170,32 @@ class AutonomousBlackoutAgent:
         if jsonl_input:
             args["jsonl_input"] = jsonl_input
         return await self._call_mcp_tool("kdn_triage_playbook", args)
+
+    async def run_bandit_selector(
+        self,
+        *,
+        mode: str = "simulate",
+        scenario: str = "iran-evening-dpi-shift",
+        algorithm: str = "discounted_thompson",
+        asn: str = "AS197207",
+        regime: str = "SNI_DPI_FILTERED",
+        time_bucket: str = "peak_evening",
+        target_os: str = "linux",
+        rounds_per_phase: int = 36,
+        discount_gamma: float = 0.96,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.34.0 Multi-Armed Bandit Adaptive Carrier & Evasion Selector via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "scenario": scenario,
+            "algorithm": algorithm,
+            "asn": asn,
+            "regime": regime,
+            "time_bucket": time_bucket,
+            "target_os": target_os,
+            "rounds_per_phase": rounds_per_phase,
+            "discount_gamma": discount_gamma,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        return await self._call_mcp_tool("kdn_bandit_select", args)

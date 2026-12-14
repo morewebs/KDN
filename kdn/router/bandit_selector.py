@@ -48,6 +48,8 @@ DPI_FAULT_PENALTIES: Dict[str, float] = {
     "udp_throttle": 0.15,
     "tls_in_tls_detected": 0.35,
     "asymmetric_upload_throttle": 0.35,
+    "active_probe_detected": 0.35,
+    "tls_downgrade_attack": 0.35,
 }
 
 
@@ -153,6 +155,14 @@ DEFAULT_BANDIT_ARMS: Tuple[BanditArmSpec, ...] = (
         description="KDN-XHTTP v2 Dual-Path asymmetric CDN uplink/downlink separation + XMUX + X-Padding",
         best_regimes=("SNI_DPI_FILTERED", "NIN_INTRANET_ONLY"),
         cli_flags="--carrier xhttp-dual --preset cdn-asymmetric-iran",
+    ),
+    BanditArmSpec(
+        arm_id="shadowtls-v3:shadowtls-v3-strict-tls13",
+        carrier="shadowtls-v3",
+        evasion_strategy="shadowtls-v3-strict-tls13",
+        description="KDN-ShadowTLS v3 real TLS 1.3 handshake hijack + strict anti-downgrade + running-HMAC anti-splice",
+        best_regimes=("SNI_DPI_FILTERED", "NIN_INTRANET_ONLY"),
+        cli_flags="--carrier shadowtls-v3 --sni gateway.icloud.com --strict-mode",
     ),
 )
 
@@ -732,6 +742,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "quic-masque:quic-v2-grease": (False, 1080.0, 0.0, 72.0, "udp_throttle"),
             "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 92.0, 3200.0, 0.5, None),
             "hysteria2:hysteria2-gecko-brutal": (True, 300.0, 900.0, 10.0, "udp_throttle"),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 290.0, 940.0, 7.0, "graylist_stall"),
         },
     },
     "shatel-quic-throttle-recovery": {
@@ -751,6 +762,29 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "splithttp:tls-record-split": (True, 92.0, 3100.0, 0.8, None),
             "fakehttp:cdn-hls-mimicry": (True, 360.0, 720.0, 12.0, "graylist_stall"),
             "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 295.0, 920.0, 6.0, "graylist_stall"),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 290.0, 950.0, 6.0, "graylist_stall"),
+        },
+    },
+    "active-probe-tls-downgrade-drift": {
+        "description": "AS197207 (MCI) activates active-probe cert inspection & TLS 1.2 downgrade MITM mid-session: bandit detects resets and pivots to KDN-ShadowTLS v3 strict TLS 1.3.",
+        "asn": "AS197207",
+        "regime": "SNI_DPI_FILTERED",
+        "time_bucket": "peak_evening",
+        "phase1_best": "anytls:anytls-padding-aggressive",
+        "phase2_best": "shadowtls-v3:shadowtls-v3-strict-tls13",
+        "phase1_profiles": {
+            "anytls:anytls-padding-aggressive": (True, 86.0, 3200.0, 0.5, None),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 112.0, 2700.0, 0.6, None),
+        },
+        "phase2_profiles": {
+            "anytls:anytls-padding-aggressive": (False, 1160.0, 0.0, 88.0, "active_probe_detected"),
+            "splithttp:tls-record-split": (False, 1180.0, 0.0, 90.0, "active_probe_detected"),
+            "splithttp:ech-doh-splithttp": (False, 1140.0, 0.0, 82.0, "tls_downgrade_attack"),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (False, 1120.0, 0.0, 80.0, "active_probe_detected"),
+            "quic-masque:quic-v2-grease": (False, 1080.0, 0.0, 74.0, "udp_throttle"),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 90.0, 3150.0, 0.4, None),
+            "hysteria2:hysteria2-gecko-brutal": (True, 305.0, 880.0, 10.0, "udp_throttle"),
+            "fakehttp:cdn-hls-mimicry": (True, 330.0, 820.0, 10.0, "graylist_stall"),
         },
     },
 }

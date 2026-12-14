@@ -714,7 +714,7 @@ Content-Type: text/plain
       } else if (req.params && req.params.name === 'kdn_os_hook_plan') {
         resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify(OS_HOOKS.android_hotspot_gateway, null, 2) }], isError: false } };
       } else {
-        resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify({ status: 'executed', method: req.method, params: req.params }, null, 2) }], isError: false } };
+        resp = { jsonrpc: '2.0', id: req.id, result: { content: [{ type: 'text', text: JSON.stringify({ status: 'offline_demo_fallback', demo_mode: true, evidence_type: 'simulation', verification_state: 'unverified_simulation', error: 'Live local KDN backend unreachable; command was NOT executed', method: req.method, params: req.params }, null, 2) }], isError: true } };
       }
       document.getElementById('mcpRespBox').textContent = JSON.stringify(resp, null, 2);
       })();

@@ -1164,6 +1164,43 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_session_migration",
+        "description": (
+            "Project KDN v2.29.0 Live QUICstep / Stork Connection Migration & Mid-Stream Stall "
+            "Session Resumption Engine: classifies QUIC Long-Header vs. 1-RTT Short-Header datagrams, "
+            "executes RFC 9000 PATH_CHALLENGE/PATH_RESPONSE + DCID rotation (post_handshake or Stork "
+            "post_headers), recovers IRGFW 10-packet stalls via HMAC-SHA256 resumption tickets, reverts "
+            "cleanly on server refusal, and synthesizes Windows/Linux/Rooted-Android/sing-box/Xray configs."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "compile"],
+                    "default": "live_test",
+                },
+                "profile": {
+                    "type": "string",
+                    "enum": [
+                        "quicstep-post-handshake",
+                        "stork-post-headers",
+                        "iran-graylist-resumption",
+                        "mobile-nat-rebind",
+                    ],
+                    "default": "stork-post-headers",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "payload_bytes": {"type": "integer", "default": 8192},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2374,6 +2411,26 @@ class KDNMCPServer:
             return await run_live_subscription_sync_test(
                 profile=profile,
                 target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_session_migration":
+            from kdn.router.session_migration import (
+                run_live_session_migration_test,
+                run_session_migration_compile_only,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            profile = str(args.get("profile", "stork-post-headers"))
+            target_os = str(args.get("target_os", "linux"))
+            payload_bytes = int(args.get("payload_bytes", 8192))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "compile":
+                return run_session_migration_compile_only(profile=profile, target_os=target_os)
+            return await run_live_session_migration_test(
+                profile=profile,
+                target_os=target_os,
+                payload_bytes=payload_bytes,
                 feed_policy_controller=feed_policy,
             )
 

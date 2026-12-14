@@ -828,6 +828,28 @@ class AutonomousPolicyController:
                 f"({self.state.active_constraints['ruleset_direct_domains']} suffixes, "
                 f"{self.state.active_constraints['ruleset_direct_cidrs']} CIDRs)."
             )
+        elif stype == "subscription_synced":
+            prof = str(signal.details.get("profile", "iran-blackout-resilient"))
+            chan = str(signal.details.get("channel", "doh_txt"))
+            self.state.active_constraints["subscription_synced"] = True
+            self.state.active_constraints["subscription_profile"] = prof
+            self.state.active_constraints["subscription_channel"] = chan
+            self.state.active_constraints["subscription_sha256"] = str(signal.details.get("sha256", ""))
+            self.state.active_constraints["subscription_active_nodes"] = int(
+                signal.details.get("active_node_count", 0)
+            )
+            self.state.active_constraints["subscription_pruned_nodes"] = int(
+                signal.details.get("pruned_node_count", 0)
+            )
+            self.state.active_constraints["subscription_top_protocol"] = str(
+                signal.details.get("top_protocol", "none")
+            )
+            reason = (
+                f"OOB Subscription '{prof}' synced via {chan} "
+                f"({self.state.active_constraints['subscription_active_nodes']} active, "
+                f"{self.state.active_constraints['subscription_pruned_nodes']} pruned, "
+                f"top={self.state.active_constraints['subscription_top_protocol']})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

@@ -955,6 +955,25 @@ class AutonomousBlackoutAgent:
             },
         )
 
+    async def run_subscription_sync(
+        self,
+        *,
+        mode: str = "live_test",
+        profile: str = "iran-blackout-resilient",
+        target_os: str = "linux",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.28.0 Autonomous Out-of-Band (OOB) Bridge & Carrier Subscription Sync Engine via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_subscription_sync",
+            {
+                "mode": mode,
+                "profile": profile,
+                "target_os": target_os,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )
+
 
     async def run_dns_proxy_verification(
         self,

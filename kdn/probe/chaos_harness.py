@@ -371,6 +371,92 @@ CHAOS_SUITE_SPECS: Dict[str, Dict[str, Any]] = {
             ),
         ],
     },
+    "active-probe-and-tls-downgrade-shadowtls": {
+        "description": (
+            "v2.45.0 Active-Probe & TLS 1.2 Downgrade MITM defense suite: "
+            "verifies KDN-ShadowTLS v3 real TLS 1.3 handshake hijack, active-probe "
+            "decoy passthrough immunity, bad_record_mac anti-splice, live 3-stage "
+            "autonomous failover, and ContextualBanditRouter active-probe drift convergence."
+        ),
+        "default_sla_min_score": 92.0,
+        "stages": [
+            ChaosFaultSpec(
+                stage_id="shadowtls_v3_active_probe_defense",
+                title="KDN-ShadowTLS v3 Handshake Hijack, Active-Probe Immunity & bad_record_mac",
+                category="dpi",
+                fault_injection="Active probe passthrough + tampered HMAC record splice rejection",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="shadowtls_v3_autonomous_failover",
+                title="Live 3-Stage ShadowTLS v3 Active-Probe & TLS 1.2 Downgrade Failover",
+                category="transport",
+                fault_injection="Compromise FakeHTTP -> reject TLS 1.2 downgrade -> cut over to ShadowTLS v3",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="bandit_shadowtls_active_probe_drift",
+                title="Bandit Concept-Drift Adaptation (active-probe-tls-downgrade-drift)",
+                category="policy",
+                fault_injection="Trigger active-probe + TLS downgrade mid-session and verify shadowtls-v3 convergence",
+                weight=1.1,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="tun_leak_audit",
+                title="6-Vector TUN / Leak Self-Audit (Post-ShadowTLS v3 Cutover)",
+                category="leak",
+                fault_injection="UDP:53, DoT:853, IPv6, QUIC:443, WebRTC STUN, hotspot audit",
+                weight=1.0,
+                critical=True,
+            ),
+        ],
+    },
+    "dns-only-rr-block-and-udp53-blackout": {
+        "description": (
+            "v2.45.0 DNS-Only Blackout, 9-RR Filtering & UDP/53 Drop survival suite: "
+            "verifies KDN-VayDNS v2 / NoizDNS + Soar 9-RR codec round-trip, live TXT block "
+            "+ CAA 10.10.34.34 sinkhole rotation onto SRV, mid-session UDP/53 -> RFC 1035 "
+            "TCP/53 cutover, and ContextualBanditRouter DNS-only blackout drift convergence."
+        ),
+        "default_sla_min_score": 92.0,
+        "stages": [
+            ChaosFaultSpec(
+                stage_id="vaydns_noiz_9rr_and_tcp53",
+                title="KDN-VayDNS v2 / NoizDNS 9-RR Codec & Soar TCP/53 Fallback Verification",
+                category="dns",
+                fault_injection="Block TXT + sinkhole CAA (10.10.34.36) + drop UDP/53 -> verify TCP/53 echo",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="vaydns_autonomous_blackout_failover",
+                title="Live 3-Stage VayDNS v2 / NoizDNS + Soar DNS-Only Blackout Failover",
+                category="transport",
+                fault_injection="Cut FakeHTTP -> probe 9-RR survivability -> rotate TXT->CAA->SRV + TCP/53",
+                weight=1.3,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="bandit_dns_only_rr_udp53_drift",
+                title="Bandit Concept-Drift Adaptation (dns-only-rr-block-udp53-drift)",
+                category="policy",
+                fault_injection="Inject dns_rr_type_blocked + udp53_blackout and verify vaydns-noiz convergence",
+                weight=1.1,
+                critical=True,
+            ),
+            ChaosFaultSpec(
+                stage_id="dns_sinkhole_shield",
+                title="Local FakeIP Stub DNS Anti-Sinkhole Shield (10.10.34.34-36)",
+                category="dns",
+                fault_injection="Inject Iran 10.10.34.36 sinkhole -> verify FakeIP stub blocks & fails over",
+                weight=1.0,
+                critical=True,
+            ),
+        ],
+    },
 }
 
 CHAOS_SUITES = tuple(CHAOS_SUITE_SPECS.keys())
@@ -492,7 +578,7 @@ class CensorshipChaosHarness:
         try:
             raw, metrics, policy_adapted = await self._dispatch_live_stage(spec.stage_id)
             elapsed = (time.perf_counter() - t0) * 1000.0
-            ok = bool(raw.get("passed", False))
+            ok = bool(raw.get("passed", raw.get("ok", False)))
             stage_score = 100.0 if ok else 0.0
             if ok and "immunity_score" in metrics:
                 stage_score = float(metrics["immunity_score"])
@@ -743,6 +829,110 @@ class CensorshipChaosHarness:
 
             raw = await run_live_bandit_simulation(
                 scenario="asymmetric-upload-throttle-drift",
+                algorithm="discounted_thompson",
+                rounds_per_phase=36,
+                target_os=self.target_os,
+                feed_policy_controller=self.feed_policy_controller,
+            )
+            metrics = {
+                "final_winning_arm": raw.get("final_winning_arm"),
+                "final_carrier": raw.get("final_carrier"),
+                "drift_detected": raw.get("drift_detected"),
+            }
+            return raw, metrics, bool(raw.get("drift_detected", False))
+
+        if stage_id == "shadowtls_v3_active_probe_defense":
+            from ..carriers.shadowtls_v3 import run_live_shadowtls_v3_test
+
+            plat = "android" if self.target_os in ("android", "android-root") else self.target_os
+            raw = await run_live_shadowtls_v3_test(
+                preset="strict-icloud-tls13",
+                platform=plat,
+            )
+            raw["passed"] = bool(raw.get("ok", False))
+            metrics = {
+                "active_probe_immune": raw.get("active_probe_immune"),
+                "bad_record_mac_enforced": raw.get("bad_record_mac_enforced"),
+                "stealth_score": (raw.get("stealth_audit") or {}).get("stealth_score"),
+            }
+            return raw, metrics, bool(raw.get("ok", False))
+
+        if stage_id == "shadowtls_v3_autonomous_failover":
+            from ..router.shadowtls_failover import run_live_shadowtls_v3_failover_test
+
+            plat = "android" if self.target_os in ("android", "android-root") else self.target_os
+            raw = await run_live_shadowtls_v3_failover_test(
+                primary_carrier="fakehttp",
+                platform=plat,
+                preset="strict-icloud-tls13",
+                event_bus=self.event_bus,
+            )
+            raw["passed"] = bool(raw.get("ok", False))
+            metrics = {
+                "active_carrier": raw.get("active_carrier"),
+                "switch_count": raw.get("switch_count"),
+                "downgrade_rejected": (raw.get("stage2_downgrade_trap") or {}).get("downgrade_rejected"),
+            }
+            return raw, metrics, bool(raw.get("switch_count", 0) >= 1)
+
+        if stage_id == "bandit_shadowtls_active_probe_drift":
+            from ..router.bandit_selector import run_live_bandit_simulation
+
+            raw = await run_live_bandit_simulation(
+                scenario="active-probe-tls-downgrade-drift",
+                algorithm="discounted_thompson",
+                rounds_per_phase=36,
+                target_os=self.target_os,
+                feed_policy_controller=self.feed_policy_controller,
+            )
+            metrics = {
+                "final_winning_arm": raw.get("final_winning_arm"),
+                "final_carrier": raw.get("final_carrier"),
+                "drift_detected": raw.get("drift_detected"),
+            }
+            return raw, metrics, bool(raw.get("drift_detected", False))
+
+        if stage_id == "vaydns_noiz_9rr_and_tcp53":
+            from ..carriers.vaydns_noiz import run_live_vaydns_noiz_self_test
+
+            plat = "android" if self.target_os in ("android", "android-root") else self.target_os
+            raw = await run_live_vaydns_noiz_self_test(
+                preset="iran-nin-survival",
+                platform=plat,
+            )
+            raw["passed"] = bool(raw.get("ok", False))
+            metrics = {
+                "all_9_rr_types_verified": raw.get("all_9_rr_types_verified"),
+                "final_active_rr": raw.get("final_active_rr"),
+                "final_transport": raw.get("final_transport"),
+                "tcp_fallbacks": raw.get("tcp_fallbacks"),
+            }
+            return raw, metrics, bool(raw.get("stage3_tcp53_fallback_ok", False))
+
+        if stage_id == "vaydns_autonomous_blackout_failover":
+            from ..router.vaydns_failover import run_live_vaydns_noiz_failover_test
+
+            raw = await run_live_vaydns_noiz_failover_test(
+                primary_carrier="fakehttp",
+                platform=self.target_os,
+                preset="iran-nin-survival",
+                inject_udp53_blackout=True,
+                event_bus=self.event_bus,
+            )
+            raw["passed"] = bool(raw.get("ok", False))
+            metrics = {
+                "active_carrier": raw.get("active_carrier"),
+                "switch_count": raw.get("switch_count"),
+                "final_transport": (raw.get("stage3_vaydns_noiz") or {}).get("final_transport"),
+                "active_rr_after_rotation": (raw.get("stage3_vaydns_noiz") or {}).get("active_rr_after_rotation"),
+            }
+            return raw, metrics, bool(raw.get("switch_count", 0) >= 1)
+
+        if stage_id == "bandit_dns_only_rr_udp53_drift":
+            from ..router.bandit_selector import run_live_bandit_simulation
+
+            raw = await run_live_bandit_simulation(
+                scenario="dns-only-rr-block-udp53-drift",
                 algorithm="discounted_thompson",
                 rounds_per_phase=36,
                 target_os=self.target_os,

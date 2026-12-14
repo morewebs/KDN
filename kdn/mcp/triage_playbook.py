@@ -49,6 +49,8 @@ SUPPORTED_TARGET_OS: Tuple[str, ...] = ("linux", "windows", "android-root")
 TRIAGE_PRESETS: Tuple[str, ...] = tuple(INCIDENT_PRESETS) + (
     "regional-isp-sni-whitelist-lockdown",
     "asymmetric-cdn-upload-throttle-and-tls-dpi",
+    "active-probe-tls-downgrade-mitm",
+    "dns-only-rr-block-and-udp53-blackout",
 )
 
 
@@ -235,6 +237,81 @@ def generate_triage_timeline(preset: str = "iran-nin-2026-escalation") -> Incide
             ts_unix=base + 4.0,
         )
         return rec
+    if preset == "active-probe-tls-downgrade-mitm":
+        rec = IncidentTimelineRecorder()
+        base = 1765700000.0
+        rec.record_event(
+            "active_probe_detected",
+            asn="AS197207",
+            carrier="anytls",
+            evasion="anytls-padding-aggressive",
+            rtt_ms=1380.0,
+            loss_rate=0.14,
+            severity="critical",
+            details={"active_probe_detected": True, "self_signed_cert_flagged": True},
+            ts_unix=base,
+        )
+        rec.record_event(
+            "tls_downgrade_attack",
+            asn="AS197207",
+            carrier="splithttp",
+            evasion="ech-doh-splithttp",
+            rtt_ms=1640.0,
+            loss_rate=0.22,
+            severity="critical",
+            details={"tls_downgrade_attempted": True, "offered_version": "TLS1.2"},
+            ts_unix=base + 2.0,
+        )
+        rec.record_event(
+            "bad_record_mac_splice",
+            asn="AS44244",
+            carrier="anytls",
+            evasion="anytls-padding-aggressive",
+            rtt_ms=1920.0,
+            loss_rate=0.31,
+            severity="critical",
+            details={"cut_and_splice_detected": True},
+            ts_unix=base + 4.0,
+        )
+        return rec
+    if preset == "dns-only-rr-block-and-udp53-blackout":
+        rec = IncidentTimelineRecorder()
+        base = 1765704000.0
+        rec.record_event(
+            "dns_rr_type_blocked",
+            asn="AS197207",
+            carrier="dns",
+            evasion="vaydns-101b-aaaa",
+            rtt_ms=1490.0,
+            loss_rate=0.45,
+            severity="critical",
+            details={"dns_rr_type_blocked": True, "blocked_rr": "TXT"},
+            ts_unix=base,
+        )
+        rec.record_event(
+            "dns_sinkhole_detected",
+            asn="AS197207",
+            carrier="dns",
+            evasion="vaydns-101b-aaaa",
+            rtt_ms=1120.0,
+            loss_rate=0.38,
+            severity="critical",
+            sinkhole_ip="10.10.34.34",
+            details={"sinkholed_rr": "CAA", "sinkhole_ip": "10.10.34.34"},
+            ts_unix=base + 2.0,
+        )
+        rec.record_event(
+            "udp53_blackout",
+            asn="AS58224",
+            carrier="chinvat-dns",
+            evasion="chinvat-stealth-nat",
+            rtt_ms=2100.0,
+            loss_rate=0.95,
+            severity="critical",
+            details={"udp53_blackout": True, "tcp53_reachable": True},
+            ts_unix=base + 4.0,
+        )
+        return rec
     raise ValueError(f"Unknown triage preset {preset!r}; expected one of {TRIAGE_PRESETS}")
 
 
@@ -264,7 +341,41 @@ class AlertStormCorrelator:
             or any(bool(e.details.get("tls_in_tls_fingerprinted")) for e in events)
         )
 
-        if asymmetric_or_tls_fp:
+        active_probe_or_downgrade = (
+            "active_probe_detected" in ev_types
+            or "tls_downgrade_attack" in ev_types
+            or "bad_record_mac_splice" in ev_types
+            or any(bool(e.details.get("active_probe_detected")) for e in events)
+            or any(bool(e.details.get("tls_downgrade_attempted")) for e in events)
+        )
+        dns_rr_or_udp53_blackout = (
+            "dns_rr_type_blocked" in ev_types
+            or "udp53_blackout" in ev_types
+            or any(bool(e.details.get("dns_rr_type_blocked")) for e in events)
+            or any(bool(e.details.get("udp53_blackout")) for e in events)
+        )
+
+        if active_probe_or_downgrade:
+            root_cause = "ACTIVE_PROBE_AND_TLS_DOWNGRADE_MITM"
+            severity = "critical"
+            confidence = 0.96
+            primary, backup = "shadowtls-v3", "hysteria2"
+            summary = (
+                "Active DPI probing, TLS 1.2 downgrade MITM, or cut-and-splice tampering "
+                "detected; cut over to KDN-ShadowTLS v3 strict TLS 1.3 handshake hijacking "
+                "with transparent decoy passthrough and bad_record_mac enforcement."
+            )
+        elif dns_rr_or_udp53_blackout:
+            root_cause = "DNS_ONLY_RR_FILTER_AND_UDP53_BLACKOUT"
+            severity = "critical"
+            confidence = 0.96
+            primary, backup = "vaydns-noiz", "dns"
+            summary = (
+                "DNS-only blackout with per-RR-type DPI filtering (TXT blocked / CAA sinkholed) "
+                "and UDP/53 drop detected; engage KDN-VayDNS v2 / NoizDNS 9-RR rotation onto SRV "
+                "with automatic Soar RFC 1035 TCP/53 fallback."
+            )
+        elif asymmetric_or_tls_fp:
             root_cause = "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI"
             severity = "critical"
             confidence = 0.95
@@ -541,6 +652,122 @@ class PlaybookCompiler:
                 ]
             )
             mttr = 3100
+        elif rc == "ACTIVE_PROBE_AND_TLS_DOWNGRADE_MITM":
+            steps.extend(
+                [
+                    PlaybookStep(
+                        step_id="step-1-shadowtls-v3-synth",
+                        stage="remediate",
+                        title="Synthesize KDN-ShadowTLS v3 strict TLS 1.3 handshake-hijack bundle",
+                        mcp_tool="kdn_shadowtls_v3",
+                        tool_args={
+                            "mode": "synth",
+                            "preset": "strict-icloud-tls13",
+                            "target_os": norm_os,
+                        },
+                        cli_command=f"kdn --json shadowtls-v3 --mode synth --preset strict-icloud-tls13 --target-os {norm_os}",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (config synthesis only)",
+                        rationale="Hijack real TLS 1.3 handshake with SessionID HMAC auth, strict anti-downgrade, and active-probe decoy passthrough.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-2-hysteria2-standby",
+                        stage="remediate",
+                        title="Stage Hysteria 2 Gecko/Brutal UDP hot-standby",
+                        mcp_tool="kdn_hysteria2",
+                        tool_args={"mode": "synth", "target_os": norm_os},
+                        cli_command=f"kdn --json hy2 --mode synth --target-os {norm_os}",
+                        risk_level="medium",
+                        requires_approval=(norm_autonomy != "supervised"),
+                        rollback_command="kdn --json daemon --scenario recovery-flap-guard",
+                        rationale="Maintain a loss-compensated UDP fallback if TCP/443 active probing escalates to IP blackholing.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-3-os-hardening",
+                        stage="os_hardening",
+                        title=f"Stage {norm_os} kernel routing & TLS anti-downgrade hook",
+                        mcp_tool="kdn_os_hook_plan",
+                        tool_args={"target_os": norm_os, "operation": hook_op, "dry_run": True},
+                        cli_command=hook_cli,
+                        risk_level="high",
+                        requires_approval=True,
+                        rollback_command=hook_rollback,
+                        rationale="Pin local traffic into ShadowTLS v3 sing-box/KDN tunnel with explicit rollback.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-4-shadowtls-failover-verify",
+                        stage="verify",
+                        title="Verify ShadowTLS v3 active-probe & TLS-downgrade escalation readiness",
+                        mcp_tool="kdn_live_shadowtls_failover",
+                        tool_args={"mode": "failover_drill"},
+                        cli_command="kdn --json shadowtls-failover-test --mode failover_drill",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (read-only failover drill)",
+                        rationale="Confirm deterministic circuit-breaker escalation under active probing and TLS downgrade.",
+                    ),
+                ]
+            )
+            mttr = 2600
+        elif rc == "DNS_ONLY_RR_FILTER_AND_UDP53_BLACKOUT":
+            steps.extend(
+                [
+                    PlaybookStep(
+                        step_id="step-1-vaydns-noiz-synth",
+                        stage="remediate",
+                        title="Synthesize KDN-VayDNS v2 / NoizDNS + Soar 9-RR TCP/53 survival bundle",
+                        mcp_tool="kdn_vaydns_noiz",
+                        tool_args={
+                            "mode": "synth",
+                            "preset": "iran-nin-survival",
+                            "target_os": norm_os,
+                        },
+                        cli_command=f"kdn --json vaydns-noiz --mode synth --preset iran-nin-survival --target-os {norm_os}",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (config synthesis only)",
+                        rationale="Rotate past blocked TXT and sinkholed CAA onto SRV/CNAME with Soar RFC 1035 TCP/53 fallback.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-2-dns-rr-probe",
+                        stage="probe",
+                        title="Benchmark surviving domestic DNS resolvers and 9-RR survivability",
+                        mcp_tool="kdn_dns_benchmark",
+                        tool_args={"tunnel_domain": "t.kdn.local", "simulate": True},
+                        cli_command="kdn --json dns-bench --tunnel-domain t.kdn.local",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (read-only DNS benchmark)",
+                        rationale="Identify non-sinkholed recursive resolvers and fastest surviving RR type.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-3-os-hardening",
+                        stage="os_hardening",
+                        title=f"Stage {norm_os} UDP/53 + TCP/53 split-DNS allow & leak-shield hook",
+                        mcp_tool="kdn_os_hook_plan",
+                        tool_args={"target_os": norm_os, "operation": hook_op, "dry_run": True},
+                        cli_command=hook_cli,
+                        risk_level="high",
+                        requires_approval=True,
+                        rollback_command=hook_rollback,
+                        rationale="Pin tunnel zone traffic to surviving resolver with explicit OS rollback.",
+                    ),
+                    PlaybookStep(
+                        step_id="step-4-vaydns-failover-verify",
+                        stage="verify",
+                        title="Verify VayDNS v2 9-RR rotation & UDP/53 -> TCP/53 blackout failover readiness",
+                        mcp_tool="kdn_live_vaydns_failover",
+                        tool_args={"mode": "failover_drill"},
+                        cli_command="kdn --json vaydns-failover-test --mode failover_drill",
+                        risk_level="low",
+                        requires_approval=False,
+                        rollback_command="No state mutation (read-only failover drill)",
+                        rationale="Confirm deterministic failover onto vaydns-noiz with --tcp-fallback under UDP/53 blackout.",
+                    ),
+                ]
+            )
+            mttr = 2800
         elif rc == "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI":
             steps.extend(
                 [

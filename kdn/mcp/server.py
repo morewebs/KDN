@@ -1266,6 +1266,48 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_bandit_select",
+        "description": (
+            "Project KDN v2.34.0 Multi-Armed Bandit Adaptive Carrier & Evasion Selector: "
+            "runs non-stationary Discounted Thompson Sampling or Discounted UCB1 across "
+            "KDN's (carrier, evasion_strategy) arms per ASN, regime, and time-of-day window "
+            "with concept-drift shock detection, HMAC-SHA256 signed state export, and "
+            "Windows/Linux/Rooted Android runtime plans."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["simulate", "select"], "default": "simulate"},
+                "scenario": {
+                    "type": "string",
+                    "enum": [
+                        "iran-evening-dpi-shift",
+                        "irancell-cellular-udp-loss",
+                        "tci-nin-whitelist-lockdown",
+                        "shatel-quic-throttle-recovery",
+                    ],
+                    "default": "iran-evening-dpi-shift",
+                },
+                "algorithm": {
+                    "type": "string",
+                    "enum": ["discounted_thompson", "discounted_ucb1"],
+                    "default": "discounted_thompson",
+                },
+                "asn": {"type": "string", "default": "AS197207"},
+                "regime": {"type": "string", "default": "SNI_DPI_FILTERED"},
+                "time_bucket": {
+                    "type": "string",
+                    "enum": ["off_peak", "daytime", "peak_evening", "midnight_window"],
+                    "default": "peak_evening",
+                },
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "rounds_per_phase": {"type": "integer", "default": 36},
+                "discount_gamma": {"type": "number", "default": 0.96},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_triage_playbook",
         "description": (
             "Project KDN v2.33.0 Local AI Incident Triage & Autonomous Recovery Playbook "
@@ -2664,6 +2706,34 @@ class KDNMCPServer:
                 approve_high_risk=bool(args.get("approve_high_risk", False)),
                 execute_mcp=bool(args.get("execute_mcp", False)),
                 jsonl_input=args.get("jsonl_input"),
+                feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+            )
+
+        if name == "kdn_bandit_select":
+            from kdn.router.bandit_selector import (
+                run_bandit_select,
+                run_live_bandit_simulation,
+            )
+
+            mode = str(args.get("mode", "simulate")).lower().replace("-", "_")
+            algorithm = str(args.get("algorithm", "discounted_thompson")).lower().replace("-", "_")
+            target_os = str(args.get("target_os", "linux"))
+            discount_gamma = float(args.get("discount_gamma", 0.96))
+            if mode == "select":
+                return run_bandit_select(
+                    asn=str(args.get("asn", "AS197207")),
+                    regime=str(args.get("regime", "SNI_DPI_FILTERED")),
+                    time_bucket=str(args.get("time_bucket", "peak_evening")),
+                    target_os=target_os,
+                    algorithm=algorithm,
+                    discount_gamma=discount_gamma,
+                )
+            return await run_live_bandit_simulation(
+                scenario=str(args.get("scenario", "iran-evening-dpi-shift")),
+                algorithm=algorithm,
+                rounds_per_phase=int(args.get("rounds_per_phase", 36)),
+                discount_gamma=discount_gamma,
+                target_os=target_os,
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )
 

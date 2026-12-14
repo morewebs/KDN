@@ -882,6 +882,21 @@ class AutonomousPolicyController:
                 f"Chaos suite '{suite_name}' evaluated: score={score:.1f}/100 ({grade}), "
                 f"sla_passed={sla_ok}, mttr={mttr:.1f}ms."
             )
+        elif stype == "oob_rendezvous_completed":
+            ch = str(signal.details.get("channel", "all"))
+            channels_v = list(signal.details.get("channels_verified", []))
+            prof = str(signal.details.get("acoustic_profile", "audible"))
+            sha = str(signal.details.get("bundle_sha256", ""))
+            ok = bool(signal.details.get("passed", False))
+            self.state.active_constraints["oob_rendezvous_channel"] = ch
+            self.state.active_constraints["oob_rendezvous_channels_verified"] = channels_v
+            self.state.active_constraints["oob_rendezvous_acoustic_profile"] = prof
+            self.state.active_constraints["oob_rendezvous_bundle_sha256"] = sha
+            self.state.active_constraints["oob_rendezvous_passed"] = ok
+            reason = (
+                f"Air-gapped OOB rendezvous ({ch}, profile={prof}) completed: "
+                f"channels={channels_v}, passed={ok}."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

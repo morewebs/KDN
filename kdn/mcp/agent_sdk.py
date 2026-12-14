@@ -1099,3 +1099,28 @@ class AutonomousBlackoutAgent:
                 "feed_policy_controller": feed_policy_controller,
             },
         )
+
+    async def run_oob_rendezvous(
+        self,
+        *,
+        mode: str = "live_test",
+        channel: str = "all",
+        target_os: str = "linux",
+        acoustic_profile: str = "audible",
+        qr_drop_rate: float = 0.30,
+        acoustic_noise_stddev: float = 0.04,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.31.0 Air-Gapped OOB Rendezvous (Fountain QR, Acoustic FSK, LAN UDP) via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_oob_rendezvous",
+            {
+                "mode": mode,
+                "channel": channel,
+                "target_os": target_os,
+                "acoustic_profile": acoustic_profile,
+                "qr_drop_rate": qr_drop_rate,
+                "acoustic_noise_stddev": acoustic_noise_stddev,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )

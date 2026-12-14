@@ -56,6 +56,23 @@ from .split_tunnel import (
     run_live_split_tunnel_test,
     run_split_tunnel_compile_only,
 )
+from .ruleset_compiler import (
+    IRAN_NIN_ASN_CATALOG,
+    RULESET_PROFILES,
+    RULESET_URI_PREFIX,
+    RuleSetDelta,
+    RuleSetSnapshot,
+    apply_ruleset_delta,
+    build_ruleset_snapshot,
+    compile_ruleset_bundle,
+    compute_ruleset_delta,
+    hot_reload_runtime_components,
+    open_and_verify_delta_uri,
+    run_live_ruleset_update_test,
+    run_ruleset_compile_only,
+    seal_delta_uri,
+    split_delta_sms_chunks,
+)
 
 __all__ = [
     "MultiRouteBonder",
@@ -104,4 +121,19 @@ __all__ = [
     "compile_split_tunnel_rules",
     "run_live_split_tunnel_test",
     "run_split_tunnel_compile_only",
+    "IRAN_NIN_ASN_CATALOG",
+    "RULESET_PROFILES",
+    "RULESET_URI_PREFIX",
+    "RuleSetDelta",
+    "RuleSetSnapshot",
+    "apply_ruleset_delta",
+    "build_ruleset_snapshot",
+    "compile_ruleset_bundle",
+    "compute_ruleset_delta",
+    "hot_reload_runtime_components",
+    "open_and_verify_delta_uri",
+    "run_live_ruleset_update_test",
+    "run_ruleset_compile_only",
+    "seal_delta_uri",
+    "split_delta_sms_chunks",
 ]

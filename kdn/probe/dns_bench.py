@@ -371,3 +371,100 @@ class AdaptiveDNSBenchmarker:
             cli_hint=cli_hint,
             profiles=[p.to_dict() for p in ranked],
         )
+
+    @classmethod
+    async def benchmark_rr_type_survivability(
+        cls,
+        ip: str,
+        udp_port: int = 53,
+        tcp_port: int = 53,
+        tunnel_domain: str = "t.kdn.local",
+        rr_types: Optional[Sequence[str]] = None,
+        timeout: float = 1.0,
+    ) -> Dict[str, Any]:
+        """
+        Probes a resolver across all 9 VayDNS RR types (TXT, CAA, SRV, CNAME, AAAA,
+        MX, NS, A, NULL) over UDP plus RFC 1035 TCP/53 fallback survivability, detecting
+        per-RR DPI blocks (REFUSED/NXDOMAIN/timeout) and Iran 10.10.34.34-36 sinkholes.
+        """
+        from kdn.carriers.vaydns_noiz import (
+            IRAN_SINKHOLE_IPS,
+            VAYDNS_RR_TYPES,
+            tcp_dns_exchange,
+            udp_dns_exchange_raw,
+        )
+
+        target_rrs = [r.upper() for r in (rr_types or VAYDNS_RR_TYPES) if r.upper() in VAYDNS_RR_TYPES]
+        surviving_rrs: List[str] = []
+        blocked_rrs: List[str] = []
+        sinkholed_rrs: List[str] = []
+        per_rr_ms: Dict[str, Optional[float]] = {}
+
+        for rr in target_rrs:
+            qname = encode_qname(b"kdn-rr-probe", tunnel_domain, msg_type="p")
+            q = dns.message.make_query(qname, dns.rdatatype.from_text(rr), use_edns=True, payload=1232)
+            wire = q.to_wire()
+            t0 = time.monotonic()
+            resp_wire = await udp_dns_exchange_raw(wire, ip, udp_port, timeout=timeout)
+            rtt = round((time.monotonic() - t0) * 1000.0, 2)
+            if not resp_wire:
+                blocked_rrs.append(rr)
+                per_rr_ms[rr] = None
+                continue
+            try:
+                resp = dns.message.from_wire(resp_wire)
+            except Exception:
+                blocked_rrs.append(rr)
+                per_rr_ms[rr] = None
+                continue
+            if resp.rcode() != dns.rcode.NOERROR:
+                blocked_rrs.append(rr)
+                per_rr_ms[rr] = None
+                continue
+            is_sink = any(
+                str(rd.address) in IRAN_SINKHOLE_IPS
+                for rrset in resp.answer
+                if rrset.rdtype == dns.rdatatype.A
+                for rd in rrset
+            )
+            if is_sink:
+                sinkholed_rrs.append(rr)
+                per_rr_ms[rr] = None
+                continue
+            surviving_rrs.append(rr)
+            per_rr_ms[rr] = rtt
+
+        # Probe RFC 1035 TCP/53 fallback survivability
+        tcp_rr = surviving_rrs[0] if surviving_rrs else "TXT"
+        q_tcp = dns.message.make_query(
+            encode_qname(b"kdn-tcp-probe", tunnel_domain, msg_type="p"),
+            dns.rdatatype.from_text(tcp_rr),
+            use_edns=True,
+            payload=1232,
+        )
+        t0 = time.monotonic()
+        tcp_wire = await tcp_dns_exchange(q_tcp.to_wire(), ip, tcp_port, timeout=timeout * 1.5)
+        tcp_rtt = round((time.monotonic() - t0) * 1000.0, 2)
+        tcp_ok = False
+        if tcp_wire:
+            try:
+                tcp_resp = dns.message.from_wire(tcp_wire)
+                tcp_ok = tcp_resp.rcode() == dns.rcode.NOERROR
+            except Exception:
+                tcp_ok = False
+
+        recommended_rr = surviving_rrs[0] if surviving_rrs else ("TCP-FALLBACK" if tcp_ok else "NONE")
+        return {
+            "ip": ip,
+            "udp_port": udp_port,
+            "tcp_port": tcp_port,
+            "rr_types_tested": target_rrs,
+            "surviving_rr_types": surviving_rrs,
+            "blocked_rr_types": blocked_rrs,
+            "sinkholed_rr_types": sinkholed_rrs,
+            "per_rr_rtt_ms": per_rr_ms,
+            "tcp53_fallback_ok": tcp_ok,
+            "tcp53_rtt_ms": tcp_rtt if tcp_ok else None,
+            "recommended_rr_type": recommended_rr,
+            "survival_ratio": round(len(surviving_rrs) / max(1, len(target_rrs)), 3),
+        }

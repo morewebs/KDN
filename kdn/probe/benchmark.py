@@ -51,6 +51,9 @@ from kdn.carriers import (
     ShadowTLSV3CarrierClient,
     ShadowTLSV3CarrierServer,
     ShadowTLSV3Config,
+    VayDNSNoizClient,
+    VayDNSNoizConfig,
+    VayDNSNoizServer,
 )
 from kdn.crypto import KeyPair
 
@@ -67,6 +70,7 @@ ALL_BENCH_CARRIERS = (
     "quic-masque",
     "dns-txt",
     "dns-aaaa",
+    "vaydns-noiz",
     "mesh-3hop",
 )
 
@@ -105,6 +109,8 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_dns("TXT", min(payload_bytes, 256)))
             elif name == "dns-aaaa":
                 results.append(await cls._bench_dns("AAAA", min(payload_bytes, 256)))
+            elif name == "vaydns-noiz":
+                results.append(await cls._bench_vaydns_noiz(min(payload_bytes, 256)))
             elif name == "mesh-3hop":
                 results.append(await cls._bench_mesh(payload_bytes))
 
@@ -434,3 +440,41 @@ class CarrierBenchmarkHarness:
         finally:
             await srv.stop()
             await decoy.stop()
+
+    @classmethod
+    async def _bench_vaydns_noiz(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        psk = b"kdn-bench-vaydns-noiz-psk"
+        srv = VayDNSNoizServer(
+            host="127.0.0.1",
+            udp_port=0,
+            tcp_port=0,
+            tunnel_domain="t.kdn.local",
+            server_keypair=kp,
+            psk=psk,
+            on_stream=disp.handle_stream,
+        )
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cfg = VayDNSNoizConfig.from_preset(
+                preset="iran-nin-survival",
+                remote_host="127.0.0.1",
+                udp_port=srv.bound_udp_port,
+                tcp_port=srv.bound_tcp_port,
+                tunnel_domain="t.kdn.local",
+                psk=psk,
+            )
+            cfg.noiz.cover_ratio = 0.0
+            cfg.noiz.min_jitter_ms = 0.0
+            cfg.noiz.max_jitter_ms = 0.0
+            cli = VayDNSNoizClient(cfg, server_static_pubkey=kp.public_bytes)
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("vaydns-noiz", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()

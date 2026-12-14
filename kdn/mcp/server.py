@@ -1439,6 +1439,39 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_xhttp_dual",
+        "description": (
+            "v2.37.0 (12th Covert Carrier): Run live 2-port asymmetric KDN-XHTTP v2 Dual-Path CDN "
+            "verification (separated uplink/downlink endpoints, randomizable X-Padding, XMUX pool, "
+            "active-probe HTTP decoy) or synthesize Xray-core downloadSettings JSON + vless:// URI "
+            "and Windows/Linux/Rooted Android runtime plans."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["test", "synth"], "default": "test"},
+                "preset": {
+                    "type": "string",
+                    "enum": ["cdn-asymmetric-iran", "reality-dual-path", "mobile-low-overhead"],
+                    "default": "cdn-asymmetric-iran",
+                },
+                "xhttp_mode": {
+                    "type": "string",
+                    "enum": ["auto", "packet-up", "stream-up", "stream-one"],
+                },
+                "payload_bytes": {"type": "integer", "default": 2048},
+                "uplink_host": {"type": "string", "default": "104.18.22.44"},
+                "downlink_host": {"type": "string", "default": "151.101.65.140"},
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    }
 ]
 
 
@@ -2790,6 +2823,29 @@ class KDNMCPServer:
                 algorithm=algorithm,
                 rounds_per_phase=int(args.get("rounds_per_phase", 36)),
                 discount_gamma=discount_gamma,
+                target_os=target_os,
+                feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+            )
+
+        if name == "kdn_xhttp_dual":
+            from kdn.carriers.xhttp_dual import run_live_xhttp_dual_test, synthesize_xhttp_dual_bundle
+
+            mode = str(args.get("mode", "test")).lower()
+            preset = str(args.get("preset", "cdn-asymmetric-iran"))
+            xhttp_mode = args.get("xhttp_mode")
+            target_os = str(args.get("target_os", "linux"))
+            if mode == "synth":
+                return synthesize_xhttp_dual_bundle(
+                    preset=preset,
+                    uplink_host=str(args.get("uplink_host", "104.18.22.44")),
+                    downlink_host=str(args.get("downlink_host", "151.101.65.140")),
+                    xhttp_mode=str(xhttp_mode) if xhttp_mode else None,
+                    target_os=target_os,
+                )
+            return await run_live_xhttp_dual_test(
+                preset=preset,
+                xhttp_mode=str(xhttp_mode) if xhttp_mode else None,
+                payload_bytes=int(args.get("payload_bytes", 2048)),
                 target_os=target_os,
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )

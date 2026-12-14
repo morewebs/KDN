@@ -948,6 +948,21 @@ class AutonomousPolicyController:
                 f"Multi-armed bandit ({alg}) selected {arm_id} for {asn}/{time_bucket} "
                 f"(posterior={post_mean:.3f}, drift_events={drift_cnt}, passed={ok})."
             )
+        elif stype == "anytls_tls_in_tls_verified":
+            preset = str(signal.details.get("padding_preset", "default"))
+            stealth = float(signal.details.get("stealth_score", 0.0))
+            mask_rate = float(signal.details.get("clienthello_mask_rate", 0.0))
+            decoy_ok = bool(signal.details.get("active_probe_decoy_ok", False))
+            ok = bool(signal.details.get("passed", True))
+            self.state.active_constraints["anytls_padding_preset"] = preset
+            self.state.active_constraints["anytls_stealth_score"] = round(stealth, 2)
+            self.state.active_constraints["anytls_clienthello_mask_rate"] = round(mask_rate, 4)
+            self.state.active_constraints["anytls_active_probe_decoy_ok"] = decoy_ok
+            self.state.active_constraints["anytls_verified"] = ok
+            reason = (
+                f"KDN-AnyTLS TLS-in-TLS anti-fingerprinting verified (preset={preset}, "
+                f"stealth={stealth:.1f}, mask={mask_rate:.2f}, decoy={decoy_ok}, passed={ok})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

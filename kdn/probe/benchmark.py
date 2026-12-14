@@ -44,6 +44,9 @@ from kdn.carriers import (
     SplitHTTPCarrierClient,
     SplitHTTPCarrierServer,
     SplitHTTPConfig,
+    XHTTPDualCarrierClient,
+    XHTTPDualCarrierServer,
+    XHTTPDualConfig,
 )
 from kdn.crypto import KeyPair
 
@@ -54,6 +57,7 @@ ALL_BENCH_CARRIERS = (
     "amnezia-udp",
     "amneziawg-v2",
     "anytls",
+    "xhttp-dual",
     "hysteria2",
     "quic-masque",
     "dns-txt",
@@ -84,6 +88,8 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_amneziawg_v2(payload_bytes))
             elif name == "anytls":
                 results.append(await cls._bench_anytls(payload_bytes))
+            elif name == "xhttp-dual":
+                results.append(await cls._bench_xhttp_dual(payload_bytes))
             elif name == "hysteria2":
                 results.append(await cls._bench_hysteria2(payload_bytes))
             elif name == "quic-masque":
@@ -344,6 +350,38 @@ class CarrierBenchmarkHarness:
             hs_ms = (time.monotonic() - t0) * 1000.0
             try:
                 return await cls._measure_session("anytls", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_xhttp_dual(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        srv_cfg = XHTTPDualConfig.from_preset(
+            preset="cdn-asymmetric-iran",
+            uplink_host="127.0.0.1",
+            uplink_port=0,
+            downlink_host="127.0.0.1",
+            downlink_port=0,
+        )
+        srv = XHTTPDualCarrierServer(srv_cfg, kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli_cfg = XHTTPDualConfig.from_preset(
+                preset="cdn-asymmetric-iran",
+                uplink_host="127.0.0.1",
+                uplink_port=srv.uplink_bound_port,
+                downlink_host="127.0.0.1",
+                downlink_port=srv.downlink_bound_port,
+            )
+            cli = XHTTPDualCarrierClient(cli_cfg, kp.public_bytes, seed=238)
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("xhttp-dual", sess, hs_ms, nbytes)
             finally:
                 await sess.close()
         finally:

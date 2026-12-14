@@ -2422,5 +2422,61 @@ def cmd_split_tunnel(
     _emit(res, ctx.obj["json"], title=f"KDN Per-App Split-Tunnel & Flow Inspector ({m})")
 
 
+@cli.command("ruleset-compile")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "compile"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live signed delta hot-reload verification or compile-only multi-format GeoIP/GeoSite export.",
+)
+@click.option(
+    "--profile",
+    type=click.Choice(
+        [
+            "iran-nin-full",
+            "iran-banking-minimal",
+            "iran-nin-blackout-strict",
+            "dual-stack-custom",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-nin-full",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_ruleset_compile(
+    ctx: click.Context,
+    mode: str,
+    profile: str,
+    target_os: str,
+) -> None:
+    """Run the v2.27.0 Live GeoIP/GeoSite Rule-Set Compiler & Iran NIN Whitelist Auto-Updater (51st CLI command)."""
+    from ..router.ruleset_compiler import (
+        run_live_ruleset_update_test,
+        run_ruleset_compile_only,
+    )
+
+    m = mode.lower()
+    if m == "compile":
+        res = run_ruleset_compile_only(profile=profile.lower(), target_os=target_os)
+    else:
+        res = asyncio.run(
+            run_live_ruleset_update_test(
+                profile=profile.lower(),
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN GeoIP/GeoSite Rule-Set Compiler ({m})")
+
+
 if __name__ == "__main__":
     cli()

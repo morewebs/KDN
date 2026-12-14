@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import kdn
 import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
@@ -183,7 +184,7 @@ async def test_mcp_sdk_fastapi_and_gui_workbench_integration() -> None:
     gui_resp = client.get("/")
     assert gui_resp.status_code == 200
     assert "runAnyTLSBtn" in gui_resp.text
-    assert "v2.35.0" in gui_resp.text
+    assert f"v{kdn.__version__}" in gui_resp.text
 
 
 def test_cli_anytls_command() -> None:

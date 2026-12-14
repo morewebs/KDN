@@ -5,7 +5,8 @@ KDN Local Experimentation GUI Backend (`kdn.gui.app`)
 FastAPI backend serving the interactive KDN Dark-Ops Experimentation Workbench
 for packet crafting, Blackout Autopsy probing, multi-resolver DNS striping,
 TLS ClientHello SNI fragmentation visualization, Rooted Android / Linux / Windows
-kernel hook generation, and direct MCP JSON-RPC console testing.
+kernel hook generation, live Supervised Runtime & Bandit Drift evaluation, and
+direct MCP JSON-RPC console testing.
 """
 
 from __future__ import annotations
@@ -27,6 +28,13 @@ _mcp = KDNMCPServer()
 STATIC_HTML = Path(__file__).parent / "static" / "index.html"
 _TITLE_VERSION_RE = re.compile(r"(<title>[^<]*?)\bv\d+\.\d+\.\d+\b")
 _BADGE_VERSION_RE = re.compile(r"(KDN\s+(?:Workbench|Dark-Ops)[^<]*?)\bv\d+\.\d+\.\d+\b")
+_SUPERVISED_BANNER = (
+    '<div style="background:#0b1326;border-bottom:1px solid #1e293b;padding:8px 18px;'
+    'display:flex;justify-content:space-between;align-items:center;font-family:system-ui,sans-serif;font-size:13px;">'
+    '<span style="color:#94a3b8;">New in v2.52.0: Live Supervised Runtime, Real-Binary Interop &amp; 4-Phase Bandit Drift Workbench</span>'
+    '<a href="/supervised" style="color:#06b6d4;font-weight:700;text-decoration:none;border:1px solid #06b6d4;'
+    'padding:4px 10px;border-radius:6px;">Open /supervised Workbench &rarr;</a></div>'
+)
 
 
 def _render_index_html() -> str:
@@ -37,6 +45,8 @@ def _render_index_html() -> str:
         html = _BADGE_VERSION_RE.sub(rf"\1{target}", html, count=1)
         if target not in html:
             html = re.sub(r"\bv2\.39\.0\b", target, html)
+    if 'href="/supervised"' not in html:
+        html = re.sub(r"(<body[^>]*>)", rf"\1\n{_SUPERVISED_BANNER}", html, count=1)
     return html
 
 
@@ -74,6 +84,7 @@ from kdn.gui.v247_routes import v247_router
 from kdn.gui.v249_routes import v249_router
 from kdn.gui.v250_routes import v250_router
 from kdn.gui.v251_routes import v251_router
+from kdn.gui.v252_routes import v252_router
 
 app.include_router(telemetry_router)
 app.include_router(shadowtls_vaydns_router)
@@ -82,6 +93,7 @@ app.include_router(v247_router)
 app.include_router(v249_router)
 app.include_router(v250_router)
 app.include_router(v251_router)
+app.include_router(v252_router)
 
 
 @app.get("/metrics")

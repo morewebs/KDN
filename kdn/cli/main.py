@@ -2769,3 +2769,79 @@ def cmd_oob_rendezvous(
         )
     _emit(res, ctx.obj["json"], title=f"KDN Air-Gapped OOB Rendezvous ({channel.lower()})")
 
+
+@cli.command("triage")
+@click.option(
+    "--mode",
+    type=click.Choice(["execute", "compile"], case_sensitive=False),
+    default="execute",
+    show_default=True,
+)
+@click.option(
+    "--preset",
+    type=click.Choice(
+        [
+            "iran-nin-2026-escalation",
+            "cellular-udp-throttle-storm",
+            "multi-vector-dpi-middlebox",
+            "regional-isp-sni-whitelist-lockdown",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-nin-2026-escalation",
+    show_default=True,
+)
+@click.option(
+    "--autonomy",
+    "autonomy_level",
+    type=click.Choice(["read-only", "dry-run", "supervised"], case_sensitive=False),
+    default="supervised",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.option("--approve-high-risk/--no-approve-high-risk", default=False, show_default=True)
+@click.option("--execute-mcp/--no-execute-mcp", default=False, show_default=True)
+@click.option("--feed-policy/--no-feed-policy", default=True, show_default=True)
+@click.pass_context
+def cmd_triage(
+    ctx: click.Context,
+    mode: str,
+    preset: str,
+    autonomy_level: str,
+    target_os: str,
+    approve_high_risk: bool,
+    execute_mcp: bool,
+    feed_policy: bool,
+) -> None:
+    """Run the v2.33.0 Local AI Incident Triage & Autonomous Recovery Playbook Compiler (57th CLI command)."""
+    from ..mcp.triage_playbook import (
+        run_live_triage_playbook_test,
+        run_triage_compile,
+    )
+
+    m = mode.lower().replace("-", "_")
+    auto_norm = autonomy_level.lower().replace("-", "_")
+    if m == "compile":
+        res = run_triage_compile(
+            preset=preset.lower(),
+            target_os=target_os.lower(),
+            autonomy_level=auto_norm,
+        )
+    else:
+        res = asyncio.run(
+            run_live_triage_playbook_test(
+                preset=preset.lower(),
+                target_os=target_os.lower(),
+                autonomy_level=auto_norm,
+                approve_high_risk=approve_high_risk,
+                execute_mcp=execute_mcp,
+                feed_policy_controller=feed_policy,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Local AI Incident Triage ({preset.lower()})")

@@ -462,14 +462,14 @@ async def run_supervised_proxy_daemon_test(
     echo_srv = await asyncio.start_server(_echo_target, "127.0.0.1", 0)
     echo_port = int(echo_srv.sockets[0].getsockname()[1])
 
-    secondary_stalled = {"flag": False}
+    stalled_ep = {"id": None}
 
     async def _dial_primary_dead() -> ProxyBackendHandle:
         raise ConnectionRefusedError("primary xray edge blocked")
 
     async def _dial_secondary() -> ProxyBackendHandle:
         async def _open(h: str, p: int) -> Tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-            if secondary_stalled["flag"]:
+            if stalled_ep["id"] == "ep-singbox-secondary":
                 raise TimeoutError("mid-transfer DPI graylist stall on secondary")
             return await asyncio.open_connection(h, p)
 
@@ -477,6 +477,8 @@ async def run_supervised_proxy_daemon_test(
 
     async def _dial_tertiary() -> ProxyBackendHandle:
         async def _open(h: str, p: int) -> Tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+            if stalled_ep["id"] == "ep-hy2-tertiary":
+                raise TimeoutError("mid-transfer DPI graylist stall on tertiary")
             return await asyncio.open_connection(h, p)
 
         return ProxyBackendHandle("ep-hy2-tertiary", "hysteria2", _open, evidence_type="loopback")
@@ -503,7 +505,7 @@ async def run_supervised_proxy_daemon_test(
             socks5_ok = hashlib.sha256(r1).hexdigest() == hashlib.sha256(p1).hexdigest()
 
             # Phase 2: Inject stall on secondary -> HTTP CONNECT auto-failover to tertiary
-            secondary_stalled["flag"] = True
+            stalled_ep["id"] = initial_active
             p2 = os.urandom(payload_bytes)
             r2 = await _http_connect_echo_roundtrip(daemon.bound_port, echo_port, p2)
             http_connect_ok = hashlib.sha256(r2).hexdigest() == hashlib.sha256(p2).hexdigest()

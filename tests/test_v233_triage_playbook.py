@@ -35,6 +35,8 @@ def test_alert_storm_correlator_all_presets() -> None:
         "multi-vector-dpi-middlebox": "STATEFUL_DPI_RST_AND_STALL",
         "regional-isp-sni-whitelist-lockdown": "REGIONAL_SNI_WHITELIST_LOCKDOWN",
         "asymmetric-cdn-upload-throttle-and-tls-dpi": "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI",
+        "active-probe-tls-downgrade-mitm": "ACTIVE_PROBE_AND_TLS_DOWNGRADE_MITM",
+        "dns-only-rr-block-and-udp53-blackout": "DNS_ONLY_RR_FILTER_AND_UDP53_BLACKOUT",
     }
     correlator = AlertStormCorrelator()
     for preset in TRIAGE_PRESETS:

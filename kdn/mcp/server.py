@@ -1266,6 +1266,36 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_xhttp_failover",
+        "description": (
+            "Project KDN v2.38.0 3-Tier Asymmetric CDN Self-Healing Failover: runs live encrypted "
+            "loopback verification (KDN-XHTTP Dual-Path 2-port -> KDN-AnyTLS dynamic padding -> "
+            "Hysteria 2 Gecko/Brutal), deterministic asymmetric-cdn-dpi-escalation failover drill, "
+            "or asymmetric-upload-throttle-drift bandit drill."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "failover_drill", "bandit_drill"],
+                    "default": "live_test",
+                },
+                "payload_bytes": {"type": "integer", "default": 1024},
+                "preset": {
+                    "type": "string",
+                    "enum": ["cdn-asymmetric-iran", "reality-dual-path", "mobile-low-overhead"],
+                    "default": "cdn-asymmetric-iran",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+            },
+        },
+    },
+    {
         "name": "kdn_live_tls_in_tls_failover",
         "description": (
             "Project KDN v2.36.0 3-Tier TLS-in-TLS Self-Healing Failover: runs live encrypted "
@@ -2849,6 +2879,28 @@ class KDNMCPServer:
                 target_os=target_os,
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )
+
+        if name == "kdn_live_xhttp_failover":
+            mode = str(args.get("mode", "live_test")).lower()
+            if mode == "live_test":
+                from kdn.router.live_runtime import run_live_xhttp_dual_failover_test
+
+                return await run_live_xhttp_dual_failover_test(
+                    payload_bytes=int(args.get("payload_bytes", 1024)),
+                    preset=str(args.get("preset", "cdn-asymmetric-iran")),
+                )
+            if mode == "failover_drill":
+                from kdn.router.failover_daemon import run_failover_drill
+
+                return run_failover_drill(scenario="asymmetric-cdn-dpi-escalation")
+            if mode == "bandit_drill":
+                from kdn.router.bandit_selector import run_live_bandit_simulation
+
+                return await run_live_bandit_simulation(
+                    scenario="asymmetric-upload-throttle-drift",
+                    target_os=str(args.get("target_os", "linux")),
+                )
+            raise ValueError(f"Unsupported kdn_live_xhttp_failover mode: {mode}")
 
         if name == "kdn_live_tls_in_tls_failover":
             mode = str(args.get("mode", "live_test")).lower()

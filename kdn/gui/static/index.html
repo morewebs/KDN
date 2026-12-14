@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.27.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.28.0</span>
       </div>
     </div>
   </header>
@@ -275,6 +275,7 @@
           <button id="runLeakAuditBtn" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">TUN Leak Audit</button>
           <button id="runSplitTunnelBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white">Split-Tunnel &amp; Flows</button>
           <button id="runRulesetCompileBtn" class="px-3 py-1.5 rounded-lg bg-lime-600 hover:bg-lime-500 text-xs font-semibold text-white">GeoIP/GeoSite Rules</button>
+          <button id="runSubSyncBtn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white">OOB Sub Sync</button>
             <button id="runPolicyAutotuneBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Policy Auto-Tuner</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
@@ -287,7 +288,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.27.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.28.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -307,7 +308,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.27.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.28.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -1601,6 +1602,34 @@ Content-Type: text/plain
           sms_chunks_count: data.sms_chunks_count,
           flow_transitions: data.flow_transitions,
           compiled_summary: data.compiled_summary
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runSubSyncBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running Out-of-Band (OOB) DNS-TXT Bridge & Carrier Subscription Sync + Handshake Pruning...';
+      try {
+        const resp = await fetch('/api/v2/runtime/subscription-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'live_test', profile: 'iran-blackout-resilient', target_os: 'linux' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          profile: data.profile,
+          oob_channel: data.oob_channel,
+          oob_envelope_verified: data.oob_envelope_verified,
+          tampered_envelope_rejected: data.tampered_envelope_rejected,
+          sinkhole_contamination_sanitized: data.sinkhole_contamination_sanitized,
+          duplicates_removed: data.duplicates_removed,
+          dns_txt_chunk_count: data.dns_txt_chunk_count,
+          registry: data.registry
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

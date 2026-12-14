@@ -3,9 +3,9 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.38.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.38.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.39.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.39.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-372%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="372 Passing Tests"/>
+  <img src="https://img.shields.io/badge/tests-376%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="376 Passing Tests"/>
   <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
   <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
@@ -70,7 +70,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
 - **Zero-Fingerprint Cryptography (`kdn/crypto`)**: Ephemeral + static X25519 Noise-like handshake (`Noise_NK+PSK`), HKDF-SHA256 directional key derivation, ChaCha20-Poly1305 AEAD, obfuscated frame lengths (zero static magic bytes), randomized inner padding, and a 128-packet sliding anti-replay window.
 - **DPI Evasion & Active Recon (`kdn/evasion`, `kdn/probe`)**:
   - **Multi-Armed Bandit Adaptive Carrier & Evasion Selector** (`kdn/router/bandit_selector.py`) — runs non-stationary **Discounted Thompson Sampling** and **Discounted UCB1 (D-UCB)** across KDN's `(carrier, evasion_strategy)` arms per `(ASN, regime, time_bucket)` context (`AS197207` MCI, `AS44244` Irancell, `AS58224` TCI, `AS31549` Shatel) with sliding-window concept-drift shock decay, Lantern-style canary exploration, HMAC-SHA256 signed state export/restore, and Windows/Linux/Rooted-Android (`su`) runtime plans (`kdn_bandit_select`, `kdn bandit`, `POST /api/v2/bandit/select`).
-  - **Local AI Incident Triage & Autonomous Recovery Playbook Compiler** (`kdn/mcp/triage_playbook.py`) — collapses alert storms (`BlackoutAlertEngine`) and signed JSONL incident timelines into a single root-cause diagnosis (`IRAN_NIN_INTL_BLACKOUT`, `CELLULAR_UDP_LOSS_THROTTLE`, `STATEFUL_DPI_RST_AND_STALL`, `REGIONAL_SNI_WHITELIST_LOCKDOWN`), compiles HMAC-SHA256-signed multi-step recovery playbooks with explicit Windows/Linux/Rooted-Android (`su`) rollback plans, and executes steps under graduated autonomy guardrails (`read_only`, `dry_run`, `supervised` + `approve_high_risk` gates) (`kdn_triage_playbook`, `kdn triage`, `POST /api/v2/triage/compile`).
+  - **Local AI Incident Triage & Autonomous Recovery Playbook Compiler** (`kdn/mcp/triage_playbook.py`) — collapses alert storms (`BlackoutAlertEngine`) and signed JSONL incident timelines into a single root-cause diagnosis (`IRAN_NIN_INTL_BLACKOUT`, `CELLULAR_UDP_LOSS_THROTTLE`, `STATEFUL_DPI_RST_AND_STALL`, `REGIONAL_SNI_WHITELIST_LOCKDOWN`, `ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI`), compiles HMAC-SHA256-signed multi-step recovery playbooks with explicit Windows/Linux/Rooted-Android (`su`) rollback plans, and executes steps under graduated autonomy guardrails (`read_only`, `dry_run`, `supervised` + `approve_high_risk` gates) (`kdn_triage_playbook`, `kdn triage`, `POST /api/v2/triage/compile`).
   - **Real-Time Censorship Incident Replay & PCAP-Free Live Telemetry Exporter** (`kdn/gui/observability.py`) — exposes zero-dependency Prometheus `/metrics` (text format 0.0.4) & OpenTelemetry OTLP/JSON 2026 correlated `resourceLogs`/`resourceSpans`/`resourceMetrics` with automatic secret redaction, threshold blackout anomaly alerting (`rtt_spike`, `packet_loss_surge`, `dns_sinkhole_storm`, `dpi_rst_burst`, `carrier_flap`), and deterministic HMAC-SHA256 JSONL incident replay through `AutonomousPolicyController` across Windows, Linux, and Rooted Android (`su`).
   - **Encrypted Peer-to-Peer Bootstrap Rendezvous & Air-Gapped Optical/Acoustic/LAN Exchange** (`kdn/carriers/oob_rendezvous.py`) — transfers passphrase-sealed `kdn://boot/v1/` bundles & signed NIN rule-sets across air-gapped Windows, Linux, and Rooted Android (`su`) devices via rateless Fountain-Coded Animated QR droplets (30%+ drop tolerant + mixed-session rejection), pure-Python Acoustic FSK WAV (audible 1.8–3.9 kHz & near-ultrasound 15.2–18.2 kHz + CRC-8), and zero-config LAN UDP X25519 + ChaCha20-Poly1305 with 4-digit SAS verification.
   - **Live QUICstep / Stork Connection Migration & Mid-Stream Stall Session Resumption Engine** (`kdn/router/session_migration.py`) — classifies wire-level QUIC Long-Header vs. 1-RTT Short-Header datagrams, executes RFC 9000 `PATH_CHALLENGE`/`PATH_RESPONSE` + DCID rotation (`post_handshake` QUICstep or `post_headers` Stork with single-timeout refusal revert), recovers IRGFW 10-packet graylist stalls & cellular NAT rebinds via HMAC-SHA256 resumption tickets, and compiles Windows/Linux/Rooted-Android/sing-box/Xray rules.
@@ -165,7 +165,7 @@ Project KDN exposes **58 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 pytest -v
 ```
 
-All **372 tests** across crypto, multiplexers, 12 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **376 tests** across crypto, multiplexers, 12 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

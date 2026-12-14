@@ -839,6 +839,15 @@ async def run_live_oob_rendezvous_test(
             frames_needed += 1
             if dec.is_complete:
                 break
+        if not dec.is_complete:
+            # Rateless fountain continues emitting fresh sequence droplets until decoder completes
+            next_seq = len(stream)
+            for seq in range(next_seq, next_seq + max(enc.k * 6, 32)):
+                if rng.random() >= qr_drop_rate:
+                    dec.feed_uri(enc.droplet(seq).to_uri())
+                    frames_needed += 1
+                    if dec.is_complete:
+                        break
         recovered_qr = dec.reconstruct()
         opened_qr = open_bootstrap_bundle(recovered_qr.decode("utf-8"), passphrase)
         svg_preview = render_droplet_svg(stream[0])

@@ -34,6 +34,7 @@ def test_alert_storm_correlator_all_presets() -> None:
         "cellular-udp-throttle-storm": "CELLULAR_UDP_LOSS_THROTTLE",
         "multi-vector-dpi-middlebox": "STATEFUL_DPI_RST_AND_STALL",
         "regional-isp-sni-whitelist-lockdown": "REGIONAL_SNI_WHITELIST_LOCKDOWN",
+        "asymmetric-cdn-upload-throttle-and-tls-dpi": "ASYMMETRIC_CDN_AND_TLS_IN_TLS_DPI",
     }
     correlator = AlertStormCorrelator()
     for preset in TRIAGE_PRESETS:

@@ -17,11 +17,15 @@ class KDNExitDispatcher:
         self,
         allow_tcp_egress: bool = True,
         allow_ssh_exec: bool = False,
+        allow_sftp: bool = False,
         sftp_root: Optional[str] = None,
+        admin_token: Optional[str] = None,
     ) -> None:
         self.allow_tcp_egress = allow_tcp_egress
         self.allow_ssh_exec = allow_ssh_exec
-        self.sftp_root = Path(sftp_root).resolve() if sftp_root else Path.cwd().resolve()
+        self.allow_sftp = bool(allow_sftp)
+        self.sftp_root: Optional[Path] = Path(sftp_root).resolve() if sftp_root else None
+        self.admin_token = admin_token
 
     async def handle_stream(self, stream: MuxStream) -> None:
         spec = stream.target_spec.strip()
@@ -46,6 +50,9 @@ class KDNExitDispatcher:
             return
 
         if spec == "subsys:sftp":
+            if not self.allow_sftp or self.sftp_root is None:
+                await stream.mux.reject_stream(stream, "sftp subsystem disabled on exit node")
+                return
             await stream.mux.accept_stream(stream)
             await self._handle_sftp(stream)
             return
@@ -109,6 +116,9 @@ class KDNExitDispatcher:
         try:
             raw_req = await stream.read(65536)
             req = json.loads(raw_req.decode("utf-8"))
+            if self.admin_token is not None and req.get("admin_token") != self.admin_token:
+                await stream.write(json.dumps({"exit_code": -1, "stdout": "", "stderr": "Unauthorized ssh-exec admin token"}).encode("utf-8"))
+                return
             cmd = req.get("command", "")
             timeout = float(req.get("timeout", 30.0))
             proc = await asyncio.create_subprocess_shell(
@@ -129,8 +139,11 @@ class KDNExitDispatcher:
             await stream.close()
 
     def _safe_path(self, rel: str) -> Path:
-        candidate = (self.sftp_root / rel.lstrip("/")).resolve()
-        if not str(candidate).startswith(str(self.sftp_root)):
+        if self.sftp_root is None:
+            raise PermissionError("SFTP root is not configured")
+        root = self.sftp_root.resolve()
+        candidate = (root / rel.lstrip("/")).resolve()
+        if not candidate.is_relative_to(root):
             raise PermissionError("Path escapes SFTP root")
         return candidate
 

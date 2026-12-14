@@ -476,11 +476,13 @@ class DNSCarrierClient(CarrierClient):
         rx_stream_buf = bytearray()
         running = True
 
+        active_tasks: set[asyncio.Task] = set()
+
         async def pump_loop() -> None:
-            sem = asyncio.Semaphore(self.config.max_inflight_queries)
+            sem = asyncio.Semaphore(max(1, self.config.max_inflight_queries))
 
             async def send_one(pkt: bytes) -> None:
-                async with sem:
+                try:
                     metrics.packets_tx += 1
                     resp = await self._dns_rpc("d", pkt)
                     if resp:
@@ -500,20 +502,33 @@ class DNSCarrierClient(CarrierClient):
                                     await mux.feed_data(pt)
                                 except CryptoError:
                                     pass
+                finally:
+                    sem.release()
 
             idle_ticks = 0
             while running:
+                # Acquire concurrency capacity BEFORE popping ARQ or creating a task,
+                # preventing unbounded task queues and premature ARQ retransmit timers.
+                await sem.acquire()
+                if not running:
+                    sem.release()
+                    break
                 pkt = arq.pop_next_outbound_packet(force_poll=False)
                 if pkt is not None:
                     idle_ticks = 0
-                    asyncio.create_task(send_one(pkt))
+                    t = asyncio.create_task(send_one(pkt))
+                    active_tasks.add(t)
+                    t.add_done_callback(active_tasks.discard)
                     await asyncio.sleep(0.004)
                 else:
                     idle_ticks += 1
-                    # Poll server for downstream data / responses
                     poll_pkt = arq.pop_next_outbound_packet(force_poll=True)
                     if poll_pkt is not None:
-                        asyncio.create_task(send_one(poll_pkt))
+                        t = asyncio.create_task(send_one(poll_pkt))
+                        active_tasks.add(t)
+                        t.add_done_callback(active_tasks.discard)
+                    else:
+                        sem.release()
                     sleep_ms = self.config.poll_interval_ms if idle_ticks < 20 else min(150, self.config.poll_interval_ms * 3)
                     await asyncio.sleep(sleep_ms / 1000.0)
 
@@ -523,6 +538,10 @@ class DNSCarrierClient(CarrierClient):
             nonlocal running
             running = False
             pump_task.cancel()
+            for t in list(active_tasks):
+                t.cancel()
+            await asyncio.gather(pump_task, *list(active_tasks), return_exceptions=True)
+            active_tasks.clear()
 
         sess = CarrierSession(
             carrier_id=self.carrier_id,

@@ -87,10 +87,15 @@ class BlackoutAutopsyProbe:
         dns_poisoned = any(r["poisoned"] for r in dns_results)
         regime, plan = cls._classify_and_plan(dom_ok, intl_ok, dns_ok, dns_poisoned)
 
+        observations = cls._build_observations(dom_ok, intl_ok, dns_ok, dns_poisoned)
         return {
             "timestamp": int(time.time()),
             "host_os": platform.system(),
+            "evidence_type": "live_probe",
             "regime": regime,
+            "observations": observations["observations"],
+            "uncertainty": observations["uncertainty"],
+            "next_discriminating_check": observations["next_discriminating_check"],
             "summary": {
                 "domestic_http_alive": dom_ok,
                 "international_tcp443_alive": intl_ok,
@@ -103,6 +108,31 @@ class BlackoutAutopsyProbe:
                 "dns": list(dns_results),
             },
             "recommended_plan": plan,
+        }
+
+    @staticmethod
+    def _build_observations(dom_ok: bool, intl_ok: bool, dns_ok: bool, dns_poisoned: bool) -> dict:
+        obs: List[str] = []
+        if dns_poisoned:
+            obs.append("DNS response anomaly (known sinkhole IP returned)")
+        elif not dns_ok:
+            obs.append("DNS UDP/53 queries timed out or failed")
+        if intl_ok and (dns_poisoned or not dns_ok):
+            return {
+                "observations": obs + ["International TCP/443 reachable, DNS degraded"],
+                "uncertainty": "TLS/SNI DPI not directly verified by TCP connect + DNS checks alone",
+                "next_discriminating_check": "Run a real TLS ClientHello SNI probe against a permitted endpoint",
+            }
+        if not intl_ok and not dom_ok and not dns_ok:
+            return {
+                "observations": ["No tested route available (domestic TCP/80, international TCP/443, and DNS UDP/53 all failed)"],
+                "uncertainty": "Insufficient evidence to distinguish RF blackout from local firewall or interface outage; mesh/DTN requires a reachable peer with outside routing",
+                "next_discriminating_check": "Verify local interface link state, gateway ARP/ping, and local firewall rules",
+            }
+        return {
+            "observations": obs or ["Tested endpoints responded within timeout"],
+            "uncertainty": "TCP connect success does not guarantee sustained payload transfer without stall checks",
+            "next_discriminating_check": "Run authenticated end-to-end transfer check under kdn frag-ping or impairment harness",
         }
 
     @staticmethod

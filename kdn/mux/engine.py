@@ -24,7 +24,7 @@ import os
 import secrets
 import struct
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
@@ -82,6 +82,7 @@ class MuxStream:
         self._rx_buf = bytearray()
         self._connected_event = asyncio.Event()
         self._closed = False
+        self._peer_eof = False
         self._eof = False
         self.error: Optional[str] = None
         self.bytes_tx = 0
@@ -91,19 +92,20 @@ class MuxStream:
         self._connected_event.set()
 
     def _on_data(self, data: bytes) -> None:
-        if not self._eof and not self._closed:
+        if not self._peer_eof and not self._closed:
             self.bytes_rx += len(data)
             self._rx_queue.put_nowait(data)
 
     def _on_fin(self) -> None:
-        if not self._eof:
-            self._eof = True
+        # Mark peer FIN without setting _eof until buffered/queued bytes are drained.
+        if not self._peer_eof:
+            self._peer_eof = True
             self._rx_queue.put_nowait(None)
 
     def _on_rst(self, reason: str) -> None:
         self.error = reason
         self._closed = True
-        self._eof = True
+        self._peer_eof = True
         self._connected_event.set()
         self._rx_queue.put_nowait(None)
 
@@ -342,6 +344,9 @@ class PacketARQSession:
         mtu_payload: int = 90,
         rto_sec: float = 0.35,
         window_size: int = 64,
+        max_tx_buffer_bytes: int = 2 * 1024 * 1024,
+        max_ooo_buffer_bytes: int = 2 * 1024 * 1024,
+        retain_rx_queue: bool = False,
     ) -> None:
         if len(session_tag) != 4:
             raise ValueError("session_tag must be 4 bytes")
@@ -349,13 +354,18 @@ class PacketARQSession:
         self.mtu_payload = max(24, mtu_payload)
         self.rto_sec = rto_sec
         self.window_size = window_size
+        self.max_tx_buffer_bytes = max(self.mtu_payload * 4, int(max_tx_buffer_bytes))
+        self.max_ooo_buffer_bytes = max(self.mtu_payload * 4, int(max_ooo_buffer_bytes))
+        self.retain_rx_queue = bool(retain_rx_queue)
 
         self._tx_next_seq: int = 0
-        self._tx_queue: List[bytes] = []
+        self._tx_queue: deque[bytes] = deque()
+        self._tx_buffered_bytes: int = 0
         self._in_flight: "OrderedDict[int, _InFlightSegment]" = OrderedDict()
 
         self._rx_expected_seq: int = 0
         self._rx_ooo_buffer: Dict[int, bytes] = {}
+        self._rx_ooo_bytes: int = 0
         self._rx_stream_queue: asyncio.Queue[bytes] = asyncio.Queue()
         self._dirty_ack: bool = False
 
@@ -363,12 +373,25 @@ class PacketARQSession:
         self.packets_rx = 0
         self.retransmits = 0
 
+    @property
+    def tx_buffered_bytes(self) -> int:
+        return self._tx_buffered_bytes
+
+    @property
+    def ooo_buffered_bytes(self) -> int:
+        return self._rx_ooo_bytes
+
     def enqueue_send(self, data: bytes) -> None:
+        if self._tx_buffered_bytes + len(data) > self.max_tx_buffer_bytes:
+            raise BufferError(
+                f"ARQ tx buffer limit exceeded ({self._tx_buffered_bytes + len(data)} > {self.max_tx_buffer_bytes})"
+            )
         offset = 0
         while offset < len(data):
             chunk = data[offset : offset + self.mtu_payload]
             offset += len(chunk)
             self._tx_queue.append(chunk)
+            self._tx_buffered_bytes += len(chunk)
 
     def has_pending_tx(self) -> bool:
         return bool(self._tx_queue or self._in_flight or self._dirty_ack)
@@ -385,7 +408,8 @@ class PacketARQSession:
                 return self._pack_packet(seg.seq, seg.payload)
 
         if self._tx_queue and len(self._in_flight) < self.window_size:
-            payload = self._tx_queue.pop(0)
+            payload = self._tx_queue.popleft()
+            self._tx_buffered_bytes = max(0, self._tx_buffered_bytes - len(payload))
             seq = self._tx_next_seq
             self._tx_next_seq += 1
             self._in_flight[seq] = _InFlightSegment(seq=seq, payload=payload, sent_at=now)
@@ -432,18 +456,25 @@ class PacketARQSession:
         if tx_seq < self._rx_expected_seq:
             return b""
         if tx_seq > self._rx_expected_seq:
-            if len(self._rx_ooo_buffer) < self.window_size * 2:
+            if (
+                tx_seq not in self._rx_ooo_buffer
+                and len(self._rx_ooo_buffer) < self.window_size * 2
+                and self._rx_ooo_bytes + len(payload) <= self.max_ooo_buffer_bytes
+            ):
                 self._rx_ooo_buffer[tx_seq] = payload
+                self._rx_ooo_bytes += len(payload)
             return b""
 
         delivered = bytearray(payload)
         self._rx_expected_seq += 1
         while self._rx_expected_seq in self._rx_ooo_buffer:
-            delivered.extend(self._rx_ooo_buffer.pop(self._rx_expected_seq))
+            ooo_chunk = self._rx_ooo_buffer.pop(self._rx_expected_seq)
+            self._rx_ooo_bytes = max(0, self._rx_ooo_bytes - len(ooo_chunk))
+            delivered.extend(ooo_chunk)
             self._rx_expected_seq += 1
 
         out = bytes(delivered)
-        if out:
+        if out and self.retain_rx_queue:
             self._rx_stream_queue.put_nowait(out)
         return out
 

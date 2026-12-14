@@ -135,15 +135,23 @@ class CarrierBenchmarkHarness:
         echoed = await asyncio.wait_for(st.readexactly(len(payload)), timeout=8.0)
         elapsed = max(1e-6, time.monotonic() - t0)
         await st.close()
-        # Full round-trip transfers 2 * nbytes across the encrypted tunnel
-        kbps = ((2.0 * len(payload)) / 1024.0) / elapsed
+        from kdn.probe.impairment_harness import CARRIER_SUPPORT_LABELS
+
+        # True kilobits per second (2 * payload bytes echoed round-trip * 8 bits / 1000)
+        total_bits = 2.0 * len(payload) * 8.0
+        kbps = (total_bits / 1000.0) / elapsed
+        goodput_mbps = (total_bits / 1_000_000.0) / elapsed
         return {
             "carrier": carrier,
             "ok": echoed == payload,
+            "evidence_type": "loopback",
+            "support_label": CARRIER_SUPPORT_LABELS.get(carrier, "Experimental"),
             "payload_bytes": len(payload),
             "handshake_ms": round(handshake_ms, 2),
             "rtt_ms": round(rtt_ms, 2),
             "throughput_kbps": round(kbps, 1),
+            "throughput_unit": "kbps (kilobits/s)",
+            "goodput_mbps": round(goodput_mbps, 3),
         }
 
     @classmethod

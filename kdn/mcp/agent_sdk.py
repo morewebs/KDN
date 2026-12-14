@@ -1199,3 +1199,26 @@ class AutonomousBlackoutAgent:
             "feed_policy_controller": feed_policy_controller,
         }
         return await self._call_mcp_tool("kdn_bandit_select", args)
+
+    async def run_anytls_carrier(
+        self,
+        *,
+        mode: str = "test",
+        padding_preset: str = "default",
+        sni: str = "cdn.cloudflare.net",
+        target_os: str = "linux",
+        min_idle_session: int = 5,
+        push_padding_update: bool = True,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.35.0 KDN-AnyTLS TLS-in-TLS anti-fingerprinting carrier via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "padding_preset": padding_preset,
+            "sni": sni,
+            "target_os": target_os,
+            "min_idle_session": min_idle_session,
+            "push_padding_update": push_padding_update,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        return await self._call_mcp_tool("kdn_anytls", args)

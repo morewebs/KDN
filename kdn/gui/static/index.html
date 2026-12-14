@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.28.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.29.0</span>
       </div>
     </div>
   </header>
@@ -276,6 +276,7 @@
           <button id="runSplitTunnelBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white">Split-Tunnel &amp; Flows</button>
           <button id="runRulesetCompileBtn" class="px-3 py-1.5 rounded-lg bg-lime-600 hover:bg-lime-500 text-xs font-semibold text-white">GeoIP/GeoSite Rules</button>
           <button id="runSubSyncBtn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white">OOB Sub Sync</button>
+          <button id="runSessionMigrateBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">QUICstep Migrate</button>
             <button id="runPolicyAutotuneBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Policy Auto-Tuner</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
@@ -288,7 +289,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.28.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.29.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -308,7 +309,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.28.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.29.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -717,7 +718,7 @@ Content-Type: text/plain
       if (!statusPayload) return;
       const ts = statusPayload.telemetry_summary || {};
       document.getElementById('telEngineInfo').textContent =
-        `v${statusPayload.version || '2.27.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+        `v${statusPayload.version || '2.29.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
       document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
       document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
       document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
@@ -728,7 +729,7 @@ Content-Type: text/plain
         const resp = await fetch('/api/v2/telemetry/history');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        updateTelemetryCards({ version: '2.27.0', mcp_tool_count: 47, telemetry_summary: data.summary });
+        updateTelemetryCards({ version: '2.29.0', mcp_tool_count: 49, telemetry_summary: data.summary });
         document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
       } catch (_) {
         document.getElementById('liveHistoryLog').textContent =
@@ -1630,6 +1631,34 @@ Content-Type: text/plain
           duplicates_removed: data.duplicates_removed,
           dns_txt_chunk_count: data.dns_txt_chunk_count,
           registry: data.registry
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runSessionMigrateBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running Live QUICstep / Stork Connection Migration & Mid-Stream Stall Resumption...';
+      try {
+        const resp = await fetch('/api/v2/runtime/session-migration', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'live_test', profile: 'stork-post-headers', target_os: 'linux' })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          profile: data.profile,
+          stream_integrity_ok: data.stream_integrity_ok,
+          bytes_transferred: data.bytes_transferred,
+          distinct_client_paths_seen: data.distinct_client_paths_seen,
+          stall_simulated_and_recovered: data.stall_simulated_and_recovered,
+          tampered_ticket_rejected: data.tampered_ticket_rejected,
+          refusal_reverted_cleanly: data.refusal_reverted_cleanly,
+          session: data.session
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

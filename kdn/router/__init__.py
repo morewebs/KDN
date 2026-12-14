@@ -154,6 +154,14 @@ from .shadowtls_failover import (
     ShadowTLSFailoverOrchestrator,
     run_live_shadowtls_v3_failover_test,
 )
+from .vaydns_failover import (
+    VAYDNS_FAILOVER_PRESETS,
+    VAYDNS_FAILOVER_SCHEMA_VERSION,
+    VAYDNS_SUPPORTED_PRIMARY_CARRIERS,
+    VayDNSFailoverConfig,
+    VayDNSFailoverOrchestrator,
+    run_live_vaydns_noiz_failover_test,
+)
 
 __all__ = [
     "MultiRouteBonder",
@@ -289,4 +297,10 @@ __all__ = [
     "ShadowTLSFailoverConfig",
     "ShadowTLSFailoverOrchestrator",
     "run_live_shadowtls_v3_failover_test",
+    "VAYDNS_FAILOVER_PRESETS",
+    "VAYDNS_FAILOVER_SCHEMA_VERSION",
+    "VAYDNS_SUPPORTED_PRIMARY_CARRIERS",
+    "VayDNSFailoverConfig",
+    "VayDNSFailoverOrchestrator",
+    "run_live_vaydns_noiz_failover_test",
 ]

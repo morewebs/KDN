@@ -1201,6 +1201,43 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_chaos_suite",
+        "description": (
+            "Project KDN v2.30.0 Automated End-to-End Censorship Chaos & Multi-Fault Resilience "
+            "Harness: orchestrates simultaneous layered censorship faults (DNS sinkhole, carrier "
+            "cut, QUIC stall migration, OOB subscription poisoning, DPI RST, TUN leak, Android "
+            "netd/split-tunnel/NAT-rebind) into a deterministic 0-100 Resilience Scorecard, MTTR, "
+            "CI SLA gate, Markdown summary, and Windows/Linux/Rooted-Android remediation hooks."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "plan"],
+                    "default": "live_test",
+                },
+                "suite": {
+                    "type": "string",
+                    "enum": [
+                        "iran-2026-stealth-blackout",
+                        "total-dpi-protocol-sabotage",
+                        "mobile-android-root-blackout",
+                        "full-stack-ci-regression",
+                    ],
+                    "default": "iran-2026-stealth-blackout",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "min_score": {"type": "number", "default": 85.0},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2431,6 +2468,27 @@ class KDNMCPServer:
                 profile=profile,
                 target_os=target_os,
                 payload_bytes=payload_bytes,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_chaos_suite":
+            from kdn.probe.chaos_harness import (
+                run_chaos_plan_only,
+                run_live_chaos_suite,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower().replace("-", "_")
+            suite = str(args.get("suite", "iran-2026-stealth-blackout"))
+            target_os = str(args.get("target_os", "linux"))
+            raw_min = args.get("sla_min_score", args.get("min_score"))
+            min_score = float(raw_min) if raw_min is not None else None
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "plan":
+                return run_chaos_plan_only(suite=suite, target_os=target_os, min_score=min_score)
+            return await run_live_chaos_suite(
+                suite=suite,
+                target_os=target_os,
+                min_score=min_score,
                 feed_policy_controller=feed_policy,
             )
 

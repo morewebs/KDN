@@ -48,6 +48,7 @@ DEFAULT_FAILOVER_LADDER: Tuple[str, ...] = (
 
 NEXTGEN_FAILOVER_LADDER: Tuple[str, ...] = (
     "quic-masque",
+    "xhttp-dual",
     "anytls",
     "hysteria2",
     "amneziawg-v2",
@@ -63,6 +64,7 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
     # carrier -> (priority, stealth_score)
     "quic-masque": (100, 75),
     "splithttp": (90, 82),
+    "xhttp-dual": (97, 95),
     "anytls": (96, 94),
     "hysteria2": (94, 88),
     "amneziawg-v2": (92, 91),
@@ -76,6 +78,7 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
 EVASION_ESCALATION_PROFILES: Dict[str, Tuple[str, ...]] = {
     "quic-masque": ("rfc9298-pad", "grease-capsule", "dcid-rotate-aggressive"),
     "splithttp": ("sni-split", "tls-record-split", "wrong-seq-decoy"),
+    "xhttp-dual": ("xhttp-packet-up-pad", "xhttp-dual-cdn-asymmetric", "xhttp-reality-dual-path"),
     "anytls": ("anytls-default-pad", "anytls-aggressive-iran-dpi", "anytls-max-stealth-decoy"),
     "hysteria2": ("salamander-brutal", "gecko-brutal-port-hop", "gecko-masquerade-max"),
     "amneziawg-v2": ("awg2-cps-quic", "awg2-s1s4-dynamic-h1h4", "awg31-header-protection"),
@@ -94,6 +97,7 @@ DRILL_SCENARIOS: Tuple[str, ...] = (
     "total-blackout",
     "high-loss-cellular-blackout",
     "tls-in-tls-dpi-escalation",
+    "asymmetric-cdn-dpi-escalation",
 )
 
 
@@ -589,7 +593,7 @@ def run_failover_drill(
         hysteresis_min_dwell_sec=10.0,
     )
     t = 1000.0
-    if scenario in ("high-loss-cellular-blackout", "tls-in-tls-dpi-escalation") and cfg.ladder == DEFAULT_FAILOVER_LADDER:
+    if scenario in ("high-loss-cellular-blackout", "tls-in-tls-dpi-escalation", "asymmetric-cdn-dpi-escalation") and cfg.ladder == DEFAULT_FAILOVER_LADDER:
         cfg = FailoverDaemonConfig(
             probe_interval_sec=cfg.probe_interval_sec,
             failure_threshold=cfg.failure_threshold,
@@ -682,6 +686,10 @@ def run_failover_drill(
             now=t + 0.5,
         )
         daemon.ingest_observation(
+            ProbeObservation("xhttp-dual", ok=False, dpi_rst_detected=True, error="TCP NAT reassembly 6-pkt cap"),
+            now=t + 0.55,
+        )
+        daemon.ingest_observation(
             ProbeObservation("anytls", ok=False, dpi_rst_detected=True, error="TCP NAT reassembly 6-pkt cap"),
             now=t + 0.6,
         )
@@ -702,6 +710,10 @@ def run_failover_drill(
             now=t,
         )
         daemon.ingest_observation(
+            ProbeObservation("xhttp-dual", ok=False, dpi_rst_detected=True, error="TLS-in-TLS fingerprint RST"),
+            now=t + 0.4,
+        )
+        daemon.ingest_observation(
             ProbeObservation("splithttp", ok=False, dpi_rst_detected=True, error="TLS-in-TLS fingerprint RST"),
             now=t + 0.5,
         )
@@ -715,10 +727,34 @@ def run_failover_drill(
         )
         daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=68.0), now=t + 1.0)
 
+    elif scenario == "asymmetric-cdn-dpi-escalation":
+        # Phase 1: QUIC/MASQUE blocked -> KDN-XHTTP Dual-Path takes over with separated uplink/downlink CDNs
+        daemon.ingest_observation(
+            ProbeObservation("quic-masque", ok=False, dpi_rst_detected=True, error="QUIC blocked"),
+            now=t,
+        )
+        # Phase 2: KDN-XHTTP Dual-Path absorbs traffic under asymmetric CDN jitter, escalating evasion
+        daemon.ingest_observation(ProbeObservation("xhttp-dual", ok=True, rtt_ms=405.0), now=t + 1.0)
+        # Phase 3: Sudden CDN uplink cut hits XHTTP Dual-Path -> fails over to AnyTLS
+        t += 12.0
+        daemon.ingest_observation(
+            ProbeObservation("xhttp-dual", ok=False, dpi_rst_detected=True, error="CDN uplink SNI cut"),
+            now=t,
+        )
+        daemon.ingest_observation(ProbeObservation("anytls", ok=True, rtt_ms=92.0), now=t + 1.0)
+        # Phase 4: International TCP:443 cut hits AnyTLS -> fails over to Hysteria 2 (Gecko + Brutal CC)
+        t += 12.0
+        daemon.ingest_observation(
+            ProbeObservation("anytls", ok=False, dpi_rst_detected=True, error="Intl TCP:443 blackholed"),
+            now=t,
+        )
+        daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=68.0), now=t + 1.0)
+
     snap = daemon.snapshot()
     cli_map = {
         "quic-masque": "kdn up --carrier quic-masque",
         "splithttp": "kdn up --carrier splithttp",
+        "xhttp-dual": "kdn xhttp-dual --mode synth --preset cdn-asymmetric-iran",
         "anytls": "kdn anytls --mode synth --padding-preset aggressive-iran-dpi",
         "hysteria2": "kdn hy2 --mode synth --obfs gecko --up-mbps 50 --down-mbps 100",
         "amneziawg-v2": "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial",

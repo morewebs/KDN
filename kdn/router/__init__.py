@@ -147,6 +147,13 @@ from .bandit_selector import (
     seal_bandit_state,
     verify_bandit_state,
 )
+from .shadowtls_failover import (
+    SHADOWTLS_FAILOVER_SCHEMA_VERSION,
+    SUPPORTED_PRIMARY_CARRIERS,
+    ShadowTLSFailoverConfig,
+    ShadowTLSFailoverOrchestrator,
+    run_live_shadowtls_v3_failover_test,
+)
 
 __all__ = [
     "MultiRouteBonder",
@@ -277,4 +284,9 @@ __all__ = [
     "run_live_bandit_simulation",
     "seal_bandit_state",
     "verify_bandit_state",
+    "SHADOWTLS_FAILOVER_SCHEMA_VERSION",
+    "SUPPORTED_PRIMARY_CARRIERS",
+    "ShadowTLSFailoverConfig",
+    "ShadowTLSFailoverOrchestrator",
+    "run_live_shadowtls_v3_failover_test",
 ]

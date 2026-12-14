@@ -939,3 +939,203 @@ async def run_live_udp_obfs_failover_test(
         await fake_srv.stop()
         await hy2_srv.stop()
         await awg_srv.stop()
+
+
+async def run_live_tls_in_tls_failover_test(
+    payload_bytes: int = 1024,
+    padding_preset: str = "aggressive-iran-dpi",
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    End-to-end 3-tier TLS-in-TLS anti-fingerprinting failover verification over real
+    encrypted loopback servers:
+      1. Tier 1 (`splithttp`): Encrypted echo succeeds over SplitHTTP.
+      2. Tier 2 (`anytls`, dynamic TLS-in-TLS padding scheme + persistent idle-session pool):
+         SplitHTTP is cut (`tls_in_tls_fingerprint_detected`) -> `LiveFailoverRuntime`
+         auto-fails over to `anytls`, completing encrypted echo with zero drop.
+      3. Tier 3 (`hysteria2`, Gecko + Salamander + Brutal CC UDP fallback):
+         AnyTLS is cut (`tcp_443_total_block`) -> `LiveFailoverRuntime` auto-fails over
+         to `hysteria2`, completing encrypted echo with zero drop and publishing all
+         circuit-breaker transitions to `FailoverEventBus`.
+    """
+    from kdn.apps import KDNExitDispatcher
+    from kdn.carriers.anytls import (
+        DEFAULT_PADDING_SCHEMES,
+        AnyTLSCarrierClient,
+        AnyTLSCarrierServer,
+        AnyTLSConfig,
+    )
+    from kdn.carriers.hysteria2 import (
+        Hysteria2CarrierClient,
+        Hysteria2CarrierServer,
+        Hysteria2Config,
+    )
+    from kdn.carriers.splithttp_tls import (
+        SplitHTTPCarrierClient,
+        SplitHTTPCarrierServer,
+        SplitHTTPConfig,
+    )
+    from kdn.crypto import KeyPair
+
+    t_start = time.perf_counter()
+    preset = padding_preset if padding_preset in DEFAULT_PADDING_SCHEMES else "aggressive-iran-dpi"
+    kp = KeyPair.generate()
+    anytls_psk = b"kdn-v236-tls-failover-psk"
+    anytls_pass = "kdn-v236-tls-failover-pass"
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+    bus = event_bus or FailoverEventBus(maxlen=100)
+
+    split_srv = SplitHTTPCarrierServer(
+        SplitHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream
+    )
+    anytls_srv = AnyTLSCarrierServer(
+        host="127.0.0.1",
+        port=0,
+        server_keypair=kp,
+        psk=anytls_psk,
+        password=anytls_pass,
+        padding_preset=preset,
+        push_padding_update=True,
+        on_stream=dispatcher.handle_stream,
+    )
+    hy2_srv = Hysteria2CarrierServer(
+        Hysteria2Config(
+            host="127.0.0.1",
+            port=0,
+            obfs_mode="gecko",
+            simulated_loss_rate=0.05,
+            up_mbps=50,
+            down_mbps=100,
+        ),
+        kp,
+        dispatcher.handle_stream,
+    )
+    await split_srv.start()
+    await anytls_srv.start()
+    await hy2_srv.start()
+
+    runtime: Optional[LiveFailoverRuntime] = None
+    try:
+        split_cli = SplitHTTPCarrierClient(
+            SplitHTTPConfig(host="127.0.0.1", port=split_srv.bound_port, frag_delay_ms=0.5),
+            kp.public_bytes,
+        )
+        anytls_cli = AnyTLSCarrierClient(
+            AnyTLSConfig(
+                remote_host="127.0.0.1",
+                remote_port=anytls_srv.bound_port,
+                password=anytls_pass,
+                padding_preset="default" if preset != "default" else preset,
+            )
+        )
+        hy2_cli = Hysteria2CarrierClient(
+            Hysteria2Config(
+                host="127.0.0.1",
+                port=hy2_srv.bound_port,
+                obfs_mode="gecko",
+                simulated_loss_rate=0.05,
+                up_mbps=50,
+                down_mbps=100,
+            ),
+            kp.public_bytes,
+        )
+
+        split_sess = await split_cli.connect()
+        anytls_sess = await anytls_cli.connect(server_static_pubkey=kp.public_bytes, psk=anytls_psk)
+        hy2_sess = await hy2_cli.connect()
+
+        runtime = LiveFailoverRuntime(
+            sessions=[("splithttp", split_sess), ("anytls", anytls_sess), ("hysteria2", hy2_sess)],
+            config=FailoverDaemonConfig(
+                policy="failover",
+                failure_threshold=1,
+                cooldown_sec=30.0,
+                hysteresis_min_dwell_sec=0.0,
+                ladder=("splithttp", "anytls", "hysteria2"),
+            ),
+            event_bus=bus,
+        )
+        runtime.daemon.circuits["splithttp"].priority = 100
+        runtime.daemon.circuits["anytls"].priority = 90
+        runtime.daemon.circuits["hysteria2"].priority = 80
+        runtime.daemon.active_carrier = "splithttp"
+
+        # Tier 1: SplitHTTP primary
+        tier1_carrier = runtime.active_carrier
+        p1 = (b"KDN-V236-T1-SPLITHTTP" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s1 = await runtime.open_stream("subsys:echo", timeout=5.0)
+        await s1.write(p1)
+        e1 = await asyncio.wait_for(s1.readexactly(len(p1)), timeout=8.0)
+        await s1.close()
+        tier1_ok = e1 == p1
+
+        # Tier 2: Cut SplitHTTP (TLS-in-TLS DPI reset) -> auto-failover to KDN-AnyTLS
+        await split_sess.close()
+        runtime.inject_fault(
+            "splithttp",
+            reason="tls_in_tls_fingerprint_detected",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier2_carrier = runtime.active_carrier
+        p2 = (b"KDN-V236-T2-ANYTLS-FP" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s2 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s2.write(p2)
+        e2 = await asyncio.wait_for(s2.readexactly(len(p2)), timeout=10.0)
+        await s2.close()
+        tier2_ok = e2 == p2
+
+        # Tier 3: Cut AnyTLS (TCP:443 cut) -> auto-failover to Hysteria 2 (Gecko + Brutal CC)
+        await anytls_sess.close()
+        runtime.inject_fault(
+            "anytls",
+            reason="tcp_443_total_block",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier3_carrier = runtime.active_carrier
+        p3 = (b"KDN-V236-T3-HYSTERIA2" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s3 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s3.write(p3)
+        e3 = await asyncio.wait_for(s3.readexactly(len(p3)), timeout=10.0)
+        await s3.close()
+        tier3_ok = e3 == p3
+
+        snap = runtime.snapshot()
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+        passed = bool(
+            tier1_ok
+            and tier2_ok
+            and tier3_ok
+            and tier1_carrier == "splithttp"
+            and tier2_carrier == "anytls"
+            and tier3_carrier == "hysteria2"
+            and snap["switch_count"] >= 2
+        )
+        return {
+            "passed": passed,
+            "elapsed_ms": elapsed_ms,
+            "payload_bytes": payload_bytes,
+            "padding_preset": preset,
+            "tier1_carrier": tier1_carrier,
+            "tier2_carrier": tier2_carrier,
+            "tier3_carrier": tier3_carrier,
+            "tier1_splithttp_ok": tier1_ok,
+            "tier2_anytls_ok": tier2_ok,
+            "tier3_hysteria2_ok": tier3_ok,
+            "anytls_waste_padding_bytes": anytls_cli._waste_bytes_sent,
+            "anytls_server_padding_updated": anytls_cli._server_padding_updated,
+            "switch_count": snap["switch_count"],
+            "events_published": bus.published_count,
+            "events": snap["recent_events"],
+            "cli_hint": (
+                f"kdn tls-failover-test --payload-bytes {payload_bytes} --padding-preset {preset} "
+                f"&& kdn anytls --mode synth --padding-preset {preset}"
+            ),
+        }
+    finally:
+        if runtime is not None:
+            await runtime.stop(close_sessions=True)
+        await split_srv.stop()
+        await anytls_srv.stop()
+        await hy2_srv.stop()

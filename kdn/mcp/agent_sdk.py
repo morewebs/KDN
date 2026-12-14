@@ -1267,3 +1267,22 @@ class AutonomousBlackoutAgent:
         if xhttp_mode:
             args["xhttp_mode"] = xhttp_mode
         return await self._call_mcp_tool("kdn_xhttp_dual", args)
+
+    async def run_live_xhttp_failover(
+        self,
+        *,
+        mode: str = "live_test",
+        payload_bytes: int = 1024,
+        preset: str = "cdn-asymmetric-iran",
+        target_os: str = "linux",
+    ) -> Dict[str, Any]:
+        """Run v2.38.0 3-tier KDN-XHTTP Dual-Path -> KDN-AnyTLS -> Hysteria 2 live failover, daemon drill, or bandit drift drill."""
+        return await self._call_mcp_tool(
+            "kdn_live_xhttp_failover",
+            {
+                "mode": mode,
+                "payload_bytes": payload_bytes,
+                "preset": preset,
+                "target_os": target_os,
+            },
+        )

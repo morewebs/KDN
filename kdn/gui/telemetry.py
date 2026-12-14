@@ -2334,3 +2334,72 @@ async def api_v2_bandit_history(limit: int = 16) -> JSONResponse:
     """v2.34.0: Return recent Multi-Armed Bandit Adaptive Carrier & Evasion runs."""
     sliced = _recent_bandit_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})
+
+_recent_anytls_runs: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/anytls/test")
+async def api_v2_anytls_test(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.35.0: Run KDN-AnyTLS TLS-in-TLS anti-fingerprinting loopback test or config synthesis."""
+    from ..carriers.anytls import run_live_anytls_test, synthesize_anytls_bundle
+
+    body = payload or {}
+    mode = str(body.get("mode", "test")).lower()
+    preset = str(body.get("padding_preset", "default"))
+    sni = str(body.get("sni", "cdn.cloudflare.net"))
+    target_os = str(body.get("target_os", "linux"))
+    min_idle = int(body.get("min_idle_session", 5))
+
+    if mode == "synth":
+        out = synthesize_anytls_bundle(
+            server=str(body.get("server", "edge.example.org")),
+            port=int(body.get("port", 8445)),
+            sni=sni,
+            padding_preset=preset,
+            min_idle_session=min_idle,
+            target_os=target_os,
+        )
+        passed = True
+        stealth = 100.0
+    else:
+        out = await run_live_anytls_test(
+            padding_preset=preset,
+            sni=sni,
+            target_os=target_os,
+            min_idle_session=min_idle,
+            push_padding_update=bool(body.get("push_padding_update", True)),
+            feed_policy_controller=bool(body.get("feed_policy_controller", True)),
+        )
+        passed = bool(out.get("passed", False))
+        stealth = float((out.get("tls_in_tls_audit") or {}).get("stealth_score", 0.0))
+
+    _recent_anytls_runs.append(
+        {
+            "mode": mode,
+            "padding_preset": preset,
+            "sni": sni,
+            "target_os": target_os,
+            "stealth_score": stealth,
+            "passed": passed,
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        }
+    )
+    del _recent_anytls_runs[:-32]
+
+    telemetry_recorder.record(
+        "anytls_carrier",
+        {
+            "mode": mode,
+            "padding_preset": preset,
+            "stealth_score": stealth,
+            "passed": passed,
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/anytls/history")
+async def api_v2_anytls_history(limit: int = 16) -> JSONResponse:
+    """v2.35.0: Return recent KDN-AnyTLS carrier runs."""
+    sliced = _recent_anytls_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})

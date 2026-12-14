@@ -1,9 +1,9 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 54-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
+description: Autonomous low-level censorship bypass, national internet blackout survival, multi-resolver DNS tunneling (DNSTT/VayDNS), FakeHTTP smuggling, QUIC v2/MASQUE, Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, and Linux/Windows/Rooted-Android kernel hooks using Project KDN CLI and 55-tool MCP server. Use whenever diagnosing severe internet blackouts, bypassing DPI/SNI filtering, scanning domestic recursive DNS resolvers, configuring rooted Android TPROXY or hotspot gateways, or driving Project KDN tools.
 ---
 
-# Project KDN Blackout Networking Skill (v2.34.0)
+# Project KDN Blackout Networking Skill (v2.35.0)
 
 Use this skill to autonomously diagnose censorship regimes and synthesize self-healing covert multi-route connectivity via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
@@ -13,6 +13,7 @@ Use this skill to autonomously diagnose censorship regimes and synthesize self-h
 - Running a self-healing multi-route failover drill or live dual-carrier auto-failover (`kdn up --auto-failover --backup-carrier ...`, `kdn live-failover-test` / `kdn_live_failover_test`, `kdn dns-failover-test` / `kdn_live_dns_striping_failover`, `kdn daemon` / `kdn_failover_drill`).
 - Scanning & benchmarking surviving domestic recursive DNS resolvers for VayDNS/DNSTT tunneling (`kdn dns-bench` / `kdn_dns_benchmark`).
 - Orchestrating zero-trust Chinvat domestic VPS relays with live `10.10.34.34-36` sinkhole detection, stealth port-hopping, and multi-hop failover (`kdn chinvat-relay` / `kdn_chinvat_orchestrate`).
+- Running **KDN-AnyTLS (11th Covert Carrier: TLS-in-TLS Anti-Fingerprinting)** (`kdn_anytls` / `kdn anytls` / `POST /api/v2/anytls/test`: configurable multi-stage `padding_scheme` (`default`, `aggressive-iran-dpi`, `low-overhead-mobile`), persistent idle-session pool, SHA-256 auth + active-probe HTTP decoy fallback, sing-box 1.12+/Mihomo synthesis, and Windows/Linux/Rooted-Android `su` runtime plans).
 - Running **Multi-Armed Bandit Adaptive Carrier & Evasion Selector** (`kdn_bandit_select` / `kdn bandit` / `POST /api/v2/bandit/select`: non-stationary Discounted Thompson Sampling & Discounted UCB1 per `(ASN, regime, time_bucket)` with sliding-window concept-drift shock decay, HMAC-SHA256 signed state export, and Windows/Linux/Rooted-Android `su` runtime plans).
 - Running **Local AI Incident Triage & Autonomous Recovery Playbook Compiler** (`kdn_triage_playbook` / `kdn triage` / `POST /api/v2/triage/compile`: collapses alert storms into a single root-cause diagnosis, compiles HMAC-SHA256-signed recovery playbooks with Windows/Linux/Rooted-Android `su` rollback plans, and executes under `read_only`, `dry_run`, or `supervised` autonomy guardrails).
 - Running **PCAP-Free Censorship Incident Replay & Live Prometheus/OTLP Telemetry Export** (`kdn_observability_replay` / `kdn observability` / `GET /metrics` / `GET /api/v2/observability/otlp`: Prometheus 0.0.4 scraping, OTLP/JSON 2026 correlated log-events with secret redaction, blackout anomaly alerting, and signed JSONL incident replay through `AutonomousPolicyController`).

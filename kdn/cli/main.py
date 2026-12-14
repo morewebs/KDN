@@ -2845,3 +2845,92 @@ def cmd_triage(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN Local AI Incident Triage ({preset.lower()})")
+
+@cli.command("bandit")
+@click.option(
+    "--mode",
+    type=click.Choice(["simulate", "select"], case_sensitive=False),
+    default="simulate",
+    show_default=True,
+)
+@click.option(
+    "--scenario",
+    type=click.Choice(
+        [
+            "iran-evening-dpi-shift",
+            "irancell-cellular-udp-loss",
+            "tci-nin-whitelist-lockdown",
+            "shatel-quic-throttle-recovery",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-evening-dpi-shift",
+    show_default=True,
+)
+@click.option(
+    "--algorithm",
+    type=click.Choice(["discounted-thompson", "discounted-ucb1"], case_sensitive=False),
+    default="discounted-thompson",
+    show_default=True,
+)
+@click.option("--asn", default="AS197207", show_default=True)
+@click.option("--regime", default="SNI_DPI_FILTERED", show_default=True)
+@click.option(
+    "--time-bucket",
+    type=click.Choice(["off_peak", "daytime", "peak_evening", "midnight_window"], case_sensitive=False),
+    default="peak_evening",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.option("--rounds", "rounds_per_phase", type=int, default=36, show_default=True)
+@click.option("--gamma", "discount_gamma", type=float, default=0.96, show_default=True)
+@click.option("--feed-policy/--no-feed-policy", default=True, show_default=True)
+@click.pass_context
+def cmd_bandit(
+    ctx: click.Context,
+    mode: str,
+    scenario: str,
+    algorithm: str,
+    asn: str,
+    regime: str,
+    time_bucket: str,
+    target_os: str,
+    rounds_per_phase: int,
+    discount_gamma: float,
+    feed_policy: bool,
+) -> None:
+    """Run the v2.34.0 Multi-Armed Bandit Adaptive Carrier & Evasion Selector (58th CLI command)."""
+    from ..router.bandit_selector import (
+        run_bandit_select,
+        run_live_bandit_simulation,
+    )
+
+    m = mode.lower().replace("-", "_")
+    alg_norm = algorithm.lower().replace("-", "_")
+    if m == "select":
+        res = run_bandit_select(
+            asn=asn,
+            regime=regime,
+            time_bucket=time_bucket.lower(),
+            target_os=target_os.lower(),
+            algorithm=alg_norm,
+            discount_gamma=discount_gamma,
+        )
+    else:
+        res = asyncio.run(
+            run_live_bandit_simulation(
+                scenario=scenario.lower(),
+                algorithm=alg_norm,
+                rounds_per_phase=rounds_per_phase,
+                discount_gamma=discount_gamma,
+                target_os=target_os.lower(),
+                feed_policy_controller=feed_policy,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Multi-Armed Bandit Selector ({alg_norm})")

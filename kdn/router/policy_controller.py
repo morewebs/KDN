@@ -925,6 +925,29 @@ class AutonomousPolicyController:
                 f"Local AI triage playbook {pb_id} compiled for {root_cause} "
                 f"(autonomy={autonomy}, score={score:.2f}, passed={ok})."
             )
+        elif stype == "bandit_arm_selected":
+            arm_id = str(signal.details.get("arm_id", ""))
+            carrier = str(signal.details.get("carrier", ""))
+            evasion = str(signal.details.get("evasion_strategy", ""))
+            alg = str(signal.details.get("algorithm", "discounted_thompson"))
+            asn = str(signal.details.get("asn", self.config.asn))
+            time_bucket = str(signal.details.get("time_bucket", "peak_evening"))
+            post_mean = float(signal.details.get("posterior_mean", 0.0))
+            drift_cnt = int(signal.details.get("drift_events", 0))
+            ok = bool(signal.details.get("passed", True))
+            self.state.active_constraints["bandit_arm_id"] = arm_id
+            self.state.active_constraints["bandit_carrier"] = carrier
+            self.state.active_constraints["bandit_evasion_strategy"] = evasion
+            self.state.active_constraints["bandit_algorithm"] = alg
+            self.state.active_constraints["bandit_asn"] = asn
+            self.state.active_constraints["bandit_time_bucket"] = time_bucket
+            self.state.active_constraints["bandit_posterior_mean"] = round(post_mean, 4)
+            self.state.active_constraints["bandit_drift_events"] = drift_cnt
+            self.state.active_constraints["bandit_passed"] = ok
+            reason = (
+                f"Multi-armed bandit ({alg}) selected {arm_id} for {asn}/{time_bucket} "
+                f"(posterior={post_mean:.3f}, drift_events={drift_cnt}, passed={ok})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

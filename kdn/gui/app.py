@@ -68,7 +68,10 @@ async def run_tool(tool_name: str, args: Dict[str, Any]) -> JSONResponse:
 
 
 from kdn.gui.telemetry import render_prometheus_metrics_text, telemetry_router
+from kdn.gui.shadowtls_vaydns_routes import shadowtls_vaydns_router
+
 app.include_router(telemetry_router)
+app.include_router(shadowtls_vaydns_router)
 
 
 @app.get("/metrics")

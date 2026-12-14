@@ -1241,3 +1241,29 @@ class AutonomousBlackoutAgent:
                 "target_os": target_os,
             },
         )
+
+    async def run_xhttp_dual_carrier(
+        self,
+        *,
+        mode: str = "test",
+        preset: str = "cdn-asymmetric-iran",
+        xhttp_mode: Optional[str] = None,
+        payload_bytes: int = 2048,
+        uplink_host: str = "104.18.22.44",
+        downlink_host: str = "151.101.65.140",
+        target_os: str = "linux",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.37.0 KDN-XHTTP v2 Dual-Path Asymmetric CDN carrier via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "preset": preset,
+            "payload_bytes": payload_bytes,
+            "uplink_host": uplink_host,
+            "downlink_host": downlink_host,
+            "target_os": target_os,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if xhttp_mode:
+            args["xhttp_mode"] = xhttp_mode
+        return await self._call_mcp_tool("kdn_xhttp_dual", args)

@@ -3118,3 +3118,58 @@ def cmd_xhttp_dual(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN-XHTTP v2 Dual-Path ({preset.lower()})")
+
+
+@cli.command("xhttp-failover-test")
+@click.option(
+    "--mode",
+    type=click.Choice(["live_test", "failover_drill", "bandit_drill"], case_sensitive=False),
+    default="live_test",
+    show_default=True,
+)
+@click.option("--payload-bytes", type=int, default=1024, show_default=True)
+@click.option(
+    "--preset",
+    type=click.Choice(["cdn-asymmetric-iran", "reality-dual-path", "mobile-low-overhead"], case_sensitive=False),
+    default="cdn-asymmetric-iran",
+    show_default=True,
+)
+@click.option(
+    "--target-os",
+    type=click.Choice(["windows", "linux", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_xhttp_failover_test(
+    ctx: click.Context,
+    mode: str,
+    payload_bytes: int,
+    preset: str,
+    target_os: str,
+) -> None:
+    """Run v2.38.0 3-tier KDN-XHTTP Dual-Path -> KDN-AnyTLS -> Hysteria 2 failover verification (62nd CLI command)."""
+    m = mode.lower()
+    if m == "failover_drill":
+        from ..router.failover_daemon import run_failover_drill
+
+        res = run_failover_drill(scenario="asymmetric-cdn-dpi-escalation")
+    elif m == "bandit_drill":
+        from ..router.bandit_selector import run_live_bandit_simulation
+
+        res = asyncio.run(
+            run_live_bandit_simulation(
+                scenario="asymmetric-upload-throttle-drift",
+                target_os=target_os.lower(),
+            )
+        )
+    else:
+        from ..router.live_runtime import run_live_xhttp_dual_failover_test
+
+        res = asyncio.run(
+            run_live_xhttp_dual_failover_test(
+                payload_bytes=payload_bytes,
+                preset=preset.lower(),
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN XHTTP Dual-Path 3-Tier Failover ({m})")

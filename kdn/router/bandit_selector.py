@@ -50,6 +50,8 @@ DPI_FAULT_PENALTIES: Dict[str, float] = {
     "asymmetric_upload_throttle": 0.35,
     "active_probe_detected": 0.35,
     "tls_downgrade_attack": 0.35,
+    "dns_rr_type_blocked": 0.35,
+    "udp53_blackout": 0.35,
 }
 
 
@@ -163,6 +165,14 @@ DEFAULT_BANDIT_ARMS: Tuple[BanditArmSpec, ...] = (
         description="KDN-ShadowTLS v3 real TLS 1.3 handshake hijack + strict anti-downgrade + running-HMAC anti-splice",
         best_regimes=("SNI_DPI_FILTERED", "NIN_INTRANET_ONLY"),
         cli_flags="--carrier shadowtls-v3 --sni gateway.icloud.com --strict-mode",
+    ),
+    BanditArmSpec(
+        arm_id="vaydns-noiz:vaydns-9rr-noiz-tcp53",
+        carrier="vaydns-noiz",
+        evasion_strategy="vaydns-9rr-noiz-tcp53",
+        description="KDN-VayDNS v2 / NoizDNS + Soar 9-RR-type rotation, cover noise & RFC 1035 TCP/53 fallback",
+        best_regimes=("DNS_ONLY_SURVIVAL", "NIN_INTRANET_ONLY"),
+        cli_flags="--carrier vaydns-noiz --preset iran-nin-survival --tcp-fallback",
     ),
 )
 
@@ -694,7 +704,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
         "phase2_best": "chinvat-dns:chinvat-stealth-nat",
         "phase1_profiles": {
             "splithttp:tls-record-split": (True, 90.0, 2800.0, 1.0, None),
-            "chinvat-dns:chinvat-stealth-nat": (True, 260.0, 420.0, 2.0, None),
+            "chinvat-dns:chinvat-stealth-nat": (True, 420.0, 320.0, 10.0, "graylist_stall"),
         },
         "phase2_profiles": {
             "splithttp:tls-record-split": (False, 1200.0, 0.0, 100.0, "sni_blackhole"),
@@ -703,6 +713,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "fakehttp:cdn-hls-mimicry": (False, 1100.0, 0.0, 90.0, "rst_injection"),
             "chinvat-dns:chinvat-stealth-nat": (True, 145.0, 1450.0, 2.0, None),
             "dns:vaydns-101b-aaaa": (True, 390.0, 90.0, 5.0, None),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 340.0, 290.0, 6.0, None),
         },
     },
     "tls-in-tls-dpi-drift": {
@@ -722,6 +733,8 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "quic-masque:quic-v2-grease": (False, 1100.0, 0.0, 75.0, "udp_throttle"),
             "anytls:anytls-padding-aggressive": (True, 95.0, 3100.0, 0.6, None),
             "hysteria2:hysteria2-gecko-brutal": (True, 290.0, 950.0, 9.0, "udp_throttle"),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 285.0, 960.0, 6.0, "graylist_stall"),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 330.0, 310.0, 7.0, "udp_throttle"),
         },
     },
     "asymmetric-upload-throttle-drift": {
@@ -733,7 +746,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
         "phase2_best": "xhttp-dual:xhttp-dual-cdn-asymmetric",
         "phase1_profiles": {
             "splithttp:tls-record-split": (True, 84.0, 3250.0, 0.5, None),
-            "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 118.0, 2600.0, 0.7, None),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 195.0, 1550.0, 2.5, None),
         },
         "phase2_profiles": {
             "splithttp:tls-record-split": (False, 1180.0, 0.0, 88.0, "asymmetric_upload_throttle"),
@@ -743,6 +756,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 92.0, 3200.0, 0.5, None),
             "hysteria2:hysteria2-gecko-brutal": (True, 300.0, 900.0, 10.0, "udp_throttle"),
             "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 290.0, 940.0, 7.0, "graylist_stall"),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 340.0, 320.0, 8.0, "udp_throttle"),
         },
     },
     "shatel-quic-throttle-recovery": {
@@ -754,7 +768,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
         "phase2_best": "splithttp:tls-record-split",
         "phase1_profiles": {
             "quic-masque:quic-v2-grease": (True, 72.0, 3600.0, 0.5, None),
-            "splithttp:tls-record-split": (True, 125.0, 2400.0, 1.0, None),
+            "splithttp:tls-record-split": (True, 420.0, 480.0, 10.0, "graylist_stall"),
         },
         "phase2_profiles": {
             "quic-masque:quic-v2-grease": (False, 1100.0, 0.0, 65.0, "udp_throttle"),
@@ -763,6 +777,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "fakehttp:cdn-hls-mimicry": (True, 360.0, 720.0, 12.0, "graylist_stall"),
             "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 295.0, 920.0, 6.0, "graylist_stall"),
             "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 290.0, 950.0, 6.0, "graylist_stall"),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 355.0, 300.0, 9.0, "udp_throttle"),
         },
     },
     "active-probe-tls-downgrade-drift": {
@@ -785,6 +800,32 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "shadowtls-v3:shadowtls-v3-strict-tls13": (True, 90.0, 3150.0, 0.4, None),
             "hysteria2:hysteria2-gecko-brutal": (True, 305.0, 880.0, 10.0, "udp_throttle"),
             "fakehttp:cdn-hls-mimicry": (True, 330.0, 820.0, 10.0, "graylist_stall"),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 350.0, 310.0, 8.0, "udp_throttle"),
+        },
+    },
+    "dns-only-rr-block-udp53-drift": {
+        "description": "AS197207 (MCI) DNS-only blackout blocks TXT RRs, sinkholes CAA to 10.10.34.34, and drops UDP/53: bandit pivots to KDN-VayDNS v2 / NoizDNS + Soar TCP/53.",
+        "asn": "AS197207",
+        "regime": "DNS_ONLY_SURVIVAL",
+        "time_bucket": "peak_evening",
+        "phase1_best": "dns:vaydns-101b-aaaa",
+        "phase2_best": "vaydns-noiz:vaydns-9rr-noiz-tcp53",
+        "phase1_profiles": {
+            "dns:vaydns-101b-aaaa": (True, 115.0, 460.0, 1.0, None),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 145.0, 390.0, 1.2, None),
+        },
+        "phase2_profiles": {
+            "dns:vaydns-101b-aaaa": (False, 1320.0, 0.0, 92.0, "dns_rr_type_blocked"),
+            "chinvat-dns:chinvat-stealth-nat": (False, 1260.0, 0.0, 88.0, "udp53_blackout"),
+            "fakehttp:cdn-hls-mimicry": (False, 1220.0, 0.0, 85.0, "sni_blackhole"),
+            "splithttp:tls-record-split": (False, 1200.0, 0.0, 85.0, "rst_injection"),
+            "splithttp:ech-doh-splithttp": (False, 1180.0, 0.0, 84.0, "ech_drop"),
+            "quic-masque:quic-v2-grease": (False, 1150.0, 0.0, 80.0, "udp_throttle"),
+            "anytls:anytls-padding-aggressive": (False, 1190.0, 0.0, 82.0, "sni_blackhole"),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (False, 1210.0, 0.0, 84.0, "sni_blackhole"),
+            "shadowtls-v3:shadowtls-v3-strict-tls13": (False, 1230.0, 0.0, 86.0, "sni_blackhole"),
+            "hysteria2:hysteria2-gecko-brutal": (False, 1170.0, 0.0, 82.0, "udp_throttle"),
+            "vaydns-noiz:vaydns-9rr-noiz-tcp53": (True, 128.0, 420.0, 0.6, None),
         },
     },
 }

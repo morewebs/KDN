@@ -58,6 +58,7 @@ NEXTGEN_FAILOVER_LADDER: Tuple[str, ...] = (
     "fakehttp",
     "dns-txt",
     "dns-aaaa",
+    "vaydns-noiz",
     "mesh-3hop",
 )
 
@@ -74,6 +75,7 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
     "fakehttp": (75, 92),
     "dns-txt": (60, 88),
     "dns-aaaa": (55, 90),
+    "vaydns-noiz": (58, 95),
     "mesh-3hop": (40, 96),
 }
 
@@ -89,6 +91,7 @@ EVASION_ESCALATION_PROFILES: Dict[str, Tuple[str, ...]] = {
     "fakehttp": ("hls-aparat", "ws-upgrade-digikala", "chunk-jitter-high"),
     "dns-txt": ("vaydns-101b", "dns-resolver-rotate", "chinvat-bridge-nat"),
     "dns-aaaa": ("aaaa-poly-50b", "dns-resolver-rotate", "chinvat-bridge-nat"),
+    "vaydns-noiz": ("vaydns-9rr-rotate", "noizdns-cover-jitter", "soar-tcp53-fallback"),
     "mesh-3hop": ("lan-multihop", "wifi-direct-p2p", "dtn-store-forward"),
 }
 
@@ -102,6 +105,7 @@ DRILL_SCENARIOS: Tuple[str, ...] = (
     "tls-in-tls-dpi-escalation",
     "asymmetric-cdn-dpi-escalation",
     "active-probe-tls-downgrade-escalation",
+    "dns-only-rr-block-and-udp53-blackout",
 )
 
 
@@ -597,7 +601,7 @@ def run_failover_drill(
         hysteresis_min_dwell_sec=10.0,
     )
     t = 1000.0
-    if scenario in ("high-loss-cellular-blackout", "tls-in-tls-dpi-escalation", "asymmetric-cdn-dpi-escalation", "active-probe-tls-downgrade-escalation") and cfg.ladder == DEFAULT_FAILOVER_LADDER:
+    if scenario in ("high-loss-cellular-blackout", "tls-in-tls-dpi-escalation", "asymmetric-cdn-dpi-escalation", "active-probe-tls-downgrade-escalation", "dns-only-rr-block-and-udp53-blackout") and cfg.ladder == DEFAULT_FAILOVER_LADDER:
         cfg = FailoverDaemonConfig(
             probe_interval_sec=cfg.probe_interval_sec,
             failure_threshold=cfg.failure_threshold,
@@ -790,6 +794,37 @@ def run_failover_drill(
         )
         daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=66.0), now=t + 1.0)
 
+    elif scenario == "dns-only-rr-block-and-udp53-blackout":
+        # Phase 1: Total NIN blackout kills all TCP/UDP/HTTP carriers plus legacy TXT & AAAA DNS tunnels
+        for idx, c in enumerate((
+            "quic-masque",
+            "xhttp-dual",
+            "anytls",
+            "shadowtls-v3",
+            "hysteria2",
+            "amneziawg-v2",
+            "splithttp",
+            "amnezia-udp",
+            "fakehttp",
+        )):
+            daemon.ingest_observation(
+                ProbeObservation(c, ok=False, dpi_rst_detected=True, error="NIN blackout: international IP cut"),
+                now=t + idx * 0.1,
+            )
+        daemon.ingest_observation(
+            ProbeObservation("dns-txt", ok=False, dns_poisoned=True, error="TXT RR blocked by DPI"),
+            now=t + 1.0,
+        )
+        daemon.ingest_observation(
+            ProbeObservation("dns-aaaa", ok=False, dns_poisoned=True, error="10.10.34.34 DNS sinkhole"),
+            now=t + 1.2,
+        )
+        # Phase 2: KDN-VayDNS v2 / NoizDNS takes over on surviving RR (SRV) under elevated UDP/53 jitter -> escalates evasion
+        daemon.ingest_observation(ProbeObservation("vaydns-noiz", ok=True, rtt_ms=425.0), now=t + 2.0)
+        # Phase 3: UDP/53 blackout triggers Soar RFC 1035 TCP/53 fallback stabilization
+        t += 12.0
+        daemon.ingest_observation(ProbeObservation("vaydns-noiz", ok=True, rtt_ms=138.0), now=t)
+
     snap = daemon.snapshot()
     cli_map = {
         "quic-masque": "kdn up --carrier quic-masque",
@@ -803,6 +838,7 @@ def run_failover_drill(
         "fakehttp": "kdn up --carrier fakehttp --spoof-host cdn.aparat.com",
         "dns-txt": "kdn up --carrier dns",
         "dns-aaaa": "kdn up --carrier dns --record-type AAAA",
+        "vaydns-noiz": "kdn up --carrier vaydns-noiz --preset iran-nin-survival --tcp-fallback",
         "mesh-3hop": "kdn mesh start --discover --dtn-spool",
     }
     return {

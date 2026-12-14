@@ -2478,5 +2478,61 @@ def cmd_ruleset_compile(
     _emit(res, ctx.obj["json"], title=f"KDN GeoIP/GeoSite Rule-Set Compiler ({m})")
 
 
+@cli.command("sub-sync")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "compile"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live OOB DNS-TXT subscription sync + handshake probe/pruning or compile-only export.",
+)
+@click.option(
+    "--profile",
+    type=click.Choice(
+        [
+            "iran-blackout-resilient",
+            "reality-hysteria2-core",
+            "tor-oob-bridges",
+            "mixed-multi-carrier",
+        ],
+        case_sensitive=False,
+    ),
+    default="iran-blackout-resilient",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_sub_sync(
+    ctx: click.Context,
+    mode: str,
+    profile: str,
+    target_os: str,
+) -> None:
+    """Run the v2.28.0 Autonomous OOB Bridge & Carrier Subscription Sync Engine (52nd CLI command)."""
+    from ..router.subscription_sync import (
+        run_live_subscription_sync_test,
+        run_subscription_compile_only,
+    )
+
+    m = mode.lower()
+    if m == "compile":
+        res = run_subscription_compile_only(profile=profile.lower(), target_os=target_os)
+    else:
+        res = asyncio.run(
+            run_live_subscription_sync_test(
+                profile=profile.lower(),
+                target_os=target_os,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN OOB Bridge & Carrier Subscription Sync ({m})")
+
+
 if __name__ == "__main__":
     cli()

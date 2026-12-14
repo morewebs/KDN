@@ -2653,3 +2653,64 @@ def cmd_chaos_test(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN Censorship Chaos Harness ({suite.lower()})")
+
+@cli.command("oob-rendezvous")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "plan"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+)
+@click.option(
+    "--channel",
+    type=click.Choice(["all", "fountain-qr", "acoustic-fsk", "lan-udp"], case_sensitive=False),
+    default="all",
+    show_default=True,
+)
+@click.option(
+    "--acoustic-profile",
+    type=click.Choice(["audible", "ultrasound"], case_sensitive=False),
+    default="audible",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.option("--drop-rate", type=float, default=0.30, show_default=True)
+@click.pass_context
+def cmd_oob_rendezvous(
+    ctx: click.Context,
+    mode: str,
+    channel: str,
+    acoustic_profile: str,
+    target_os: str,
+    drop_rate: float,
+) -> None:
+    """Run the v2.31.0 Air-Gapped OOB Bootstrap Rendezvous (Fountain QR, Acoustic FSK, LAN UDP) (55th CLI command)."""
+    from ..carriers.oob_rendezvous import (
+        run_live_oob_rendezvous_test,
+        run_oob_rendezvous_plan,
+    )
+
+    m = mode.lower().replace("-", "_")
+    if m == "plan":
+        res = run_oob_rendezvous_plan(
+            channel=channel.lower(),
+            target_os=target_os,
+            acoustic_profile=acoustic_profile.lower(),
+        )
+    else:
+        res = asyncio.run(
+            run_live_oob_rendezvous_test(
+                channel=channel.lower(),
+                target_os=target_os,
+                acoustic_profile=acoustic_profile.lower(),
+                qr_drop_rate=drop_rate,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN Air-Gapped OOB Rendezvous ({channel.lower()})")

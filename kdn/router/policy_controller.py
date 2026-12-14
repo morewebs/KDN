@@ -867,6 +867,21 @@ class AutonomousPolicyController:
                 f"QUICstep/Stork session migration '{prof}' active on frontier '{frontier}' "
                 f"(direct_offload={offload:.1f}%, stalls_recovered={stalls})."
             )
+        elif stype == "chaos_suite_evaluated":
+            suite_name = str(signal.details.get("suite", "iran-2026-stealth-blackout"))
+            score = float(signal.details.get("resilience_score", 0.0))
+            grade = str(signal.details.get("grade", "F"))
+            sla_ok = bool(signal.details.get("sla_passed", False))
+            mttr = float(signal.details.get("mttr_ms", 0.0))
+            self.state.active_constraints["chaos_last_suite"] = suite_name
+            self.state.active_constraints["chaos_resilience_score"] = score
+            self.state.active_constraints["chaos_grade"] = grade
+            self.state.active_constraints["chaos_sla_passed"] = sla_ok
+            self.state.active_constraints["chaos_mttr_ms"] = mttr
+            reason = (
+                f"Chaos suite '{suite_name}' evaluated: score={score:.1f}/100 ({grade}), "
+                f"sla_passed={sla_ok}, mttr={mttr:.1f}ms."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

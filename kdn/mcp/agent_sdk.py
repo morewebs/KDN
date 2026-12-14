@@ -995,6 +995,26 @@ class AutonomousBlackoutAgent:
             },
         )
 
+    async def run_chaos_suite(
+        self,
+        *,
+        mode: str = "live_test",
+        suite: str = "iran-2026-stealth-blackout",
+        target_os: str = "linux",
+        sla_min_score: Optional[float] = None,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.30.0 Automated End-to-End Censorship Chaos & Multi-Fault Resilience Harness via MCP."""
+        payload: Dict[str, Any] = {
+            "mode": mode,
+            "suite": suite,
+            "target_os": target_os,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if sla_min_score is not None:
+            payload["sla_min_score"] = sla_min_score
+        return await self._call_mcp_tool("kdn_chaos_suite", payload)
+
     async def run_dns_proxy_verification(
         self,
         *,

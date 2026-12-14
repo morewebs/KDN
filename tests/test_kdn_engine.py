@@ -143,7 +143,7 @@ async def test_fakehttp_decoy_and_full_apps_socks5_ssh_sftp(tmp_path: Path) -> N
     kp = KeyPair.generate()
     sftp_dir = tmp_path / "remote_fs"
     sftp_dir.mkdir()
-    dispatcher = KDNExitDispatcher(allow_tcp_egress=True, allow_ssh_exec=True, sftp_root=str(sftp_dir))
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True, allow_ssh_exec=True, allow_sftp=True, sftp_root=str(sftp_dir))
 
     srv = FakeHTTPCarrierServer(FakeHTTPConfig(host="127.0.0.1", port=0), kp, dispatcher.handle_stream)
     await srv.start()

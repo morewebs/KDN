@@ -2534,5 +2534,64 @@ def cmd_sub_sync(
     _emit(res, ctx.obj["json"], title=f"KDN OOB Bridge & Carrier Subscription Sync ({m})")
 
 
+@cli.command("migrate-session")
+@click.option(
+    "--mode",
+    type=click.Choice(["live-test", "compile"], case_sensitive=False),
+    default="live-test",
+    show_default=True,
+    help="Run live QUICstep/Stork UDP loopback migration + stall resumption or compile-only configs.",
+)
+@click.option(
+    "--profile",
+    type=click.Choice(
+        [
+            "quicstep-post-handshake",
+            "stork-post-headers",
+            "iran-graylist-resumption",
+            "mobile-nat-rebind",
+        ],
+        case_sensitive=False,
+    ),
+    default="stork-post-headers",
+    show_default=True,
+)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["linux", "windows", "android-root"]),
+    default="linux",
+    show_default=True,
+)
+@click.option("--payload-bytes", type=int, default=8192, show_default=True)
+@click.pass_context
+def cmd_migrate_session(
+    ctx: click.Context,
+    mode: str,
+    profile: str,
+    target_os: str,
+    payload_bytes: int,
+) -> None:
+    """Run the v2.29.0 Live QUICstep/Stork Connection Migration & Stall Resumption Engine (53rd CLI command)."""
+    from ..router.session_migration import (
+        run_live_session_migration_test,
+        run_session_migration_compile_only,
+    )
+
+    m = mode.lower()
+    if m == "compile":
+        res = run_session_migration_compile_only(profile=profile.lower(), target_os=target_os)
+    else:
+        res = asyncio.run(
+            run_live_session_migration_test(
+                profile=profile.lower(),
+                target_os=target_os,
+                payload_bytes=payload_bytes,
+                feed_policy_controller=True,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN QUICstep/Stork Session Migration ({m})")
+
+
 if __name__ == "__main__":
     cli()

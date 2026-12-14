@@ -963,6 +963,25 @@ class AutonomousPolicyController:
                 f"KDN-AnyTLS TLS-in-TLS anti-fingerprinting verified (preset={preset}, "
                 f"stealth={stealth:.1f}, mask={mask_rate:.2f}, decoy={decoy_ok}, passed={ok})."
             )
+        elif stype == "xhttp_dual_verified":
+            preset = str(signal.details.get("preset", "cdn-asymmetric-iran"))
+            mode = str(signal.details.get("xhttp_mode", "packet-up"))
+            stealth = float(signal.details.get("stealth_score", 0.0))
+            distinct = bool(signal.details.get("distinct_endpoints", False))
+            pad_mode = str(signal.details.get("x_padding_obfs_mode", "header"))
+            decoy_ok = bool(signal.details.get("active_probe_decoy_ok", False))
+            ok = bool(signal.details.get("passed", True))
+            self.state.active_constraints["xhttp_dual_preset"] = preset
+            self.state.active_constraints["xhttp_dual_mode"] = mode
+            self.state.active_constraints["xhttp_dual_stealth_score"] = round(stealth, 2)
+            self.state.active_constraints["xhttp_dual_distinct_endpoints"] = distinct
+            self.state.active_constraints["xhttp_dual_padding_mode"] = pad_mode
+            self.state.active_constraints["xhttp_dual_active_probe_decoy_ok"] = decoy_ok
+            self.state.active_constraints["xhttp_dual_verified"] = ok
+            reason = (
+                f"KDN-XHTTP v2 Dual-Path verified (preset={preset}, mode={mode}, "
+                f"stealth={stealth:.1f}, distinct_endpoints={distinct}, decoy={decoy_ok}, passed={ok})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

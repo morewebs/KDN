@@ -1858,6 +1858,7 @@ async def api_v2_runtime_subscriptions(limit: int = 16) -> JSONResponse:
 
 _recent_session_migrations: List[Dict[str, Any]] = []
 _recent_chaos_runs: List[Dict[str, Any]] = []
+_recent_oob_rendezvous_runs: List[Dict[str, Any]] = []
 
 
 @telemetry_router.post("/runtime/session-migration")
@@ -1982,4 +1983,70 @@ async def api_v2_runtime_chaos_suite(payload: Dict[str, Any]) -> JSONResponse:
 async def api_v2_runtime_chaos_history(limit: int = 16) -> JSONResponse:
     """v2.30.0: Return recent Censorship Chaos & Multi-Fault Resilience Scorecard runs."""
     sliced = _recent_chaos_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})
+
+@telemetry_router.post("/runtime/oob-rendezvous")
+async def api_v2_runtime_oob_rendezvous(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.31.0: Run Air-Gapped OOB Bootstrap Rendezvous (Fountain QR, Acoustic FSK, LAN UDP)."""
+    from ..carriers.oob_rendezvous import (
+        run_live_oob_rendezvous_test,
+        run_oob_rendezvous_plan,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "live_test")).lower().replace("-", "_")
+    channel = str(body.get("channel", "all")).lower()
+    target_os = str(body.get("target_os", "linux"))
+    acoustic_profile = str(body.get("acoustic_profile", "audible"))
+    qr_drop_rate = float(body.get("qr_drop_rate", 0.30))
+    acoustic_noise = float(body.get("acoustic_noise_stddev", 0.04))
+    feed_policy = bool(body.get("feed_policy_controller", True))
+
+    if mode == "plan":
+        out = run_oob_rendezvous_plan(
+            channel=channel,
+            target_os=target_os,
+            acoustic_profile=acoustic_profile,
+        )
+    else:
+        out = await run_live_oob_rendezvous_test(
+            channel=channel,
+            target_os=target_os,
+            acoustic_profile=acoustic_profile,
+            qr_drop_rate=qr_drop_rate,
+            acoustic_noise_stddev=acoustic_noise,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    _recent_oob_rendezvous_runs.append(
+        {
+            "mode": mode,
+            "channel": channel,
+            "target_os": target_os,
+            "acoustic_profile": acoustic_profile,
+            "channels_verified": out.get("channels_verified", out.get("active_channels", [])),
+            "passed": out.get("passed", True),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        }
+    )
+    del _recent_oob_rendezvous_runs[:-32]
+
+    telemetry_recorder.record(
+        "oob_rendezvous",
+        {
+            "mode": mode,
+            "channel": channel,
+            "target_os": target_os,
+            "acoustic_profile": acoustic_profile,
+            "passed": out.get("passed", True),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/oob-rendezvous-history")
+async def api_v2_runtime_oob_rendezvous_history(limit: int = 16) -> JSONResponse:
+    """v2.31.0: Return recent Air-Gapped OOB Bootstrap Rendezvous runs."""
+    sliced = _recent_oob_rendezvous_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})

@@ -71,7 +71,9 @@ from kdn.gui.telemetry import render_prometheus_metrics_text, telemetry_router
 from kdn.gui.shadowtls_vaydns_routes import shadowtls_vaydns_router
 
 app.include_router(telemetry_router)
+from kdn.gui.ecosystem_v246_routes import ecosystem_v246_router
 app.include_router(shadowtls_vaydns_router)
+app.include_router(ecosystem_v246_router)
 
 
 @app.get("/metrics")

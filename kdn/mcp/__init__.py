@@ -28,7 +28,15 @@ from .triage_playbook import (
     verify_playbook_signature,
 )
 
+from .ecosystem_v246_tools import (
+    ECOSYSTEM_V246_TOOL_NAMES,
+    ECOSYSTEM_V246_TOOLS_SCHEMA,
+    dispatch_ecosystem_v246_tool,
+    install_ecosystem_v246_mcp_extensions,
+)
+
 install_shadowtls_vaydns_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+install_ecosystem_v246_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 
 __all__ = [
     "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",

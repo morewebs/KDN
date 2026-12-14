@@ -2260,3 +2260,77 @@ async def api_v2_triage_history(limit: int = 16) -> JSONResponse:
     """v2.33.0: Return recent Local AI Incident Triage & Recovery Playbook runs."""
     sliced = _recent_triage_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})
+
+_recent_bandit_runs: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/bandit/select")
+async def api_v2_bandit_select(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.34.0: Run Multi-Armed Bandit Adaptive Carrier & Evasion Selector."""
+    from ..router.bandit_selector import (
+        run_bandit_select,
+        run_live_bandit_simulation,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "simulate")).lower().replace("-", "_")
+    scenario = str(body.get("scenario", "iran-evening-dpi-shift"))
+    algorithm = str(body.get("algorithm", "discounted_thompson")).lower().replace("-", "_")
+    target_os = str(body.get("target_os", "linux"))
+    discount_gamma = float(body.get("discount_gamma", 0.96))
+    feed_policy = bool(body.get("feed_policy_controller", True))
+
+    if mode == "select":
+        out = run_bandit_select(
+            asn=str(body.get("asn", "AS197207")),
+            regime=str(body.get("regime", "SNI_DPI_FILTERED")),
+            time_bucket=str(body.get("time_bucket", "peak_evening")),
+            target_os=target_os,
+            algorithm=algorithm,
+            discount_gamma=discount_gamma,
+        )
+        winning_arm = (out.get("selection") or {}).get("arm_id", "")
+    else:
+        out = await run_live_bandit_simulation(
+            scenario=scenario,
+            algorithm=algorithm,
+            rounds_per_phase=int(body.get("rounds_per_phase", 36)),
+            discount_gamma=discount_gamma,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        winning_arm = out.get("final_winning_arm", "")
+
+    _recent_bandit_runs.append(
+        {
+            "mode": mode,
+            "scenario": out.get("scenario", scenario),
+            "algorithm": algorithm,
+            "target_os": target_os,
+            "winning_arm": winning_arm,
+            "drift_detected": bool(out.get("drift_detected", False)),
+            "passed": bool(out.get("passed", True)),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        }
+    )
+    del _recent_bandit_runs[:-32]
+
+    telemetry_recorder.record(
+        "bandit_selector",
+        {
+            "mode": mode,
+            "scenario": scenario,
+            "algorithm": algorithm,
+            "winning_arm": winning_arm,
+            "passed": bool(out.get("passed", True)),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/bandit/history")
+async def api_v2_bandit_history(limit: int = 16) -> JSONResponse:
+    """v2.34.0: Return recent Multi-Armed Bandit Adaptive Carrier & Evasion runs."""
+    sliced = _recent_bandit_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})

@@ -25,7 +25,7 @@
       </div>
       <div class="flex items-center gap-2 text-xs">
         <span id="modeBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">ENGINE READY</span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.33.0</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">v2.34.0</span>
       </div>
     </div>
   </header>
@@ -281,6 +281,7 @@
           <button id="runOobRendezvousBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">OOB Rendezvous</button>
           <button id="runObsReplayBtn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white">Observability &amp; Replay</button>
           <button id="runTriagePlaybookBtn" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-semibold text-white">AI Triage Playbook</button>
+          <button id="runBanditSelectBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white">Bandit Auto-Select</button>
             <button id="runPolicyAutotuneBtn" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Policy Auto-Tuner</button>
           <button id="connectFailoverSseBtn" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white">Failover SSE</button>
           </div>
@@ -293,7 +294,7 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Engine / Tools</div>
-            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.33.0</div>
+            <div id="telEngineInfo" class="text-sm font-bold text-sky-400 mono mt-1">v2.34.0</div>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
             <div class="text-xs text-slate-400">Total Ops Runs</div>
@@ -313,7 +314,7 @@
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Live Carrier Throughput &amp; Matrix Output</div>
             <div id="liveBenchBars" class="space-y-2 mb-3"></div>
-            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.33.0 backend.</pre>
+            <pre id="liveOpsOutput" class="mono text-xs text-slate-300 h-56 overflow-auto whitespace-pre-wrap">Click any live action above to query the KDN v2.34.0 backend.</pre>
           </div>
           <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-4">
             <div class="flex items-center justify-between mb-2">
@@ -722,7 +723,7 @@ Content-Type: text/plain
       if (!statusPayload) return;
       const ts = statusPayload.telemetry_summary || {};
       document.getElementById('telEngineInfo').textContent =
-        `v${statusPayload.version || '2.33.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
+        `v${statusPayload.version || '2.34.0'} (${statusPayload.mcp_tool_count || 0} tools)`;
       document.getElementById('telTotalRuns').textContent = String(ts.total_runs ?? 0);
       document.getElementById('telFastestCarrier').textContent = ts.last_fastest_carrier || '-';
       document.getElementById('telWinningEvasion').textContent = ts.last_winning_evasion || '-';
@@ -733,7 +734,7 @@ Content-Type: text/plain
         const resp = await fetch('/api/v2/telemetry/history');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        updateTelemetryCards({ version: '2.33.0', mcp_tool_count: 53, telemetry_summary: data.summary });
+        updateTelemetryCards({ version: '2.34.0', mcp_tool_count: 54, telemetry_summary: data.summary });
         document.getElementById('liveHistoryLog').textContent = JSON.stringify(data, null, 2);
       } catch (_) {
         document.getElementById('liveHistoryLog').textContent =
@@ -1748,6 +1749,40 @@ Content-Type: text/plain
           signature_verified: data.signature_verified,
           autonomy_level: data.autonomy_level,
           execution: data.execution
+        }, null, 2);
+        refreshTelemetryHistory();
+      } catch (e) {
+        out.textContent = 'Live backend unavailable: ' + e.message;
+      }
+    });
+
+    document.getElementById('runBanditSelectBtn').addEventListener('click', async () => {
+      const out = document.getElementById('liveOpsOutput');
+      out.textContent = 'Running Multi-Armed Bandit Adaptive Carrier & Evasion Selector (iran-evening-dpi-shift)...';
+      try {
+        const resp = await fetch('/api/v2/bandit/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'simulate',
+            scenario: 'iran-evening-dpi-shift',
+            algorithm: 'discounted_thompson',
+            target_os: 'linux',
+            rounds_per_phase: 36
+          })
+        });
+        const data = await resp.json();
+        document.getElementById('liveBenchBars').innerHTML = '';
+        out.textContent = JSON.stringify({
+          passed: data.passed,
+          scenario: data.scenario,
+          algorithm: data.algorithm,
+          phase1_leader: data.phase1_leader,
+          final_winning_arm: data.final_winning_arm,
+          final_posterior_mean: data.final_posterior_mean,
+          drift_detected: data.drift_detected,
+          signature_verified: data.signature_verified,
+          top_arms: data.top_arms
         }, null, 2);
         refreshTelemetryHistory();
       } catch (e) {

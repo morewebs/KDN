@@ -1239,6 +1239,33 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_observability_replay",
+        "description": (
+            "Project KDN v2.32.0 Real-Time Censorship Incident Replay & PCAP-Free Live "
+            "Telemetry Exporter: exports Prometheus 0.0.4 metrics & OpenTelemetry OTLP/JSON "
+            "2026 correlated logs/spans with secret redaction, evaluates blackout anomaly alerts, "
+            "and replays signed JSONL timelines through AutonomousPolicyController."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["live_test", "plan"], "default": "live_test"},
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nin-2026-escalation",
+                        "cellular-udp-throttle-storm",
+                        "multi-vector-dpi-middlebox",
+                    ],
+                    "default": "iran-nin-2026-escalation",
+                },
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "jsonl_input": {"type": "string"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_oob_rendezvous",
         "description": (
             "Project KDN v2.31.0 Encrypted Peer-to-Peer Bootstrap Rendezvous & Air-Gapped "
@@ -2557,6 +2584,24 @@ class KDNMCPServer:
                 qr_drop_rate=qr_drop_rate,
                 acoustic_noise_stddev=acoustic_noise,
                 feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_observability_replay":
+            from kdn.gui.observability import (
+                run_live_observability_replay_test,
+                run_observability_plan,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower().replace("-", "_")
+            preset = str(args.get("preset", "iran-nin-2026-escalation"))
+            target_os = str(args.get("target_os", "linux"))
+            if mode == "plan":
+                return run_observability_plan(preset=preset, target_os=target_os)
+            return await run_live_observability_replay_test(
+                preset=preset,
+                target_os=target_os,
+                jsonl_input=args.get("jsonl_input"),
+                feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )
 
         if name == "kdn_self_test_loopback":

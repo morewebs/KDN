@@ -2,14 +2,17 @@ from .main import cli
 from .shadowtls_vaydns_cmds import register_shadowtls_vaydns_commands
 from .ecosystem_v246_cmds import register_ecosystem_v246_commands
 from .v247_cmds import register_v247_commands
+from .v250_cmds import register_v250_commands
 
 register_shadowtls_vaydns_commands(cli)
 register_ecosystem_v246_commands(cli)
 register_v247_commands(cli)
+register_v250_commands(cli)
 
 __all__ = [
     "cli",
     "register_shadowtls_vaydns_commands",
     "register_ecosystem_v246_commands",
     "register_v247_commands",
+    "register_v250_commands",
 ]

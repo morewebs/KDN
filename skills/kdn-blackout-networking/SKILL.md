@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 71-command CLI and 67-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 73-command CLI and 69-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.49.0)
+# Project KDN Blackout Networking Skill (v2.50.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Multi-Core Supervised Proxy Daemon, WAL-Mode SQLite Outcome Store & Real-Binary Interop Harness** (`kdn_supervised_proxy_daemon` / `kdn supervised-proxy` / `kdn_real_binary_interop` / `kdn interop-check` / `/api/v2/runtime/supervised-proxy` / `/api/v2/runtime/interop-check` / `/api/v2/runtime/sqlite-outcomes`): single-port dual-protocol SOCKS5 + HTTP CONNECT proxy with mid-transfer stall failover, WAL-mode SQLite persistence rejecting simulation evidence, and real `xray`/`sing-box`/`hysteria` binary interop validation.
 - Running **KDN-VayDNS v2 / NoizDNS + Soar (14th Covert Carrier)** (`kdn_vaydns_noiz` / `kdn vaydns-noiz` / `kdn_live_vaydns_failover` / `kdn vaydns-failover-test` / `POST /api/v2/runtime/vaydns-failover-test`): 9 switchable DNS RR types (`TXT`/`CAA`/`SRV`/`CNAME`/`AAAA`/`MX`/`NS`/`A`/`NULL`) with sinkhole-aware `RRTypeRotator`, automatic **Soar** UDP/53 -> RFC 1035 TCP/53 fallback, and **NoizDNS** cover queries + jittered timing.
 - Running **KDN-ShadowTLS v3 (13th Covert Carrier)** (`kdn_shadowtls_v3` / `kdn shadowtls-v3` / `kdn_live_shadowtls_failover` / `kdn shadowtls-failover-test` / `POST /api/v2/runtime/shadowtls-failover-test`): real TLS 1.3 handshake hijacking (`SessionID` HMAC multi-user auth), strict anti-downgrade, running-HMAC anti-splice (`bad_record_mac`), transparent active-probe decoy passthrough, and sing-box 1.12+ synthesis.
 - Running **KDN-XHTTP v2 Dual-Path (12th Covert Carrier)** (`kdn_xhttp_dual` / `kdn xhttp-dual` / `kdn_live_xhttp_failover` / `kdn xhttp-failover-test`): asymmetric uplink/downlink separation across independent CDNs, persistent `XMUX` pooling, randomized `X-Padding`, and 3-tier `XHTTP -> AnyTLS -> Hysteria 2` failover.

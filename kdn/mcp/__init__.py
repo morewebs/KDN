@@ -39,10 +39,17 @@ from .v247_tools import (
     dispatch_v247_tool,
     install_v247_mcp_extensions,
 )
+from .v250_tools import (
+    V250_TOOL_NAMES,
+    V250_TOOLS_SCHEMA,
+    dispatch_v250_tool,
+    install_v250_mcp_extensions,
+)
 
 install_shadowtls_vaydns_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_ecosystem_v246_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v247_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+install_v250_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 
 __all__ = [
     "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",
@@ -51,6 +58,8 @@ __all__ = [
     "ECOSYSTEM_V246_TOOL_NAMES",
     "V247_TOOLS_SCHEMA",
     "V247_TOOL_NAMES",
+    "V250_TOOLS_SCHEMA",
+    "V250_TOOL_NAMES",
     "TRIAGE_PRESETS",
     "TRIAGE_SCHEMA_VERSION",
     "AlertStormCorrelator",
@@ -67,12 +76,14 @@ __all__ = [
     "dispatch_shadowtls_vaydns_tool",
     "dispatch_ecosystem_v246_tool",
     "dispatch_v247_tool",
+    "dispatch_v250_tool",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
     "generate_triage_timeline",
     "install_shadowtls_vaydns_mcp_extensions",
     "install_ecosystem_v246_mcp_extensions",
     "install_v247_mcp_extensions",
+    "install_v250_mcp_extensions",
     "run_live_triage_playbook_test",
     "run_triage_compile",
     "seal_playbook",

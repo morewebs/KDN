@@ -72,12 +72,14 @@ from kdn.gui.shadowtls_vaydns_routes import shadowtls_vaydns_router
 from kdn.gui.ecosystem_v246_routes import ecosystem_v246_router
 from kdn.gui.v247_routes import v247_router
 from kdn.gui.v249_routes import v249_router
+from kdn.gui.v250_routes import v250_router
 
 app.include_router(telemetry_router)
 app.include_router(shadowtls_vaydns_router)
 app.include_router(ecosystem_v246_router)
 app.include_router(v247_router)
 app.include_router(v249_router)
+app.include_router(v250_router)
 
 
 @app.get("/metrics")

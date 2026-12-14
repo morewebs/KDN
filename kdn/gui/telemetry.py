@@ -2180,3 +2180,83 @@ async def api_v2_observability_history(limit: int = 16) -> JSONResponse:
     """v2.32.0: Return recent Censorship Incident Replay & Observability runs."""
     sliced = _recent_observability_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})
+
+
+_recent_triage_runs: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/triage/compile")
+async def api_v2_triage_compile(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.33.0: Run Local AI Incident Triage & Autonomous Recovery Playbook Compiler."""
+    from ..mcp.triage_playbook import (
+        run_live_triage_playbook_test,
+        run_triage_compile,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "execute")).lower().replace("-", "_")
+    preset = str(body.get("preset", "iran-nin-2026-escalation"))
+    target_os = str(body.get("target_os", "linux"))
+    autonomy_level = str(body.get("autonomy_level", "supervised"))
+    approve_high_risk = bool(body.get("approve_high_risk", False))
+    execute_mcp = bool(body.get("execute_mcp", False))
+    jsonl_input = body.get("jsonl_input")
+    feed_policy = bool(body.get("feed_policy_controller", True))
+
+    if mode == "compile":
+        out = run_triage_compile(
+            preset=preset,
+            target_os=target_os,
+            autonomy_level=autonomy_level,
+            jsonl_input=jsonl_input,
+        )
+    else:
+        out = await run_live_triage_playbook_test(
+            preset=preset,
+            target_os=target_os,
+            autonomy_level=autonomy_level,
+            approve_high_risk=approve_high_risk,
+            execute_mcp=execute_mcp,
+            jsonl_input=jsonl_input,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    diag = out.get("diagnosis") or {}
+    pb = out.get("playbook") or {}
+    exec_summary = out.get("execution") or {}
+    _recent_triage_runs.append(
+        {
+            "mode": mode,
+            "preset": out.get("preset", preset),
+            "target_os": out.get("target_os", target_os),
+            "autonomy_level": out.get("autonomy_level", autonomy_level),
+            "playbook_id": pb.get("playbook_id", ""),
+            "root_cause": diag.get("primary_root_cause", ""),
+            "steps_count": len(pb.get("steps", [])),
+            "recovery_score": exec_summary.get("recovery_score", 0.0),
+            "passed": out.get("passed", True),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        }
+    )
+    del _recent_triage_runs[:-32]
+
+    telemetry_recorder.record(
+        "triage_playbook",
+        {
+            "mode": mode,
+            "preset": preset,
+            "target_os": target_os,
+            "autonomy_level": autonomy_level,
+            "root_cause": diag.get("primary_root_cause", ""),
+            "passed": out.get("passed", True),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/triage/history")
+async def api_v2_triage_history(limit: int = 16) -> JSONResponse:
+    """v2.33.0: Return recent Local AI Incident Triage & Recovery Playbook runs."""
+    sliced = _recent_triage_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})

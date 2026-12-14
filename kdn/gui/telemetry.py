@@ -1854,3 +1854,64 @@ async def api_v2_runtime_subscriptions(limit: int = 16) -> JSONResponse:
     """v2.28.0: Return recent OOB Bridge & Carrier Subscription Sync records."""
     sliced = _recent_subscription_syncs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "syncs": sliced})
+
+
+_recent_session_migrations: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/runtime/session-migration")
+async def api_v2_runtime_session_migration(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.29.0: Run Live QUICstep / Stork Connection Migration & Mid-Stream Stall Resumption."""
+    from kdn.router.session_migration import (
+        run_live_session_migration_test,
+        run_session_migration_compile_only,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    profile = str(payload.get("profile", "stork-post-headers"))
+    target_os = str(payload.get("target_os", "linux"))
+    payload_bytes = int(payload.get("payload_bytes", 8192))
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "compile":
+        out = run_session_migration_compile_only(profile=profile, target_os=target_os)
+    else:
+        out = await run_live_session_migration_test(
+            profile=profile,
+            target_os=target_os,
+            payload_bytes=payload_bytes,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    sess = out.get("session") or {}
+    _recent_session_migrations.append(
+        {
+            "mode": mode,
+            "profile": out.get("profile"),
+            "active_frontier": sess.get("active_frontier", "direct-native"),
+            "direct_offload_pct": sess.get("direct_offload_pct", 0.0),
+            "stalls_recovered": sess.get("stalls_recovered", 0),
+            "passed": out.get("passed", True),
+        }
+    )
+    del _recent_session_migrations[:-32]
+
+    telemetry_recorder.record(
+        "session_migration",
+        {
+            "mode": mode,
+            "profile": profile,
+            "target_os": target_os,
+            "passed": out.get("passed", True),
+            "direct_offload_pct": sess.get("direct_offload_pct", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/migrations")
+async def api_v2_runtime_migrations(limit: int = 16) -> JSONResponse:
+    """v2.29.0: Return recent QUICstep / Stork Connection Migration & Resumption records."""
+    sliced = _recent_session_migrations[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "migrations": sliced})

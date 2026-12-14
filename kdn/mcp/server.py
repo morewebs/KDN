@@ -1266,6 +1266,42 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_triage_playbook",
+        "description": (
+            "Project KDN v2.33.0 Local AI Incident Triage & Autonomous Recovery Playbook "
+            "Compiler: collapses alert storms into a single root-cause diagnosis, compiles "
+            "an HMAC-SHA256 signed multi-step recovery playbook with Windows/Linux/Rooted "
+            "Android rollback plans, and executes steps under read_only, dry_run, or "
+            "supervised autonomy guardrails."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["execute", "compile"], "default": "execute"},
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        "iran-nin-2026-escalation",
+                        "cellular-udp-throttle-storm",
+                        "multi-vector-dpi-middlebox",
+                        "regional-isp-sni-whitelist-lockdown",
+                    ],
+                    "default": "iran-nin-2026-escalation",
+                },
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "autonomy_level": {
+                    "type": "string",
+                    "enum": ["read_only", "dry_run", "supervised"],
+                    "default": "supervised",
+                },
+                "approve_high_risk": {"type": "boolean", "default": False},
+                "execute_mcp": {"type": "boolean", "default": False},
+                "jsonl_input": {"type": "string"},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_oob_rendezvous",
         "description": (
             "Project KDN v2.31.0 Encrypted Peer-to-Peer Bootstrap Rendezvous & Air-Gapped "
@@ -2600,6 +2636,33 @@ class KDNMCPServer:
             return await run_live_observability_replay_test(
                 preset=preset,
                 target_os=target_os,
+                jsonl_input=args.get("jsonl_input"),
+                feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+            )
+
+        if name == "kdn_triage_playbook":
+            from kdn.mcp.triage_playbook import (
+                run_live_triage_playbook_test,
+                run_triage_compile,
+            )
+
+            mode = str(args.get("mode", "execute")).lower().replace("-", "_")
+            preset = str(args.get("preset", "iran-nin-2026-escalation"))
+            target_os = str(args.get("target_os", "linux"))
+            autonomy_level = str(args.get("autonomy_level", "supervised"))
+            if mode == "compile":
+                return run_triage_compile(
+                    preset=preset,
+                    target_os=target_os,
+                    autonomy_level=autonomy_level,
+                    jsonl_input=args.get("jsonl_input"),
+                )
+            return await run_live_triage_playbook_test(
+                preset=preset,
+                target_os=target_os,
+                autonomy_level=autonomy_level,
+                approve_high_risk=bool(args.get("approve_high_risk", False)),
+                execute_mcp=bool(args.get("execute_mcp", False)),
                 jsonl_input=args.get("jsonl_input"),
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )

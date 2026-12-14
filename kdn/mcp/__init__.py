@@ -5,6 +5,12 @@ from .agent_sdk import (
     export_openai_tool_schemas,
 )
 from .server import KDNMCPServer, TOOLS_SCHEMA
+from .shadowtls_vaydns_tools import (
+    SHADOWTLS_VAYDNS_TOOL_NAMES,
+    SHADOWTLS_VAYDNS_TOOLS_SCHEMA,
+    dispatch_shadowtls_vaydns_tool,
+    install_shadowtls_vaydns_mcp_extensions,
+)
 from .triage_playbook import (
     TRIAGE_PRESETS,
     TRIAGE_SCHEMA_VERSION,
@@ -22,7 +28,11 @@ from .triage_playbook import (
     verify_playbook_signature,
 )
 
+install_shadowtls_vaydns_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+
 __all__ = [
+    "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",
+    "SHADOWTLS_VAYDNS_TOOL_NAMES",
     "TRIAGE_PRESETS",
     "TRIAGE_SCHEMA_VERSION",
     "AlertStormCorrelator",
@@ -36,9 +46,11 @@ __all__ = [
     "TriageDiagnosis",
     "build_os_rollback_plan",
     "dispatch_agent_tool_call",
+    "dispatch_shadowtls_vaydns_tool",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
     "generate_triage_timeline",
+    "install_shadowtls_vaydns_mcp_extensions",
     "run_live_triage_playbook_test",
     "run_triage_compile",
     "seal_playbook",

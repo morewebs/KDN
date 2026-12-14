@@ -1021,3 +1021,22 @@ class AutonomousBlackoutAgent:
         if target_os is not None:
             args["target_os"] = target_os
         return await self._call_mcp_tool("kdn_split_tunnel", args)
+
+    async def run_ruleset_compile(
+        self,
+        *,
+        mode: str = "live_test",
+        profile: str = "iran-nin-full",
+        target_os: str = "linux",
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.27.0 Live GeoIP/GeoSite Rule-Set Compiler & Iran NIN Auto-Updater via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_ruleset_compile",
+            {
+                "mode": mode,
+                "profile": profile,
+                "target_os": target_os,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )

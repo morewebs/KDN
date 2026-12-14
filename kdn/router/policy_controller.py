@@ -810,6 +810,24 @@ class AutonomousPolicyController:
                 f"{self.state.active_constraints['tunnel_app_count']} tunnel, "
                 f"{self.state.active_constraints['block_app_count']} blocked)."
             )
+        elif stype == "ruleset_updated":
+            prof = str(signal.details.get("profile", "iran-nin-full"))
+            rev = str(signal.details.get("revision", "unknown"))
+            self.state.active_constraints["ruleset_active"] = True
+            self.state.active_constraints["ruleset_profile"] = prof
+            self.state.active_constraints["ruleset_revision"] = rev
+            self.state.active_constraints["ruleset_sha256"] = str(signal.details.get("sha256", ""))
+            self.state.active_constraints["ruleset_direct_domains"] = int(
+                signal.details.get("direct_domain_count", 0)
+            )
+            self.state.active_constraints["ruleset_direct_cidrs"] = int(
+                signal.details.get("direct_cidr_count", 0)
+            )
+            reason = (
+                f"GeoIP/GeoSite Rule-Set '{prof}' hot-reloaded to {rev} "
+                f"({self.state.active_constraints['ruleset_direct_domains']} suffixes, "
+                f"{self.state.active_constraints['ruleset_direct_cidrs']} CIDRs)."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

@@ -2997,3 +2997,58 @@ def cmd_anytls(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN-AnyTLS Carrier ({padding_preset})")
+
+
+@cli.command("tls-failover-test")
+@click.option(
+    "--mode",
+    type=click.Choice(["live_test", "failover_drill", "bandit_drill"], case_sensitive=False),
+    default="live_test",
+    show_default=True,
+)
+@click.option("--payload-bytes", type=int, default=1024, show_default=True)
+@click.option(
+    "--padding-preset",
+    type=click.Choice(["default", "aggressive-iran-dpi", "low-overhead-mobile"], case_sensitive=False),
+    default="aggressive-iran-dpi",
+    show_default=True,
+)
+@click.option(
+    "--target-os",
+    type=click.Choice(["windows", "linux", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.pass_context
+def cmd_tls_failover_test(
+    ctx: click.Context,
+    mode: str,
+    payload_bytes: int,
+    padding_preset: str,
+    target_os: str,
+) -> None:
+    """Run v2.36.0 3-tier SplitHTTP -> KDN-AnyTLS -> Hysteria 2 failover verification (60th CLI command)."""
+    m = mode.lower()
+    if m == "failover_drill":
+        from ..router.failover_daemon import run_failover_drill
+
+        res = run_failover_drill(scenario="tls-in-tls-dpi-escalation")
+    elif m == "bandit_drill":
+        from ..router.bandit_selector import run_live_bandit_simulation
+
+        res = asyncio.run(
+            run_live_bandit_simulation(
+                scenario="tls-in-tls-dpi-drift",
+                target_os=target_os.lower(),
+            )
+        )
+    else:
+        from ..router.live_runtime import run_live_tls_in_tls_failover_test
+
+        res = asyncio.run(
+            run_live_tls_in_tls_failover_test(
+                payload_bytes=payload_bytes,
+                padding_preset=padding_preset.lower(),
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN TLS-in-TLS 3-Tier Failover ({m})")

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.52.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.53.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -163,7 +163,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.52.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.53.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -241,6 +241,21 @@
         <tbody id="drift-tbody"><tr><td colspan="4">Run benchmark to populate table...</td></tr></tbody>
       </table>
       <pre id="drift-latex">LaTeX table will appear here...</pre>
+    </section>
+
+    <section class="card span-12">
+      <h2>
+        <span>3. Live Drift-Aware Bandit Scheduler &amp; SSE Telemetry Stream</span>
+        <span class="pill pill-ok">WAL-Backed · /api/v2/runtime/bandit-stream</span>
+      </h2>
+      <p class="subtitle">
+        Closed-loop Discounted UCB1 / Discounted Thompson Sampling scheduler reading fresh SQLite WAL outcomes, detecting censorship drift shocks, and dynamically reordering <code>EndpointSupervisor</code> priorities with live SSE streaming.
+      </p>
+      <div class="controls">
+        <button id="btn-sched-test" onclick="runBanditSchedulerDrill()">Run Live Drift-Shock Reorder Drill</button>
+        <button id="btn-sched-sse" class="secondary" onclick="toggleBanditSse()">Connect Live Bandit SSE</button>
+      </div>
+      <pre id="bandit-sse-log">SSE stream idle. Click "Run Live Drift-Shock Reorder Drill" or "Connect Live Bandit SSE".</pre>
     </section>
   </main>
 
@@ -382,6 +397,45 @@
       if (lastLatex && navigator.clipboard) {
         navigator.clipboard.writeText(lastLatex);
       }
+    }
+
+
+    let banditSse = null;
+    async function runBanditSchedulerDrill() {
+      const btn = document.getElementById("btn-sched-test");
+      btn.disabled = true;
+      try {
+        const targetOs = document.getElementById("target-os").value;
+        const res = await fetch("/api/v2/runtime/bandit-scheduler", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ mode: "live_test", algorithm: "discounted_ucb", target_os: targetOs })
+        });
+        const data = await res.json();
+        document.getElementById("bandit-sse-log").textContent = JSON.stringify(data, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function toggleBanditSse() {
+      const btn = document.getElementById("btn-sched-sse");
+      const log = document.getElementById("bandit-sse-log");
+      if (banditSse) {
+        banditSse.close();
+        banditSse = null;
+        btn.textContent = "Connect Live Bandit SSE";
+        return;
+      }
+      banditSse = new EventSource("/api/v2/runtime/bandit-stream?replay=5&max_events=20&timeout_sec=10");
+      btn.textContent = "Disconnect Bandit SSE";
+      const lines = [];
+      const push = (tag, raw) => { lines.push(`[${tag}] ${raw}`); log.textContent = lines.slice(-15).join("\n"); };
+      banditSse.addEventListener("bandit_tick", e => push("TICK", e.data));
+      banditSse.addEventListener("drift_shock", e => push("DRIFT_SHOCK", e.data));
+      banditSse.addEventListener("priority_reordered", e => push("REORDERED", e.data));
+      banditSse.addEventListener("heartbeat", e => push("HEARTBEAT", e.data));
+      banditSse.onerror = () => { if (banditSse) { banditSse.close(); banditSse = null; } btn.textContent = "Connect Live Bandit SSE"; };
     }
 
     refreshAll();

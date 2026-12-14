@@ -262,11 +262,17 @@ async def measure_xhttp_upload_under_delay(
                 "wire_uplink_bytes": relay.bytes_uplink,
             }
         finally:
-            await sess.close()
+            try:
+                await asyncio.wait_for(sess.close(), timeout=1.5)
+            except Exception:
+                pass
     finally:
         tracemalloc.stop()
-        await relay.stop()
-        await srv.stop()
+        for fn in (relay.stop, srv.stop):
+            try:
+                await asyncio.wait_for(fn(), timeout=1.5)
+            except Exception:
+                pass
 
 
 __all__ = [

@@ -1222,3 +1222,22 @@ class AutonomousBlackoutAgent:
             "feed_policy_controller": feed_policy_controller,
         }
         return await self._call_mcp_tool("kdn_anytls", args)
+
+    async def run_live_tls_in_tls_failover(
+        self,
+        *,
+        mode: str = "live_test",
+        payload_bytes: int = 1024,
+        padding_preset: str = "aggressive-iran-dpi",
+        target_os: str = "linux",
+    ) -> Dict[str, Any]:
+        """Run 3-tier SplitHTTP -> KDN-AnyTLS -> Hysteria 2 live failover, daemon drill, or bandit drift drill."""
+        return await self._call_mcp_tool(
+            "kdn_live_tls_in_tls_failover",
+            {
+                "mode": mode,
+                "payload_bytes": payload_bytes,
+                "padding_preset": padding_preset,
+                "target_os": target_os,
+            },
+        )

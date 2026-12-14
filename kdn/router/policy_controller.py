@@ -910,6 +910,21 @@ class AutonomousPolicyController:
                 f"PCAP-free censorship incident replay completed for {preset} "
                 f"(events={replayed}, alerts={alerts_cnt}, passed={ok})."
             )
+        elif stype == "triage_playbook_compiled":
+            pb_id = str(signal.details.get("playbook_id", ""))
+            root_cause = str(signal.details.get("root_cause", "UNKNOWN"))
+            autonomy = str(signal.details.get("autonomy_level", "dry_run"))
+            score = float(signal.details.get("recovery_score", 0.0))
+            ok = bool(signal.details.get("passed", True))
+            self.state.active_constraints["triage_playbook_id"] = pb_id
+            self.state.active_constraints["triage_root_cause"] = root_cause
+            self.state.active_constraints["triage_autonomy_level"] = autonomy
+            self.state.active_constraints["triage_recovery_score"] = round(score, 3)
+            self.state.active_constraints["triage_passed"] = ok
+            reason = (
+                f"Local AI triage playbook {pb_id} compiled for {root_cause} "
+                f"(autonomy={autonomy}, score={score:.2f}, passed={ok})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

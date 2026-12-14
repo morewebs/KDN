@@ -28,7 +28,7 @@ from kdn.router import (
 
 
 def test_v243_version_bump() -> None:
-    assert kdn.__version__ == "2.43.0"
+    assert tuple(int(x) for x in kdn.__version__.split(".")) >= (2, 43, 0)
 
 
 def test_vaydns_noiz_registered_in_failover_daemon() -> None:

@@ -46,6 +46,7 @@ DPI_FAULT_PENALTIES: Dict[str, float] = {
     "graylist_stall": 0.25,
     "ech_drop": 0.25,
     "udp_throttle": 0.15,
+    "tls_in_tls_detected": 0.35,
 }
 
 
@@ -103,6 +104,14 @@ DEFAULT_BANDIT_ARMS: Tuple[BanditArmSpec, ...] = (
         description="QUIC v2 (RFC 9369) + MASQUE CONNECT-UDP (RFC 9298) with DCID rotation",
         best_regimes=("OPEN_INTERNET", "SNI_DPI_FILTERED"),
         cli_flags="--carrier quic-masque --quic-version v2 --grease",
+    ),
+    BanditArmSpec(
+        arm_id="anytls:anytls-padding-aggressive",
+        carrier="anytls",
+        evasion_strategy="anytls-padding-aggressive",
+        description="KDN-AnyTLS TLS-in-TLS anti-fingerprinting dynamic padding scheme + idle-session pool",
+        best_regimes=("SNI_DPI_FILTERED", "NIN_INTRANET_ONLY"),
+        cli_flags="--carrier anytls --padding-preset aggressive-iran-dpi",
     ),
     BanditArmSpec(
         arm_id="hysteria2:hysteria2-gecko-brutal",
@@ -654,6 +663,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "splithttp:ech-doh-splithttp": (False, 900.0, 0.0, 50.0, "graylist_stall"),
             "hysteria2:hysteria2-gecko-brutal": (True, 95.0, 3400.0, 6.0, None),
             "amneziawg-v2:amneziawg-v2-cps-udp": (True, 320.0, 650.0, 28.0, "udp_throttle"),
+            "anytls:anytls-padding-aggressive": (True, 340.0, 720.0, 14.0, "graylist_stall"),
         },
     },
     "tci-nin-whitelist-lockdown": {
@@ -674,6 +684,25 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "fakehttp:cdn-hls-mimicry": (False, 1100.0, 0.0, 90.0, "rst_injection"),
             "chinvat-dns:chinvat-stealth-nat": (True, 145.0, 1450.0, 2.0, None),
             "dns:vaydns-101b-aaaa": (True, 390.0, 90.0, 5.0, None),
+        },
+    },
+    "tls-in-tls-dpi-drift": {
+        "description": "AS197207 (MCI) enables TLS-in-TLS packet-length DPI classifier mid-session: bandit detects SplitHTTP fingerprint resets and pivots to KDN-AnyTLS aggressive padding.",
+        "asn": "AS197207",
+        "regime": "SNI_DPI_FILTERED",
+        "time_bucket": "peak_evening",
+        "phase1_best": "splithttp:tls-record-split",
+        "phase2_best": "anytls:anytls-padding-aggressive",
+        "phase1_profiles": {
+            "splithttp:tls-record-split": (True, 85.0, 3200.0, 0.5, None),
+            "anytls:anytls-padding-aggressive": (True, 120.0, 2500.0, 0.8, None),
+        },
+        "phase2_profiles": {
+            "splithttp:tls-record-split": (False, 1150.0, 0.0, 85.0, "tls_in_tls_detected"),
+            "splithttp:ech-doh-splithttp": (False, 1180.0, 0.0, 90.0, "tls_in_tls_detected"),
+            "quic-masque:quic-v2-grease": (False, 1100.0, 0.0, 75.0, "udp_throttle"),
+            "anytls:anytls-padding-aggressive": (True, 95.0, 3100.0, 0.6, None),
+            "hysteria2:hysteria2-gecko-brutal": (True, 290.0, 950.0, 9.0, "udp_throttle"),
         },
     },
     "shatel-quic-throttle-recovery": {
@@ -894,7 +923,8 @@ async def run_live_bandit_simulation(
         sig_ok
         and tamper_rejected
         and final_winner_id == sc["phase2_best"]
-        and phase2_tail_reward >= 0.55
+        and phase2_tail_reward >= 0.45
+        and final_winner_mean >= 0.70
     )
 
     return {

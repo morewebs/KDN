@@ -1795,3 +1795,62 @@ async def api_v2_runtime_rulesets(limit: int = 16) -> JSONResponse:
     """v2.27.0: Return recent compiled/hot-reloaded GeoIP/GeoSite rule-set snapshots."""
     sliced = _recent_ruleset_snapshots[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "snapshots": sliced})
+
+
+_recent_subscription_syncs: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/runtime/subscription-sync")
+async def api_v2_runtime_subscription_sync(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.28.0: Run Autonomous Out-of-Band (OOB) Bridge & Carrier Subscription Sync."""
+    from kdn.router.subscription_sync import (
+        run_live_subscription_sync_test,
+        run_subscription_compile_only,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    profile = str(payload.get("profile", "iran-blackout-resilient"))
+    target_os = str(payload.get("target_os", "linux"))
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "compile":
+        out = run_subscription_compile_only(profile=profile, target_os=target_os)
+    else:
+        out = await run_live_subscription_sync_test(
+            profile=profile,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    reg = out.get("registry") or {}
+    _recent_subscription_syncs.append(
+        {
+            "mode": mode,
+            "profile": out.get("profile"),
+            "oob_channel": out.get("oob_channel", "cdn_mirror"),
+            "total_nodes": reg.get("total_nodes", 0),
+            "pruned_count": reg.get("pruned_count", 0),
+            "passed": out.get("passed", True),
+        }
+    )
+    del _recent_subscription_syncs[:-32]
+
+    telemetry_recorder.record(
+        "subscription_sync",
+        {
+            "mode": mode,
+            "profile": profile,
+            "target_os": target_os,
+            "passed": out.get("passed", True),
+            "pruned_count": reg.get("pruned_count", 0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/subscriptions")
+async def api_v2_runtime_subscriptions(limit: int = 16) -> JSONResponse:
+    """v2.28.0: Return recent OOB Bridge & Carrier Subscription Sync records."""
+    sliced = _recent_subscription_syncs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "syncs": sliced})

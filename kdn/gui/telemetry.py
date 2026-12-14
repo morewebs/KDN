@@ -2440,3 +2440,63 @@ async def run_tls_failover_route(payload: Optional[Dict[str, Any]] = None) -> JS
         },
     )
     return JSONResponse(out)
+
+
+_recent_xhttp_dual_runs: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/xhttp-dual/test")
+async def api_v2_xhttp_dual_test(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.37.0: Run live 2-port asymmetric KDN-XHTTP v2 Dual-Path test or synthesize Xray bundle."""
+    from ..carriers.xhttp_dual import run_live_xhttp_dual_test, synthesize_xhttp_dual_bundle
+
+    body = payload or {}
+    mode = str(body.get("mode", "test")).lower()
+    preset = str(body.get("preset", "cdn-asymmetric-iran"))
+    xhttp_mode = body.get("xhttp_mode")
+    target_os = str(body.get("target_os", "linux"))
+    if mode == "synth":
+        out = synthesize_xhttp_dual_bundle(
+            preset=preset,
+            uplink_host=str(body.get("uplink_host", "104.18.22.44")),
+            downlink_host=str(body.get("downlink_host", "151.101.65.140")),
+            xhttp_mode=str(xhttp_mode) if xhttp_mode else None,
+            target_os=target_os,
+        )
+    else:
+        out = await run_live_xhttp_dual_test(
+            preset=preset,
+            xhttp_mode=str(xhttp_mode) if xhttp_mode else None,
+            payload_bytes=int(body.get("payload_bytes", 2048)),
+            target_os=target_os,
+            feed_policy_controller=bool(body.get("feed_policy_controller", True)),
+        )
+    passed = bool(out.get("passed", True))
+    _recent_xhttp_dual_runs.append(
+        {
+            "timestamp": time.time(),
+            "mode": mode,
+            "preset": preset,
+            "target_os": target_os,
+            "passed": passed,
+            "stealth_score": out.get("stealth_audit", {}).get("stealth_score"),
+        }
+    )
+    del _recent_xhttp_dual_runs[:-32]
+    telemetry_recorder.record(
+        "xhttp_dual_carrier",
+        {
+            "mode": mode,
+            "preset": preset,
+            "passed": passed,
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/xhttp-dual/history")
+async def api_v2_xhttp_dual_history(limit: int = 16) -> JSONResponse:
+    """v2.37.0: Return recent KDN-XHTTP v2 Dual-Path runs."""
+    sliced = _recent_xhttp_dual_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})

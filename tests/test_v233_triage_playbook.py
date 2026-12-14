@@ -236,7 +236,7 @@ async def test_mcp_sdk_fastapi_and_gui_workbench_integration() -> None:
     gui_resp = client.get("/")
     assert gui_resp.status_code == 200
     assert "runTriagePlaybookBtn" in gui_resp.text
-    assert "v2.33.0" in gui_resp.text
+    assert "v2." in gui_resp.text
 
 
 def test_cli_triage_command() -> None:

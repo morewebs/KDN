@@ -3,15 +3,15 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.52.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.52.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.53.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.53.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-469%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="469 Passing Tests"/>
-  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge&logo=android&logoColor=white" alt="Windows, Linux, Rooted Android"/>
-  <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge&logo=openai&logoColor=white" alt="Local AI MCP Server"/>
+  <img src="https://img.shields.io/badge/tests-473%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="473 Passing Tests"/>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
+  <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
 
 <p>
-  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 72-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
+  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 73-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
 </p>
 
 <p>
@@ -69,6 +69,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
 
 ## Core Capabilities
 
+- **Live Drift-Aware Bandit Scheduler & Real-Time SSE Telemetry Stream (`kdn/router/bandit_scheduler.py`, `kdn/gui/v253_routes.py`)**: Closed-loop scheduler reading fresh verified outcomes from WAL-mode `SQLiteOutcomeStore`, scoring endpoints via Garivier-Moulines Discounted UCB1 or Discounted Thompson Sampling, detecting sudden censorship drift shocks (e.g. 10-packet graylist stalls), dynamically reordering `EndpointSupervisor` priorities with anti-flapping hysteresis, and streaming `bandit_tick`/`drift_shock`/`priority_reordered` events over Server-Sent Events (`kdn_bandit_scheduler`, `kdn bandit-scheduler`, `POST /api/v2/runtime/bandit-scheduler`, `GET /api/v2/runtime/bandit-stream`).
 - **Config-Driven Supervised Runtime Launcher & Live `/supervised` Drift Workbench (`kdn/router/supervised_launcher.py`, `kdn/gui/static/supervised_workbench.html`)**: Declarative JSON multi-core runtime launcher (`kdn up-supervised`) chaining diverse upstream SOCKS5 cores (`xray`, `sing-box`, `hysteria2`, `obfs4proxy`) with honest readiness auditing, live core-crash failover, WAL-mode SQLite persistence, and zero-PII SHA-256 field-study summary export; paired with an interactive `/supervised` GUI Workbench displaying live real-binary interop verdicts, one-click failover drills, and 4-phase censorship drift benchmark SVG charts + LaTeX tables (`kdn_supervised_launch`, `kdn up-supervised`, `GET /supervised`, `/api/v2/runtime/workbench-state`, `POST /api/v2/runtime/launch-supervised`).
 - **Real-Core Subprocess Bridge & 4-Phase Non-Stationary Censorship Drift Evaluator (`kdn/router/core_process_bridge.py`, `kdn/probe/bandit_drift_eval.py`)**: Chains real upstream SOCKS5 cores (`xray`, `sing-box`, `hysteria2`, `obfs4proxy`) into `MultiCoreSupervisedProxyDaemon` with managed subprocess lifecycle and automatic core-crash failover into WAL-mode `SQLiteOutcomeStore`; pairs with a deterministic 4-phase Common-Random-Numbers censorship drift benchmark comparing Static, Round-Robin, Epsilon-Greedy, Stationary UCB1, KDN Discounted UCB, and KDN Discounted Thompson Sampling with publication-ready LaTeX table export (`kdn_core_process_bridge`, `kdn_bandit_drift_eval`, `kdn core-bridge`, `kdn bandit-drift-eval`, `/api/v2/runtime/core-bridge`, `/api/v2/eval/bandit-drift`).
 - **Multi-Core Supervised Proxy Daemon, WAL-Mode SQLite Outcome Store & Real-Binary Interop Harness (`kdn/router/supervised_proxy_daemon.py`, `kdn/router/sqlite_outcome_store.py`)**: Dual-protocol local proxy (`RFC 1928 SOCKS5` + `HTTP CONNECT` auto-detected on one port) uniting `EndpointSupervisor`, `ValidatedTransportAdapter`, and `PersistentRuntimeOwner` with mid-transfer stall detection and zero-downtime failover; thread-safe WAL-mode SQLite persistence (`SQLiteOutcomeStore`) rejecting `evidence_type == "simulation"` at the database boundary; and `RealBinaryInteropHarness` probing installed `xray`, `sing-box`, and `hysteria` binaries with honest `independent_interop` vs. `binary_not_installed` verdicts across Windows, Linux, and Rooted Android (`su`) (`kdn_supervised_proxy_daemon`, `kdn_real_binary_interop`, `kdn supervised-proxy`, `kdn interop-check`, `/api/v2/runtime/supervised-proxy`, `/api/v2/runtime/interop-check`, `/api/v2/runtime/sqlite-outcomes`).
@@ -149,10 +150,10 @@ kdn mcp
 
 ## Local AI MCP & CLI
 
-Project KDN exposes **72 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **76 CLI subcommands**:
+Project KDN exposes **73 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **77 CLI subcommands**:
 
 <details>
-<summary><strong>View all 72 MCP Tools &amp; 76 CLI Commands</strong></summary>
+<summary><strong>View all 73 MCP Tools &amp; 77 CLI Commands</strong></summary>
 
 | Category | MCP Tools (`kdn mcp`) | CLI Commands (`kdn --json ...`) |
 | :--- | :--- | :--- |
@@ -160,7 +161,7 @@ Project KDN exposes **72 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 | **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_sidecar_supervise`, `kdn_chinvat_orchestrate`, `kdn_synthesize_tor_bridge`, `kdn_traffic_mimicry`, `kdn_amneziawg_v2`, `kdn_hysteria2`, `kdn_ech_bootstrap`, `kdn_ech_splithttp_test`, `kdn_anytls`, `kdn_xhttp_dual`, `kdn_shadowtls_v3`, `kdn_vaydns_noiz` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `sidecar-supervise`, `chinvat-relay`, `tor-synth`, `mimicry-test`, `awg2`, `hy2`, `ech-bootstrap`, `ech-splithttp-test`, `anytls`, `xhttp-dual`, `shadowtls-v3`, `vaydns-noiz` |
 | **Benchmarks & Testing** | `kdn_benchmark_carriers`, `kdn_self_test_loopback`, `kdn_keygen`, `kdn_bootstrap_bundle` | `bench`, `selftest`, `keygen`, `bootstrap-export`, `bootstrap-import` |
 | **OS Hooks & Android Root** | `kdn_os_hook_plan`, `kdn_android_netd_bypass`, `kdn_android_adb_bridge`, `kdn_build_magisk_module`, `kdn_package_magisk_zip`, `kdn_windivert_live_plan` | `os-hook`, `android-netd`, `android-adb`, `magisk-build`, `magisk-zip`, `windivert-live` |
-| **Runtime & Failover** | `kdn_failover_drill`, `kdn_live_failover_test`, `kdn_live_dns_striping_failover`, `kdn_live_dtn_mesh_sync`, `kdn_live_mesh_discovery`, `kdn_live_bonded_striping`, `kdn_live_udp_obfs_failover`, `kdn_live_tls_in_tls_failover`, `kdn_live_xhttp_failover`, `kdn_live_shadowtls_failover`, `kdn_live_vaydns_failover`, `kdn_policy_autotune`, `kdn_dns_proxy`, `kdn_tun_leak_audit`, `kdn_split_tunnel`, `kdn_ruleset_compile`, `kdn_subscription_sync`, `kdn_meta_converter`, `kdn_session_migration`, `kdn_chaos_suite`, `kdn_oob_rendezvous`, `kdn_observability_replay`, `kdn_triage_playbook`, `kdn_bandit_select`, `kdn_supervised_proxy_daemon`, `kdn_real_binary_interop`, `kdn_core_process_bridge`, `kdn_bandit_drift_eval`, `kdn_supervised_launch` *(+ Prometheus `/metrics` & SSE)* | `daemon`, `policy-tune`, `live-failover-test`, `dns-failover-test`, `dtn-sync-test`, `mesh-discover-test`, `bond-test`, `udp-failover-test`, `tls-failover-test`, `xhttp-failover-test`, `shadowtls-failover-test`, `vaydns-failover-test`, `dns-proxy`, `leak-audit`, `split-tunnel`, `ruleset-compile`, `sub-sync`, `meta-convert`, `migrate-session`, `chaos-test`, `oob-rendezvous`, `observability`, `triage`, `bandit`, `supervised-proxy`, `interop-check`, `core-bridge`, `bandit-drift-eval`, `up-supervised`, `server`, `up --auto-failover`, `gui`, `mcp` |
+| **Runtime & Failover** | `kdn_failover_drill`, `kdn_live_failover_test`, `kdn_live_dns_striping_failover`, `kdn_live_dtn_mesh_sync`, `kdn_live_mesh_discovery`, `kdn_live_bonded_striping`, `kdn_live_udp_obfs_failover`, `kdn_live_tls_in_tls_failover`, `kdn_live_xhttp_failover`, `kdn_live_shadowtls_failover`, `kdn_live_vaydns_failover`, `kdn_policy_autotune`, `kdn_dns_proxy`, `kdn_tun_leak_audit`, `kdn_split_tunnel`, `kdn_ruleset_compile`, `kdn_subscription_sync`, `kdn_meta_converter`, `kdn_session_migration`, `kdn_chaos_suite`, `kdn_oob_rendezvous`, `kdn_observability_replay`, `kdn_triage_playbook`, `kdn_bandit_select`, `kdn_supervised_proxy_daemon`, `kdn_real_binary_interop`, `kdn_core_process_bridge`, `kdn_bandit_drift_eval`, `kdn_supervised_launch`, `kdn_bandit_scheduler` *(+ Prometheus `/metrics` & SSE)* | `daemon`, `policy-tune`, `live-failover-test`, `dns-failover-test`, `dtn-sync-test`, `mesh-discover-test`, `bond-test`, `udp-failover-test`, `tls-failover-test`, `xhttp-failover-test`, `shadowtls-failover-test`, `vaydns-failover-test`, `dns-proxy`, `leak-audit`, `split-tunnel`, `ruleset-compile`, `sub-sync`, `meta-convert`, `migrate-session`, `chaos-test`, `oob-rendezvous`, `observability`, `triage`, `bandit`, `supervised-proxy`, `interop-check`, `core-bridge`, `bandit-drift-eval`, `up-supervised`, `bandit-scheduler`, `server`, `up --auto-failover`, `gui`, `mcp` |
 
 </details>
 
@@ -170,7 +171,7 @@ Project KDN exposes **72 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 pytest -v
 ```
 
-All **469 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **473 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

@@ -1144,3 +1144,29 @@ class AutonomousBlackoutAgent:
         if jsonl_input:
             args["jsonl_input"] = jsonl_input
         return await self._call_mcp_tool("kdn_observability_replay", args)
+
+    async def run_triage_playbook(
+        self,
+        *,
+        mode: str = "execute",
+        preset: str = "iran-nin-2026-escalation",
+        target_os: str = "linux",
+        autonomy_level: str = "supervised",
+        approve_high_risk: bool = False,
+        execute_mcp: bool = False,
+        jsonl_input: Optional[str] = None,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.33.0 Local AI Incident Triage & Autonomous Recovery Playbook Compiler via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "preset": preset,
+            "target_os": target_os,
+            "autonomy_level": autonomy_level,
+            "approve_high_risk": approve_high_risk,
+            "execute_mcp": execute_mcp,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if jsonl_input:
+            args["jsonl_input"] = jsonl_input
+        return await self._call_mcp_tool("kdn_triage_playbook", args)

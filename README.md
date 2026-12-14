@@ -3,10 +3,10 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.40.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.40.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.41.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.41.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-383%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="383 Passing Tests"/>
-  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge&logo=android&logoColor=white" alt="Windows, Linux, Rooted Android"/>
+  <img src="https://img.shields.io/badge/tests-389%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="389 Passing Tests"/>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
   <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
 
@@ -91,7 +91,7 @@ The **Blackout Autopsy Probe** (`kdn probe` / `AutonomousBlackoutAgent`) autonom
   - **Zero-Root Async SNI Scanner** (`sni_scanner.py`) — discovers DPI-passing `fake_sni` candidates without elevated privileges.
   - **Adaptive Domestic DNS Benchmarker & Chinvat/VayDNS Optimizer** (`dns_bench.py`) — circuit-breaker `DNSResolverPool` scoring live recursive resolvers by latency, NXDOMAIN hijacking, and tunnel payload survivability.
 - **Autonomous Live Evasion Auto-Tuner & Continuous Carrier Policy Controller (`kdn/router/policy_controller.py`)**: Closed-loop policy controller consuming `OONI_INTEL_CORRELATED` and live DPI fault signals (dynamic TLS fragmentation blocking, 6-10 packet graylist throttling, TCP-reassembly NAT, 15–40% cellular UDP loss, DNS sinkholing) to score candidate evasion tactics (including `ech-doh-splithttp`, `hysteria2-gecko-brutal`, and `amneziawg-v2-cps-udp`, with automatic DoH-rescued ECH upgrade and TSPU `0xfe0d` drop pivot), enforce hysteresis/cooldown anti-flapping, hot-reconfigure `LiveFailoverRuntime` + `DNSCarrierClient`, and emit `POLICY_AUTOTUNED` / `POLICY_ROLLBACK` events.
-- **Self-Healing Multi-Route Failover Daemon (`kdn/router/failover_daemon.py`)**: Per-carrier circuit-breaker watchdog (`CLOSED` → `DEGRADED` → `OPEN` → `HALF_OPEN` → `CLOSED`), automatic DPI evasion escalation, `NEXTGEN_FAILOVER_LADDER` (`FakeHTTP` → `Hysteria2` Gecko/Brutal → `AmneziaWG 2.0/3.1` CPS), DNS poisoning rotation, and hysteresis anti-flapping across all 12 benchmarked covert carriers.
+- **Self-Healing Multi-Route Failover Daemon (`kdn/router/failover_daemon.py`)**: Per-carrier circuit-breaker watchdog (`CLOSED` → `DEGRADED` → `OPEN` → `HALF_OPEN` → `CLOSED`), automatic DPI evasion escalation, `NEXTGEN_FAILOVER_LADDER` (`FakeHTTP` → `Hysteria2` Gecko/Brutal → `AmneziaWG 2.0/3.1` CPS), DNS poisoning rotation, ShadowTLS v3 active-probe/TLS-downgrade escalation (`kdn/router/shadowtls_failover.py`), and hysteresis anti-flapping across all 12 benchmarked covert carriers.
 - **Tor Pluggable Transport Synthesizer & Validator (`kdn/carriers/tor_bridge.py`)**: Synthesizes and validates censorship-resistant **WebTunnel** (HTTPS/WebSocket + Nginx/Caddy decoy + RFC 6455 active-probe check), **obfs4** (`iat-mode` + Tor-over-Xray-REALITY compatibility), multi-front **Snowflake**, and **Tor-over-KDN-DNS/FakeHTTP** (`kdn-chain` + Android Orbot) bundles.
 - **Live Chinvat Domestic Relay Orchestrator & Multi-Hop Chain Health Monitor (`kdn/carriers/chinvat_relay.py`)**: Coordinates zero-trust domestic Iranian VPS relays (stealth UDP DNS NAT + transparent TCP FakeHTTP forwarders) with live `10.10.34.34-36` sinkhole detection, deterministic stealth port-hopping (`2053`/`2083`/`2087`/`2096`/`8443`), `nf_conntrack` tuning, and multi-hop failover across Windows, Linux, and Rooted Android (`su`).
 - **Live Rooted Android (`su`) ADB & Magisk/KernelSU Runtime Verification Bridge (`kdn/platforms/android_adb_bridge.py`)**: Audits connected Android devices (USB/wireless ADB), detects Magisk/KernelSU/APatch & kernel netfilter capabilities (`TPROXY`, `MARK`, `TTL`, `owner`, `socket`), catches `netd` policy-routing drift and Private DNS (`DoT:853`) / IPv6 DNS leaks, auto-heals `iptables`/`ip rule` chains, stages SHA-256-verified Magisk `.zip` modules, and binds bidirectional ADB USB reverse/forward tunnels.
@@ -166,7 +166,7 @@ Project KDN exposes **58 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) a
 pytest -v
 ```
 
-All **383 tests** across crypto, multiplexers, 13 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **389 tests** across crypto, multiplexers, 13 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

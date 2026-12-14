@@ -1238,6 +1238,45 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_oob_rendezvous",
+        "description": (
+            "Project KDN v2.31.0 Encrypted Peer-to-Peer Bootstrap Rendezvous & Air-Gapped "
+            "Optical/Acoustic/LAN Exchange: transfers sealed kdn://boot/v1/ bundles across "
+            "isolated Windows, Linux, and Rooted Android devices via Fountain-Coded Animated QR "
+            "(LT XOR rateless droplets tolerant to 30%+ drops), Pure-Python Acoustic FSK WAV "
+            "(audible 1.8-3.9 kHz or near-ultrasound 15.2-18.2 kHz + CRC-8), and zero-config "
+            "LAN UDP X25519 + ChaCha20-Poly1305 with 4-digit SAS verification."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "plan"],
+                    "default": "live_test",
+                },
+                "channel": {
+                    "type": "string",
+                    "enum": ["all", "fountain-qr", "acoustic-fsk", "lan-udp"],
+                    "default": "all",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "acoustic_profile": {
+                    "type": "string",
+                    "enum": ["audible", "ultrasound"],
+                    "default": "audible",
+                },
+                "qr_drop_rate": {"type": "number", "default": 0.30},
+                "acoustic_noise_stddev": {"type": "number", "default": 0.04},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2489,6 +2528,34 @@ class KDNMCPServer:
                 suite=suite,
                 target_os=target_os,
                 min_score=min_score,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_oob_rendezvous":
+            from kdn.carriers.oob_rendezvous import (
+                run_live_oob_rendezvous_test,
+                run_oob_rendezvous_plan,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower().replace("-", "_")
+            channel = str(args.get("channel", "all")).lower()
+            target_os = str(args.get("target_os", "linux"))
+            acoustic_profile = str(args.get("acoustic_profile", "audible"))
+            qr_drop_rate = float(args.get("qr_drop_rate", 0.30))
+            acoustic_noise = float(args.get("acoustic_noise_stddev", 0.04))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "plan":
+                return run_oob_rendezvous_plan(
+                    channel=channel,
+                    target_os=target_os,
+                    acoustic_profile=acoustic_profile,
+                )
+            return await run_live_oob_rendezvous_test(
+                channel=channel,
+                target_os=target_os,
+                acoustic_profile=acoustic_profile,
+                qr_drop_rate=qr_drop_rate,
+                acoustic_noise_stddev=acoustic_noise,
                 feed_policy_controller=feed_policy,
             )
 

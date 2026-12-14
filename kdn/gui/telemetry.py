@@ -1857,6 +1857,7 @@ async def api_v2_runtime_subscriptions(limit: int = 16) -> JSONResponse:
 
 
 _recent_session_migrations: List[Dict[str, Any]] = []
+_recent_chaos_runs: List[Dict[str, Any]] = []
 
 
 @telemetry_router.post("/runtime/session-migration")
@@ -1915,3 +1916,70 @@ async def api_v2_runtime_migrations(limit: int = 16) -> JSONResponse:
     """v2.29.0: Return recent QUICstep / Stork Connection Migration & Resumption records."""
     sliced = _recent_session_migrations[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "migrations": sliced})
+
+
+@telemetry_router.post("/runtime/chaos-suite")
+async def api_v2_runtime_chaos_suite(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.30.0: Run Automated End-to-End Censorship Chaos & Multi-Fault Resilience Harness."""
+    from kdn.probe.chaos_harness import (
+        run_chaos_plan_only,
+        run_live_chaos_suite,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    suite = str(payload.get("suite", "iran-2026-stealth-blackout"))
+    target_os = str(payload.get("target_os", "linux"))
+    sla_min_score = payload.get("sla_min_score")
+    sla_val = float(sla_min_score) if sla_min_score is not None else None
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "plan":
+        out = run_chaos_plan_only(
+            suite=suite,
+            target_os=target_os,
+            sla_min_score=sla_val,
+        )
+    else:
+        out = await run_live_chaos_suite(
+            suite=suite,
+            target_os=target_os,
+            sla_min_score=sla_val,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+
+    _recent_chaos_runs.append(
+        {
+            "run_id": out.get("run_id", "plan"),
+            "mode": mode,
+            "suite": out.get("suite", suite),
+            "target_os": target_os,
+            "resilience_score": out.get("resilience_score", 100.0),
+            "grade": out.get("grade", "A+"),
+            "sla_passed": out.get("sla_passed", out.get("passed", True)),
+            "stages_passed": out.get("stages_passed", out.get("stage_count", 0)),
+            "stages_total": out.get("stages_total", out.get("stage_count", 0)),
+            "mttr_ms": out.get("mttr_ms", 0.0),
+        }
+    )
+    del _recent_chaos_runs[:-32]
+
+    telemetry_recorder.record(
+        "chaos_suite",
+        {
+            "mode": mode,
+            "suite": suite,
+            "target_os": target_os,
+            "resilience_score": out.get("resilience_score", 100.0),
+            "grade": out.get("grade", "A+"),
+            "passed": out.get("passed", True),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/chaos-history")
+async def api_v2_runtime_chaos_history(limit: int = 16) -> JSONResponse:
+    """v2.30.0: Return recent Censorship Chaos & Multi-Fault Resilience Scorecard runs."""
+    sliced = _recent_chaos_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})

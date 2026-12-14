@@ -974,6 +974,26 @@ class AutonomousBlackoutAgent:
             },
         )
 
+    async def run_session_migration(
+        self,
+        *,
+        mode: str = "live_test",
+        profile: str = "stork-post-headers",
+        target_os: str = "linux",
+        payload_bytes: int = 8192,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.29.0 Live QUICstep / Stork Connection Migration & Mid-Stream Stall Resumption Engine via MCP."""
+        return await self._call_mcp_tool(
+            "kdn_session_migration",
+            {
+                "mode": mode,
+                "profile": profile,
+                "target_os": target_os,
+                "payload_bytes": payload_bytes,
+                "feed_policy_controller": feed_policy_controller,
+            },
+        )
 
     async def run_dns_proxy_verification(
         self,

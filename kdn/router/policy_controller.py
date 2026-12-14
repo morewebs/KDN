@@ -850,6 +850,23 @@ class AutonomousPolicyController:
                 f"{self.state.active_constraints['subscription_pruned_nodes']} pruned, "
                 f"top={self.state.active_constraints['subscription_top_protocol']})."
             )
+        elif stype == "session_migrated":
+            prof = str(signal.details.get("profile", "stork-post-headers"))
+            frontier = str(signal.details.get("active_frontier", "direct-native"))
+            offload = float(signal.details.get("direct_offload_pct", 0.0))
+            stalls = int(signal.details.get("stalls_recovered", 0))
+            self.state.active_constraints["session_migration_active"] = True
+            self.state.active_constraints["session_migration_profile"] = prof
+            self.state.active_constraints["session_migration_timing"] = str(
+                signal.details.get("timing", "post_headers")
+            )
+            self.state.active_constraints["session_migration_frontier"] = frontier
+            self.state.active_constraints["session_direct_offload_pct"] = offload
+            self.state.active_constraints["session_stalls_recovered"] = stalls
+            reason = (
+                f"QUICstep/Stork session migration '{prof}' active on frontier '{frontier}' "
+                f"(direct_offload={offload:.1f}%, stalls_recovered={stalls})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

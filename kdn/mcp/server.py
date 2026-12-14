@@ -1129,6 +1129,41 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "kdn_subscription_sync",
+        "description": (
+            "Project KDN v2.28.0 Autonomous Out-of-Band (OOB) Bridge & Carrier Subscription Sync Engine: "
+            "ingests multi-format subscriptions (Base64/raw share links, SIP008, sing-box JSON, Clash YAML), "
+            "seals & verifies HMAC-SHA256 DNS-TXT/SMS OOB envelopes, sanitizes Iran sinkholes, scores nodes "
+            "via live handshake probing + retirement pruning, and exports hot-swappable sing-box/Xray/KDN pools."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "compile"],
+                    "default": "live_test",
+                },
+                "profile": {
+                    "type": "string",
+                    "enum": [
+                        "iran-blackout-resilient",
+                        "reality-hysteria2-core",
+                        "tor-oob-bridges",
+                        "mixed-multi-carrier",
+                    ],
+                    "default": "iran-blackout-resilient",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["linux", "windows", "android-root"],
+                    "default": "linux",
+                },
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
 ]
 
 
@@ -2319,6 +2354,24 @@ class KDNMCPServer:
             if mode == "compile":
                 return run_ruleset_compile_only(profile=profile, target_os=target_os)
             return await run_live_ruleset_update_test(
+                profile=profile,
+                target_os=target_os,
+                feed_policy_controller=feed_policy,
+            )
+
+        if name == "kdn_subscription_sync":
+            from kdn.router.subscription_sync import (
+                run_live_subscription_sync_test,
+                run_subscription_compile_only,
+            )
+
+            mode = str(args.get("mode", "live_test")).lower()
+            profile = str(args.get("profile", "iran-blackout-resilient"))
+            target_os = str(args.get("target_os", "linux"))
+            feed_policy = bool(args.get("feed_policy_controller", True))
+            if mode == "compile":
+                return run_subscription_compile_only(profile=profile, target_os=target_os)
+            return await run_live_subscription_sync_test(
                 profile=profile,
                 target_os=target_os,
                 feed_policy_controller=feed_policy,

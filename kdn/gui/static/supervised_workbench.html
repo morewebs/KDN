@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project KDN v2.52.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #111c33;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #8b5cf6;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(90deg, #0b1224, #0f172a);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .badge {
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .nav-link {
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+    }
+    .nav-link:hover { border-color: var(--cyan); }
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .span-12 { grid-column: span 12; }
+    .span-6 { grid-column: span 6; }
+    .span-4 { grid-column: span 4; }
+    @media (max-width: 960px) {
+      .span-6, .span-4 { grid-column: span 12; }
+    }
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .subtitle { color: var(--muted); font-size: 13px; margin: 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      background: linear-gradient(135deg, #0891b2, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    select, input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .ok { color: var(--emerald); }
+    .warn { color: var(--amber); }
+    .bad { color: var(--rose); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    pre {
+      margin: 0;
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      color: #cbd5e1;
+      max-height: 260px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-ok { background: rgba(16,185,129,0.16); color: var(--emerald); }
+    .pill-warn { background: rgba(245,158,11,0.16); color: var(--amber); }
+    .pill-bad { background: rgba(244,63,94,0.16); color: var(--rose); }
+    #drift-chart { width: 100%; height: 220px; background: #050811; border: 1px solid var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>Project KDN</strong>
+      <span class="badge">v2.52.0 · Supervised Runtime &amp; Drift Workbench</span>
+    </div>
+    <div class="controls">
+      <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
+      <a class="nav-link" href="/metrics" target="_blank">Prometheus /metrics</a>
+      <button class="secondary" onclick="refreshAll()">Refresh Live State</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card span-12">
+      <h2>
+        <span>1. Live Supervised Runtime &amp; Cross-Platform Launcher</span>
+        <span id="runtime-status-pill" class="pill pill-warn">Loading...</span>
+      </h2>
+      <p class="subtitle">
+        Verify WAL-mode SQLite outcome persistence, dual-protocol SOCKS5 + HTTP CONNECT failover, upstream SOCKS5 core-crash recovery, and Windows / Linux / Rooted Android (<code>su</code>) deployment plans.
+      </p>
+      <div class="controls">
+        <label>Target OS:
+          <select id="target-os" onchange="refreshAll()">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <button id="btn-launch-test" onclick="runLauncherSelftest()">Run Supervised Launcher Self-Test</button>
+        <button id="btn-bridge-test" class="secondary" onclick="runCoreBridgeTest()">Run Core-Crash Failover Drill</button>
+        <button id="btn-interop" class="secondary" onclick="runInteropCheck()">Re-Check Real Binaries</button>
+      </div>
+      <div class="kpi-row" id="kpi-row">
+        <div class="kpi"><div class="k">Storage Backend</div><div class="v" id="kpi-storage">—</div></div>
+        <div class="kpi"><div class="k">Verified External Cores</div><div class="v" id="kpi-cores">—</div></div>
+        <div class="kpi"><div class="k">Last Failover Retries</div><div class="v" id="kpi-failovers">—</div></div>
+        <div class="kpi"><div class="k">SHA-256 Integrity</div><div class="v" id="kpi-sha">—</div></div>
+      </div>
+      <pre id="os-plan-box">Loading OS deployment plan...</pre>
+    </section>
+
+    <section class="card span-6">
+      <h2>Real-Binary Interop Matrix</h2>
+      <p class="subtitle">Honest local validation of installed <code>xray</code>, <code>sing-box</code>, <code>hysteria2</code>, and <code>kdn-dns-fallback</code>.</p>
+      <table>
+        <thead><tr><th>Core</th><th>Verdict</th><th>Pinned Version</th></tr></thead>
+        <tbody id="interop-tbody"><tr><td colspan="3">Loading...</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card span-6">
+      <h2>Last Live Drill &amp; Field-Study Summary</h2>
+      <p class="subtitle">Zero-PII SHA-256 checksummed summary compatible with <code>paper/field_eval/aggregate_reports.py</code>.</p>
+      <pre id="drill-output">Click "Run Supervised Launcher Self-Test" or "Run Core-Crash Failover Drill" to verify live loopback failover.</pre>
+    </section>
+
+    <section class="card span-12">
+      <h2>
+        <span>2. 4-Phase Non-Stationary Censorship Drift Benchmark</span>
+        <span class="pill pill-ok">CRN · Garivier-Moulines D-UCB &amp; D-TS</span>
+      </h2>
+      <p class="subtitle">
+        Reproducible 4-phase Iranian ISP regime drift evaluation (Clean REALITY → 10-pkt Graylist Stall → Cellular UDP Throttle → Severe NIN Outage).
+      </p>
+      <div class="controls">
+        <label>Steps / Phase: <input id="drift-steps" type="number" value="50" min="10" max="500" /></label>
+        <label>Gamma (γ): <input id="drift-gamma" type="number" step="0.01" value="0.92" min="0.50" max="0.99" /></label>
+        <label>Epsilon (ε): <input id="drift-eps" type="number" step="0.01" value="0.10" min="0.01" max="0.50" /></label>
+        <label>Seed: <input id="drift-seed" type="number" value="2026" /></label>
+        <button id="btn-drift" onclick="runDriftEval()">Run 6-Policy Drift Benchmark</button>
+        <button class="secondary" onclick="copyLatex()">Copy LaTeX Table</button>
+      </div>
+      <svg id="drift-chart" viewBox="0 0 900 220" preserveAspectRatio="none"></svg>
+      <table>
+        <thead>
+          <tr><th>Policy</th><th>Cumulative Regret (↓)</th><th>Overall Survival (↑)</th><th>Mean Recovery Steps (↓)</th></tr>
+        </thead>
+        <tbody id="drift-tbody"><tr><td colspan="4">Run benchmark to populate table...</td></tr></tbody>
+      </table>
+      <pre id="drift-latex">LaTeX table will appear here...</pre>
+    </section>
+  </main>
+
+  <script>
+    let lastLatex = "";
+
+    function pillFor(verdict) {
+      if (verdict === "independent_interop_verified" || verdict === "loopback_constrained_ready") {
+        return `<span class="pill pill-ok">${verdict}</span>`;
+      }
+      if (verdict === "binary_not_installed") {
+        return `<span class="pill pill-warn">${verdict}</span>`;
+      }
+      return `<span class="pill pill-bad">${verdict}</span>`;
+    }
+
+    async function refreshAll() {
+      const targetOs = document.getElementById("target-os").value;
+      const res = await fetch(`/api/v2/runtime/workbench-state?target_os=${encodeURIComponent(targetOs)}`);
+      const data = await res.json();
+      document.getElementById("runtime-status-pill").textContent = `v${data.version} · Ready`;
+      document.getElementById("runtime-status-pill").className = "pill pill-ok";
+      document.getElementById("kpi-storage").textContent = "sqlite_wal";
+      document.getElementById("kpi-cores").textContent = `${data.interop.verified_external_binaries.length} / 3`;
+      document.getElementById("os-plan-box").textContent = JSON.stringify(data.os_plan.plan, null, 2);
+      renderInterop(data.interop);
+    }
+
+    function renderInterop(interop) {
+      const tbody = document.getElementById("interop-tbody");
+      tbody.innerHTML = "";
+      const pinned = interop.pinned_versions || {};
+      for (const [core, info] of Object.entries(interop.results || {})) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${core}</strong></td><td>${pillFor(info.verdict)}</td><td><code>${pinned[core] || "—"}</code></td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function runInteropCheck() {
+      const res = await fetch("/api/v2/runtime/interop-check", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({}) });
+      const data = await res.json();
+      document.getElementById("kpi-cores").textContent = `${data.verified_external_binaries.length} / 3`;
+      renderInterop(data);
+    }
+
+    async function runLauncherSelftest() {
+      const btn = document.getElementById("btn-launch-test");
+      btn.disabled = true;
+      try {
+        const targetOs = document.getElementById("target-os").value;
+        const res = await fetch("/api/v2/runtime/launch-supervised", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ mode: "selftest", target_os: targetOs, payload_bytes: 8192 })
+        });
+        const data = await res.json();
+        document.getElementById("kpi-failovers").textContent = String(data.failover_retries ?? 0);
+        document.getElementById("kpi-sha").textContent = (data.socks5_sha256_ok && data.http_connect_sha256_ok) ? "PASS" : "FAIL";
+        document.getElementById("kpi-sha").className = "v " + ((data.socks5_sha256_ok && data.http_connect_sha256_ok) ? "ok" : "bad");
+        document.getElementById("drill-output").textContent = JSON.stringify(data.field_eval_summary || data, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runCoreBridgeTest() {
+      const btn = document.getElementById("btn-bridge-test");
+      btn.disabled = true;
+      try {
+        const targetOs = document.getElementById("target-os").value;
+        const res = await fetch("/api/v2/runtime/core-bridge", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ mode: "live_test", target_os: targetOs, payload_bytes: 8192 })
+        });
+        const data = await res.json();
+        document.getElementById("kpi-failovers").textContent = String(data.failover_retries ?? 0);
+        document.getElementById("kpi-sha").textContent = data.passed ? "PASS" : "FAIL";
+        document.getElementById("kpi-sha").className = "v " + (data.passed ? "ok" : "bad");
+        document.getElementById("drill-output").textContent = JSON.stringify(data, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runDriftEval() {
+      const btn = document.getElementById("btn-drift");
+      btn.disabled = true;
+      try {
+        const body = {
+          steps_per_phase: Number(document.getElementById("drift-steps").value || 50),
+          gamma: Number(document.getElementById("drift-gamma").value || 0.92),
+          epsilon: Number(document.getElementById("drift-eps").value || 0.10),
+          seed: Number(document.getElementById("drift-seed").value || 2026)
+        };
+        const res = await fetch("/api/v2/eval/bandit-drift", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        const rows = Object.entries(data.policies || {}).sort((a, b) => a[1].cumulative_regret - b[1].cumulative_regret);
+        const tbody = document.getElementById("drift-tbody");
+        tbody.innerHTML = "";
+        for (const [name, m] of rows) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td><strong>${name}</strong></td><td>${m.cumulative_regret.toFixed(2)}</td><td>${(m.overall_survival_rate * 100).toFixed(1)}%</td><td>${m.mean_recovery_steps.toFixed(1)}</td>`;
+          tbody.appendChild(tr);
+        }
+        renderBarChart(rows);
+        lastLatex = data.latex_table || "";
+        document.getElementById("drift-latex").textContent = lastLatex;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderBarChart(rows) {
+      const svg = document.getElementById("drift-chart");
+      if (!rows.length) { svg.innerHTML = ""; return; }
+      const maxRegret = Math.max(...rows.map(r => r[1].cumulative_regret), 1);
+      const colors = ["#10b981", "#06b6d4", "#3b82f6", "#8b5cf6", "#f59e0b", "#f43f5e"];
+      const barH = 24;
+      const gap = 10;
+      let parts = [];
+      rows.forEach(([name, m], idx) => {
+        const y = 14 + idx * (barH + gap);
+        const w = Math.max(8, (m.cumulative_regret / maxRegret) * 560);
+        const col = colors[idx % colors.length];
+        parts.push(`<text x="14" y="${y + 16}" fill="#cbd5e1" font-size="12" font-family="monospace">${name}</text>`);
+        parts.push(`<rect x="230" y="${y}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${col}" opacity="0.85" />`);
+        parts.push(`<text x="${(238 + w).toFixed(1)}" y="${y + 16}" fill="#e2e8f0" font-size="12" font-family="monospace">${m.cumulative_regret.toFixed(1)} (${(m.overall_survival_rate*100).toFixed(1)}%)</text>`);
+      });
+      svg.innerHTML = parts.join("");
+    }
+
+    function copyLatex() {
+      if (lastLatex && navigator.clipboard) {
+        navigator.clipboard.writeText(lastLatex);
+      }
+    }
+
+    refreshAll();
+    runDriftEval();
+  </script>
+</body>
+</html>

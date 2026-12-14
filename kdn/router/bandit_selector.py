@@ -47,6 +47,7 @@ DPI_FAULT_PENALTIES: Dict[str, float] = {
     "ech_drop": 0.25,
     "udp_throttle": 0.15,
     "tls_in_tls_detected": 0.35,
+    "asymmetric_upload_throttle": 0.35,
 }
 
 
@@ -144,6 +145,14 @@ DEFAULT_BANDIT_ARMS: Tuple[BanditArmSpec, ...] = (
         description="Chinvat domestic VPS stealth UDP DNS NAT bridge (port-hopped 2053/2083)",
         best_regimes=("NIN_INTRANET_ONLY", "DNS_ONLY_SURVIVAL"),
         cli_flags="--carrier dns --chinvat-relay --port-hop 2053,2083",
+    ),
+    BanditArmSpec(
+        arm_id="xhttp-dual:xhttp-dual-cdn-asymmetric",
+        carrier="xhttp-dual",
+        evasion_strategy="xhttp-dual-cdn-asymmetric",
+        description="KDN-XHTTP v2 Dual-Path asymmetric CDN uplink/downlink separation + XMUX + X-Padding",
+        best_regimes=("SNI_DPI_FILTERED", "NIN_INTRANET_ONLY"),
+        cli_flags="--carrier xhttp-dual --preset cdn-asymmetric-iran",
     ),
 )
 
@@ -705,6 +714,26 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "hysteria2:hysteria2-gecko-brutal": (True, 290.0, 950.0, 9.0, "udp_throttle"),
         },
     },
+    "asymmetric-upload-throttle-drift": {
+        "description": "AS197207 (MCI) enforces asymmetric CDN upload throttling & fixed-padding DPI mid-session: bandit detects single-endpoint stalls and pivots to KDN-XHTTP Dual-Path.",
+        "asn": "AS197207",
+        "regime": "SNI_DPI_FILTERED",
+        "time_bucket": "peak_evening",
+        "phase1_best": "splithttp:tls-record-split",
+        "phase2_best": "xhttp-dual:xhttp-dual-cdn-asymmetric",
+        "phase1_profiles": {
+            "splithttp:tls-record-split": (True, 84.0, 3250.0, 0.5, None),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 118.0, 2600.0, 0.7, None),
+        },
+        "phase2_profiles": {
+            "splithttp:tls-record-split": (False, 1180.0, 0.0, 88.0, "asymmetric_upload_throttle"),
+            "splithttp:ech-doh-splithttp": (False, 1150.0, 0.0, 85.0, "asymmetric_upload_throttle"),
+            "anytls:anytls-padding-aggressive": (False, 1120.0, 0.0, 80.0, "asymmetric_upload_throttle"),
+            "quic-masque:quic-v2-grease": (False, 1080.0, 0.0, 72.0, "udp_throttle"),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 92.0, 3200.0, 0.5, None),
+            "hysteria2:hysteria2-gecko-brutal": (True, 300.0, 900.0, 10.0, "udp_throttle"),
+        },
+    },
     "shatel-quic-throttle-recovery": {
         "description": "AS31549 (Shatel) fixed-line QUIC UDP:443 throttling mid-session: drift detector triggers pivot to SplitHTTP TLS record splitting.",
         "asn": "AS31549",
@@ -721,6 +750,7 @@ BANDIT_SCENARIOS: Dict[str, Dict[str, Any]] = {
             "amneziawg-v2:amneziawg-v2-cps-udp": (False, 990.0, 0.0, 55.0, "udp_throttle"),
             "splithttp:tls-record-split": (True, 92.0, 3100.0, 0.8, None),
             "fakehttp:cdn-hls-mimicry": (True, 360.0, 720.0, 12.0, "graylist_stall"),
+            "xhttp-dual:xhttp-dual-cdn-asymmetric": (True, 295.0, 920.0, 6.0, "graylist_stall"),
         },
     },
 }

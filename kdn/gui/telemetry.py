@@ -24,7 +24,7 @@ from dataclasses import asdict
 from typing import Any, AsyncIterator, Deque, Dict, List, Optional
 
 from fastapi import APIRouter, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from kdn import __engine_name__, __version__
@@ -2049,4 +2049,134 @@ async def api_v2_runtime_oob_rendezvous(payload: Optional[Dict[str, Any]] = None
 async def api_v2_runtime_oob_rendezvous_history(limit: int = 16) -> JSONResponse:
     """v2.31.0: Return recent Air-Gapped OOB Bootstrap Rendezvous runs."""
     sliced = _recent_oob_rendezvous_runs[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "runs": sliced})
+
+
+_recent_observability_runs: List[Dict[str, Any]] = []
+
+
+def render_prometheus_metrics_text() -> str:
+    """v2.32.0: Render live Prometheus 0.0.4 exposition text from KDN telemetry."""
+    from collections import Counter
+    from .observability import (
+        global_alert_engine,
+        global_incident_timeline,
+        global_prometheus_exporter,
+    )
+
+    ops_counts: Counter[str] = Counter()
+    for ev in telemetry_recorder.history().get("events", []):
+        ops_counts[str(ev.get("kind", "unknown"))] += 1
+    timeline_events = global_incident_timeline.events
+    switches = sum(1 for r in _recent_observability_runs if r.get("transitions_triggered", 0) > 0)
+    alerts = global_alert_engine.evaluate(timeline_events, carrier_switches=switches)
+    return global_prometheus_exporter.render(
+        uptime_sec=float(telemetry_recorder.summary().get("uptime_sec", 0.0)),
+        ops_by_kind=dict(ops_counts),
+        carrier_switches=switches,
+        events=timeline_events,
+        alerts=alerts,
+    )
+
+
+@telemetry_router.get("/observability/metrics")
+async def api_v2_observability_metrics() -> PlainTextResponse:
+    """v2.32.0: Prometheus text exposition 0.0.4 metrics endpoint."""
+    return PlainTextResponse(
+        content=render_prometheus_metrics_text(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
+
+
+@telemetry_router.get("/observability/otlp")
+async def api_v2_observability_otlp() -> JSONResponse:
+    """v2.32.0: OpenTelemetry OTLP/JSON 2026 correlated logs, spans, and metrics bundle."""
+    from .observability import (
+        global_alert_engine,
+        global_incident_timeline,
+        global_otlp_exporter,
+    )
+
+    timeline_events = global_incident_timeline.events
+    alerts = global_alert_engine.evaluate(timeline_events)
+    bundle = global_otlp_exporter.export_bundle(
+        events=timeline_events,
+        alerts=alerts,
+        uptime_sec=float(telemetry_recorder.summary().get("uptime_sec", 0.0)),
+    )
+    return JSONResponse(bundle)
+
+
+@telemetry_router.post("/observability/replay")
+async def api_v2_observability_replay(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.32.0: Run deterministic Censorship Incident Replay & Prometheus/OTLP export verification."""
+    from .observability import (
+        generate_preset_incident_timeline,
+        global_incident_timeline,
+        run_live_observability_replay_test,
+        run_observability_plan,
+    )
+
+    body = payload or {}
+    mode = str(body.get("mode", "live_test")).lower().replace("-", "_")
+    preset = str(body.get("preset", "iran-nin-2026-escalation"))
+    target_os = str(body.get("target_os", "linux"))
+    jsonl_input = body.get("jsonl_input")
+    feed_policy = bool(body.get("feed_policy_controller", True))
+
+    if mode == "plan":
+        out = run_observability_plan(preset=preset, target_os=target_os)
+    else:
+        out = await run_live_observability_replay_test(
+            preset=preset,
+            target_os=target_os,
+            jsonl_input=jsonl_input,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        if not jsonl_input:
+            for ev in generate_preset_incident_timeline(preset).events:
+                global_incident_timeline.record_event(
+                    ev.event_type,
+                    asn=ev.asn,
+                    carrier=ev.carrier,
+                    evasion=ev.evasion,
+                    rtt_ms=ev.rtt_ms,
+                    loss_rate=ev.loss_rate,
+                    sinkhole_ip=ev.sinkhole_ip,
+                    severity=ev.severity,
+                    details=ev.details,
+                )
+
+    _recent_observability_runs.append(
+        {
+            "mode": mode,
+            "preset": out.get("preset", preset),
+            "target_os": target_os,
+            "events_replayed": out.get("events_replayed", 0),
+            "transitions_triggered": out.get("transitions_triggered", 0),
+            "alerts_fired": out.get("alerts_fired", 0),
+            "passed": out.get("passed", True),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        }
+    )
+    del _recent_observability_runs[:-32]
+
+    telemetry_recorder.record(
+        "observability_replay",
+        {
+            "mode": mode,
+            "preset": preset,
+            "target_os": target_os,
+            "alerts_fired": out.get("alerts_fired", 0),
+            "passed": out.get("passed", True),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/observability/history")
+async def api_v2_observability_history(limit: int = 16) -> JSONResponse:
+    """v2.32.0: Return recent Censorship Incident Replay & Observability runs."""
+    sliced = _recent_observability_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})

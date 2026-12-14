@@ -18,6 +18,9 @@ from typing import Any, Dict, List, Optional
 
 from kdn.apps import KDNExitDispatcher
 from kdn.carriers import (
+    AnyTLSCarrierClient,
+    AnyTLSCarrierServer,
+    AnyTLSConfig,
     AmneziaUDPCarrierClient,
     AmneziaUDPCarrierServer,
     AmneziaUDPConfig,
@@ -50,6 +53,7 @@ ALL_BENCH_CARRIERS = (
     "splithttp",
     "amnezia-udp",
     "amneziawg-v2",
+    "anytls",
     "hysteria2",
     "quic-masque",
     "dns-txt",
@@ -78,6 +82,8 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_amnezia_udp(payload_bytes))
             elif name == "amneziawg-v2":
                 results.append(await cls._bench_amneziawg_v2(payload_bytes))
+            elif name == "anytls":
+                results.append(await cls._bench_anytls(payload_bytes))
             elif name == "hysteria2":
                 results.append(await cls._bench_hysteria2(payload_bytes))
             elif name == "quic-masque":
@@ -303,6 +309,41 @@ class CarrierBenchmarkHarness:
             hs_ms = (time.monotonic() - t0) * 1000.0
             try:
                 return await cls._measure_session("hysteria2", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+
+    @classmethod
+    async def _bench_anytls(cls, nbytes: int) -> Dict[str, Any]:
+        kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        psk = b"kdn-bench-anytls-psk"
+        password = "kdn-bench-anytls-pass"
+        srv = AnyTLSCarrierServer(
+            host="127.0.0.1",
+            port=0,
+            server_keypair=kp,
+            psk=psk,
+            password=password,
+            padding_preset="aggressive-iran-dpi",
+            on_stream=disp.handle_stream,
+        )
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli = AnyTLSCarrierClient(
+                AnyTLSConfig(
+                    remote_host="127.0.0.1",
+                    remote_port=srv.bound_port,
+                    password=password,
+                    padding_preset="aggressive-iran-dpi",
+                )
+            )
+            sess = await cli.connect(server_static_pubkey=kp.public_bytes, psk=psk)
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("anytls", sess, hs_ms, nbytes)
             finally:
                 await sess.close()
         finally:

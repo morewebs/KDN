@@ -24,6 +24,7 @@ from .live_runtime import (
     LiveFailoverRuntime,
     run_live_dns_striping_failover_test,
     run_live_failover_loopback_test,
+    run_live_tls_in_tls_failover_test,
     run_live_udp_obfs_failover_test,
 )
 
@@ -168,6 +169,7 @@ __all__ = [
     "LiveFailoverRuntime",
     "run_live_dns_striping_failover_test",
     "run_live_failover_loopback_test",
+    "run_live_tls_in_tls_failover_test",
     "run_live_udp_obfs_failover_test",
     "EVASION_CANDIDATES",
     "POLICY_SCENARIOS",

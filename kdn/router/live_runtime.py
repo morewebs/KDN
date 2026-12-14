@@ -1139,3 +1139,217 @@ async def run_live_tls_in_tls_failover_test(
         await split_srv.stop()
         await anytls_srv.stop()
         await hy2_srv.stop()
+
+
+async def run_live_xhttp_dual_failover_test(
+    payload_bytes: int = 1024,
+    preset: str = "cdn-asymmetric-iran",
+    event_bus: Optional[FailoverEventBus] = None,
+) -> Dict[str, Any]:
+    """
+    End-to-end 3-tier asymmetric CDN self-healing failover verification over real
+    encrypted loopback servers:
+      1. Tier 1 (`xhttp-dual`, 2-port separated uplink POST / downlink SSE + XMUX + X-Padding):
+         Encrypted echo succeeds across distinct uplink and downlink bound ports.
+      2. Tier 2 (`anytls`, dynamic TLS-in-TLS padding scheme + persistent idle-session pool):
+         XHTTP Dual-Path is cut (`asymmetric_cdn_uplink_cut`) -> `LiveFailoverRuntime`
+         auto-fails over to `anytls`, completing encrypted echo with zero drop.
+      3. Tier 3 (`hysteria2`, Gecko + Salamander + Brutal CC UDP fallback):
+         AnyTLS is cut (`tcp_443_total_block`) -> `LiveFailoverRuntime` auto-fails over
+         to `hysteria2`, completing encrypted echo with zero drop and publishing all
+         circuit-breaker transitions to `FailoverEventBus`.
+    """
+    from kdn.apps import KDNExitDispatcher
+    from kdn.carriers.anytls import (
+        AnyTLSCarrierClient,
+        AnyTLSCarrierServer,
+        AnyTLSConfig,
+    )
+    from kdn.carriers.hysteria2 import (
+        Hysteria2CarrierClient,
+        Hysteria2CarrierServer,
+        Hysteria2Config,
+    )
+    from kdn.carriers.xhttp_dual import (
+        SUPPORTED_XHTTP_DUAL_PRESETS,
+        XHTTPDualCarrierClient,
+        XHTTPDualCarrierServer,
+        XHTTPDualConfig,
+    )
+    from kdn.crypto import KeyPair
+
+    t_start = time.perf_counter()
+    active_preset = preset if preset in SUPPORTED_XHTTP_DUAL_PRESETS else "cdn-asymmetric-iran"
+    kp = KeyPair.generate()
+    anytls_psk = b"kdn-v238-xhttp-failover-psk"
+    anytls_pass = "kdn-v238-xhttp-failover-pass"
+    dispatcher = KDNExitDispatcher(allow_tcp_egress=True)
+    bus = event_bus or FailoverEventBus(maxlen=100)
+
+    xhttp_srv_cfg = XHTTPDualConfig.from_preset(
+        preset=active_preset,
+        uplink_host="127.0.0.1",
+        uplink_port=0,
+        downlink_host="127.0.0.1",
+        downlink_port=0,
+    )
+    xhttp_srv = XHTTPDualCarrierServer(xhttp_srv_cfg, kp, dispatcher.handle_stream)
+    anytls_srv = AnyTLSCarrierServer(
+        host="127.0.0.1",
+        port=0,
+        server_keypair=kp,
+        psk=anytls_psk,
+        password=anytls_pass,
+        padding_preset="aggressive-iran-dpi",
+        push_padding_update=True,
+        on_stream=dispatcher.handle_stream,
+    )
+    hy2_srv = Hysteria2CarrierServer(
+        Hysteria2Config(
+            host="127.0.0.1",
+            port=0,
+            obfs_mode="gecko",
+            simulated_loss_rate=0.05,
+            up_mbps=50,
+            down_mbps=100,
+        ),
+        kp,
+        dispatcher.handle_stream,
+    )
+    await xhttp_srv.start()
+    await anytls_srv.start()
+    await hy2_srv.start()
+
+    runtime: Optional[LiveFailoverRuntime] = None
+    try:
+        distinct_ports = xhttp_srv.uplink_bound_port != xhttp_srv.downlink_bound_port
+        xhttp_cli_cfg = XHTTPDualConfig.from_preset(
+            preset=active_preset,
+            uplink_host="127.0.0.1",
+            uplink_port=xhttp_srv.uplink_bound_port,
+            downlink_host="127.0.0.1",
+            downlink_port=xhttp_srv.downlink_bound_port,
+        )
+        xhttp_cli = XHTTPDualCarrierClient(xhttp_cli_cfg, kp.public_bytes, seed=238)
+        anytls_cli = AnyTLSCarrierClient(
+            AnyTLSConfig(
+                remote_host="127.0.0.1",
+                remote_port=anytls_srv.bound_port,
+                password=anytls_pass,
+                padding_preset="default",
+            )
+        )
+        hy2_cli = Hysteria2CarrierClient(
+            Hysteria2Config(
+                host="127.0.0.1",
+                port=hy2_srv.bound_port,
+                obfs_mode="gecko",
+                simulated_loss_rate=0.05,
+                up_mbps=50,
+                down_mbps=100,
+            ),
+            kp.public_bytes,
+        )
+
+        xhttp_sess = await xhttp_cli.connect()
+        anytls_sess = await anytls_cli.connect(server_static_pubkey=kp.public_bytes, psk=anytls_psk)
+        hy2_sess = await hy2_cli.connect()
+
+        runtime = LiveFailoverRuntime(
+            sessions=[("xhttp-dual", xhttp_sess), ("anytls", anytls_sess), ("hysteria2", hy2_sess)],
+            config=FailoverDaemonConfig(
+                policy="failover",
+                failure_threshold=1,
+                cooldown_sec=30.0,
+                hysteresis_min_dwell_sec=0.0,
+                ladder=("xhttp-dual", "anytls", "hysteria2"),
+            ),
+            event_bus=bus,
+        )
+        runtime.daemon.circuits["xhttp-dual"].priority = 100
+        runtime.daemon.circuits["anytls"].priority = 90
+        runtime.daemon.circuits["hysteria2"].priority = 80
+        runtime.daemon.active_carrier = "xhttp-dual"
+
+        # Tier 1: KDN-XHTTP Dual-Path primary
+        tier1_carrier = runtime.active_carrier
+        p1 = (b"KDN-V238-T1-XHTTPDUAL" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s1 = await runtime.open_stream("subsys:echo", timeout=5.0)
+        await s1.write(p1)
+        e1 = await asyncio.wait_for(s1.readexactly(len(p1)), timeout=8.0)
+        await s1.close()
+        tier1_ok = e1 == p1
+
+        # Tier 2: Cut XHTTP Dual-Path (asymmetric CDN uplink cut) -> auto-failover to KDN-AnyTLS
+        await xhttp_sess.close()
+        runtime.inject_fault(
+            "xhttp-dual",
+            reason="asymmetric_cdn_uplink_cut",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier2_carrier = runtime.active_carrier
+        p2 = (b"KDN-V238-T2-ANYTLS-FP" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s2 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s2.write(p2)
+        e2 = await asyncio.wait_for(s2.readexactly(len(p2)), timeout=10.0)
+        await s2.close()
+        tier2_ok = e2 == p2
+
+        # Tier 3: Cut AnyTLS (TCP:443 cut) -> auto-failover to Hysteria 2 (Gecko + Brutal CC)
+        await anytls_sess.close()
+        runtime.inject_fault(
+            "anytls",
+            reason="tcp_443_total_block",
+            dpi_rst=True,
+            close_session=True,
+        )
+        tier3_carrier = runtime.active_carrier
+        p3 = (b"KDN-V238-T3-HYSTERIA2" * ((payload_bytes // 21) + 1))[:payload_bytes]
+        s3 = await runtime.open_stream("subsys:echo", timeout=8.0)
+        await s3.write(p3)
+        e3 = await asyncio.wait_for(s3.readexactly(len(p3)), timeout=10.0)
+        await s3.close()
+        tier3_ok = e3 == p3
+
+        snap = runtime.snapshot()
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+        passed = bool(
+            tier1_ok
+            and tier2_ok
+            and tier3_ok
+            and distinct_ports
+            and tier1_carrier == "xhttp-dual"
+            and tier2_carrier == "anytls"
+            and tier3_carrier == "hysteria2"
+            and snap["switch_count"] >= 2
+        )
+        return {
+            "passed": passed,
+            "elapsed_ms": elapsed_ms,
+            "payload_bytes": payload_bytes,
+            "preset": active_preset,
+            "distinct_uplink_downlink_ports": distinct_ports,
+            "xhttp_uplink_port": xhttp_srv.uplink_bound_port,
+            "xhttp_downlink_port": xhttp_srv.downlink_bound_port,
+            "tier1_carrier": tier1_carrier,
+            "tier2_carrier": tier2_carrier,
+            "tier3_carrier": tier3_carrier,
+            "tier1_xhttp_dual_ok": tier1_ok,
+            "tier2_anytls_ok": tier2_ok,
+            "tier3_hysteria2_ok": tier3_ok,
+            "anytls_waste_padding_bytes": anytls_cli._waste_bytes_sent,
+            "switch_count": snap["switch_count"],
+            "events_published": bus.published_count,
+            "events": snap["recent_events"],
+            "cli_hint": (
+                f"kdn xhttp-failover-test --payload-bytes {payload_bytes} --preset {active_preset} "
+                f"&& kdn xhttp-dual --mode synth --preset {active_preset}"
+            ),
+        }
+    finally:
+        if runtime is not None:
+            await runtime.stop(close_sessions=True)
+        await xhttp_srv.stop()
+        await anytls_srv.stop()
+        await hy2_srv.stop()

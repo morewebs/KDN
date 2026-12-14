@@ -26,6 +26,7 @@ from .live_runtime import (
     run_live_failover_loopback_test,
     run_live_tls_in_tls_failover_test,
     run_live_udp_obfs_failover_test,
+    run_live_xhttp_dual_failover_test,
 )
 
 from .policy_controller import (
@@ -171,6 +172,7 @@ __all__ = [
     "run_live_failover_loopback_test",
     "run_live_tls_in_tls_failover_test",
     "run_live_udp_obfs_failover_test",
+    "run_live_xhttp_dual_failover_test",
     "EVASION_CANDIDATES",
     "POLICY_SCENARIOS",
     "REGIME_SEVERITY",

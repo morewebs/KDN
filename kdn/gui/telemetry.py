@@ -1728,3 +1728,70 @@ async def api_v2_runtime_flows(limit: int = 50) -> JSONResponse:
     """v2.26.0: Return recent ring-buffered Split-Tunnel Flow Inspector verdicts."""
     sliced = _recent_split_tunnel_flows[-max(1, min(limit, 256)):]
     return JSONResponse({"count": len(sliced), "flows": sliced})
+
+
+_recent_ruleset_snapshots: List[Dict[str, Any]] = []
+
+
+@telemetry_router.post("/runtime/ruleset-compile")
+async def api_v2_runtime_ruleset_compile(payload: Dict[str, Any]) -> JSONResponse:
+    """v2.27.0: Compile GeoIP/GeoSite Rule-Sets & Run Signed Offline Delta Hot-Reload."""
+    from kdn.router.ruleset_compiler import (
+        run_live_ruleset_update_test,
+        run_ruleset_compile_only,
+    )
+
+    mode = str(payload.get("mode", "live_test")).lower()
+    profile = str(payload.get("profile", "iran-nin-full"))
+    target_os = str(payload.get("target_os", "linux"))
+    feed_policy = bool(payload.get("feed_policy_controller", True))
+
+    if mode == "compile":
+        out = run_ruleset_compile_only(profile=profile, target_os=target_os)
+        snap = out.get("snapshot")
+        if isinstance(snap, dict):
+            _recent_ruleset_snapshots.append(
+                {
+                    "profile": snap.get("profile"),
+                    "revision": snap.get("revision"),
+                    "sha256": snap.get("sha256"),
+                    "counts": snap.get("counts"),
+                }
+            )
+            del _recent_ruleset_snapshots[:-32]
+    else:
+        out = await run_live_ruleset_update_test(
+            profile=profile,
+            target_os=target_os,
+            feed_policy_controller=feed_policy,
+            event_bus=failover_event_bus,
+        )
+        _recent_ruleset_snapshots.append(
+            {
+                "profile": out.get("profile"),
+                "revision": out.get("applied_revision"),
+                "delta_uri_chars": out.get("delta_uri_chars"),
+                "sms_chunks_count": out.get("sms_chunks_count"),
+                "passed": out.get("passed"),
+            }
+        )
+        del _recent_ruleset_snapshots[:-32]
+
+    telemetry_recorder.record(
+        "ruleset_compile",
+        {
+            "mode": mode,
+            "profile": profile,
+            "target_os": target_os,
+            "passed": out.get("passed", True),
+            "revision": out.get("applied_revision") or (out.get("snapshot") or {}).get("revision"),
+        },
+    )
+    return JSONResponse(out)
+
+
+@telemetry_router.get("/runtime/rulesets")
+async def api_v2_runtime_rulesets(limit: int = 16) -> JSONResponse:
+    """v2.27.0: Return recent compiled/hot-reloaded GeoIP/GeoSite rule-set snapshots."""
+    sliced = _recent_ruleset_snapshots[-max(1, min(limit, 32)):]
+    return JSONResponse({"count": len(sliced), "snapshots": sliced})

@@ -2403,3 +2403,40 @@ async def api_v2_anytls_history(limit: int = 16) -> JSONResponse:
     """v2.35.0: Return recent KDN-AnyTLS carrier runs."""
     sliced = _recent_anytls_runs[-max(1, min(limit, 32)):]
     return JSONResponse({"count": len(sliced), "runs": sliced})
+
+
+@telemetry_router.post("/runtime/tls-failover-test")
+async def run_tls_failover_route(payload: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    """v2.36.0: Run 3-tier SplitHTTP -> KDN-AnyTLS -> Hysteria 2 live failover, daemon drill, or bandit drift drill."""
+    body = payload or {}
+    mode = str(body.get("mode", "live_test")).lower()
+    if mode == "failover_drill":
+        from kdn.router.failover_daemon import run_failover_drill
+
+        out = run_failover_drill(scenario="tls-in-tls-dpi-escalation")
+    elif mode == "bandit_drill":
+        from kdn.router.bandit_selector import run_live_bandit_simulation
+
+        out = await run_live_bandit_simulation(
+            scenario="tls-in-tls-dpi-drift",
+            target_os=str(body.get("target_os", "linux")),
+            event_bus=failover_event_bus,
+        )
+    else:
+        from kdn.router.live_runtime import run_live_tls_in_tls_failover_test
+
+        out = await run_live_tls_in_tls_failover_test(
+            payload_bytes=int(body.get("payload_bytes", 1024)),
+            padding_preset=str(body.get("padding_preset", "aggressive-iran-dpi")),
+            event_bus=failover_event_bus,
+        )
+    telemetry_recorder.record(
+        "tls_in_tls_failover",
+        {
+            "mode": mode,
+            "passed": out.get("passed", True),
+            "switch_count": out.get("switch_count", 0),
+            "elapsed_ms": out.get("elapsed_ms", 0.0),
+        },
+    )
+    return JSONResponse(out)

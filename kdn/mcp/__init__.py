@@ -5,12 +5,42 @@ from .agent_sdk import (
     export_openai_tool_schemas,
 )
 from .server import KDNMCPServer, TOOLS_SCHEMA
+from .triage_playbook import (
+    TRIAGE_PRESETS,
+    TRIAGE_SCHEMA_VERSION,
+    AlertStormCorrelator,
+    PlaybookCompiler,
+    PlaybookExecutor,
+    PlaybookStep,
+    RecoveryPlaybook,
+    TriageDiagnosis,
+    build_os_rollback_plan,
+    generate_triage_timeline,
+    run_live_triage_playbook_test,
+    run_triage_compile,
+    seal_playbook,
+    verify_playbook_signature,
+)
 
 __all__ = [
+    "TRIAGE_PRESETS",
+    "TRIAGE_SCHEMA_VERSION",
+    "AlertStormCorrelator",
     "AutonomousBlackoutAgent",
     "KDNMCPServer",
+    "PlaybookCompiler",
+    "PlaybookExecutor",
+    "PlaybookStep",
+    "RecoveryPlaybook",
     "TOOLS_SCHEMA",
+    "TriageDiagnosis",
+    "build_os_rollback_plan",
     "dispatch_agent_tool_call",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
+    "generate_triage_timeline",
+    "run_live_triage_playbook_test",
+    "run_triage_compile",
+    "seal_playbook",
+    "verify_playbook_signature",
 ]

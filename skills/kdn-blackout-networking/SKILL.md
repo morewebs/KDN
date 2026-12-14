@@ -1,9 +1,9 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 66-command CLI and 62-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 69-command CLI and 65-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.45.0)
+# Project KDN Blackout Networking Skill (v2.46.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 

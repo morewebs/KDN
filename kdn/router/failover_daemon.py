@@ -48,6 +48,7 @@ DEFAULT_FAILOVER_LADDER: Tuple[str, ...] = (
 
 NEXTGEN_FAILOVER_LADDER: Tuple[str, ...] = (
     "quic-masque",
+    "anytls",
     "hysteria2",
     "amneziawg-v2",
     "splithttp",
@@ -62,6 +63,7 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
     # carrier -> (priority, stealth_score)
     "quic-masque": (100, 75),
     "splithttp": (90, 82),
+    "anytls": (96, 94),
     "hysteria2": (94, 88),
     "amneziawg-v2": (92, 91),
     "amnezia-udp": (85, 80),
@@ -74,6 +76,7 @@ CARRIER_DEFAULTS: Dict[str, Tuple[int, int]] = {
 EVASION_ESCALATION_PROFILES: Dict[str, Tuple[str, ...]] = {
     "quic-masque": ("rfc9298-pad", "grease-capsule", "dcid-rotate-aggressive"),
     "splithttp": ("sni-split", "tls-record-split", "wrong-seq-decoy"),
+    "anytls": ("anytls-default-pad", "anytls-aggressive-iran-dpi", "anytls-max-stealth-decoy"),
     "hysteria2": ("salamander-brutal", "gecko-brutal-port-hop", "gecko-masquerade-max"),
     "amneziawg-v2": ("awg2-cps-quic", "awg2-s1s4-dynamic-h1h4", "awg31-header-protection"),
     "amnezia-udp": ("junk-std", "junk-burst-high", "header-randomize"),
@@ -90,6 +93,7 @@ DRILL_SCENARIOS: Tuple[str, ...] = (
     "recovery-flap-guard",
     "total-blackout",
     "high-loss-cellular-blackout",
+    "tls-in-tls-dpi-escalation",
 )
 
 
@@ -585,7 +589,7 @@ def run_failover_drill(
         hysteresis_min_dwell_sec=10.0,
     )
     t = 1000.0
-    if scenario == "high-loss-cellular-blackout" and cfg.ladder == DEFAULT_FAILOVER_LADDER:
+    if scenario in ("high-loss-cellular-blackout", "tls-in-tls-dpi-escalation") and cfg.ladder == DEFAULT_FAILOVER_LADDER:
         cfg = FailoverDaemonConfig(
             probe_interval_sec=cfg.probe_interval_sec,
             failure_threshold=cfg.failure_threshold,
@@ -677,6 +681,10 @@ def run_failover_drill(
             ProbeObservation("splithttp", ok=False, dpi_rst_detected=True, error="TCP NAT reassembly 6-pkt cap"),
             now=t + 0.5,
         )
+        daemon.ingest_observation(
+            ProbeObservation("anytls", ok=False, dpi_rst_detected=True, error="TCP NAT reassembly 6-pkt cap"),
+            now=t + 0.6,
+        )
         # Phase 2: Hysteria 2 (Gecko + Brutal CC) takes over under high cellular jitter, escalating evasion
         daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=410.0), now=t + 1.0)
         # Phase 3: Sudden UDP port-range block hits Hysteria 2 -> fails over to AmneziaWG 2.0/3.1 CPS
@@ -687,10 +695,31 @@ def run_failover_drill(
         )
         daemon.ingest_observation(ProbeObservation("amneziawg-v2", ok=True, rtt_ms=72.0), now=t + 1.0)
 
+    elif scenario == "tls-in-tls-dpi-escalation":
+        # Phase 1: QUIC/MASQUE & SplitHTTP hit TLS-in-TLS length-pattern DPI classifier
+        daemon.ingest_observation(
+            ProbeObservation("quic-masque", ok=False, dpi_rst_detected=True, error="QUIC blocked"),
+            now=t,
+        )
+        daemon.ingest_observation(
+            ProbeObservation("splithttp", ok=False, dpi_rst_detected=True, error="TLS-in-TLS fingerprint RST"),
+            now=t + 0.5,
+        )
+        # Phase 2: KDN-AnyTLS absorbs traffic with aggressive padding scheme & escalates evasion under jitter
+        daemon.ingest_observation(ProbeObservation("anytls", ok=True, rtt_ms=395.0), now=t + 1.0)
+        # Phase 3: Sudden international TCP:443 cut hits AnyTLS -> fails over to Hysteria 2 (Gecko + Brutal CC)
+        t += 12.0
+        daemon.ingest_observation(
+            ProbeObservation("anytls", ok=False, dpi_rst_detected=True, error="Intl TCP:443 blackholed"),
+            now=t,
+        )
+        daemon.ingest_observation(ProbeObservation("hysteria2", ok=True, rtt_ms=68.0), now=t + 1.0)
+
     snap = daemon.snapshot()
     cli_map = {
         "quic-masque": "kdn up --carrier quic-masque",
         "splithttp": "kdn up --carrier splithttp",
+        "anytls": "kdn anytls --mode synth --padding-preset aggressive-iran-dpi",
         "hysteria2": "kdn hy2 --mode synth --obfs gecko --up-mbps 50 --down-mbps 100",
         "amneziawg-v2": "kdn awg2 --mode synth --version awg-3.1 --cps-preset quic_initial",
         "amnezia-udp": "kdn up --carrier amnezia-udp",

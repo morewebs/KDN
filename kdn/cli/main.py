@@ -3052,3 +3052,69 @@ def cmd_tls_failover_test(
             )
         )
     _emit(res, ctx.obj["json"], title=f"KDN TLS-in-TLS 3-Tier Failover ({m})")
+
+
+@cli.command("xhttp-dual")
+@click.option(
+    "--mode",
+    type=click.Choice(["test", "synth"], case_sensitive=False),
+    default="test",
+    show_default=True,
+)
+@click.option(
+    "--preset",
+    type=click.Choice(["cdn-asymmetric-iran", "reality-dual-path", "mobile-low-overhead"], case_sensitive=False),
+    default="cdn-asymmetric-iran",
+    show_default=True,
+)
+@click.option(
+    "--xhttp-mode",
+    type=click.Choice(["auto", "packet-up", "stream-up", "stream-one"], case_sensitive=False),
+    default=None,
+)
+@click.option("--uplink-host", default="104.18.22.44", show_default=True)
+@click.option("--downlink-host", default="151.101.65.140", show_default=True)
+@click.option("--payload-bytes", type=int, default=2048, show_default=True)
+@click.option(
+    "--os",
+    "target_os",
+    type=click.Choice(["windows", "linux", "android-root"], case_sensitive=False),
+    default="linux",
+    show_default=True,
+)
+@click.option("--feed-policy/--no-feed-policy", default=True, show_default=True)
+@click.pass_context
+def cmd_xhttp_dual(
+    ctx: click.Context,
+    mode: str,
+    preset: str,
+    xhttp_mode: Optional[str],
+    uplink_host: str,
+    downlink_host: str,
+    payload_bytes: int,
+    target_os: str,
+    feed_policy: bool,
+) -> None:
+    """Run the v2.37.0 KDN-XHTTP v2 Dual-Path Asymmetric CDN carrier (61st CLI command)."""
+    from ..carriers.xhttp_dual import run_live_xhttp_dual_test, synthesize_xhttp_dual_bundle
+
+    m = mode.lower()
+    if m == "synth":
+        res = synthesize_xhttp_dual_bundle(
+            preset=preset.lower(),
+            uplink_host=uplink_host,
+            downlink_host=downlink_host,
+            xhttp_mode=xhttp_mode.lower() if xhttp_mode else None,
+            target_os=target_os.lower(),
+        )
+    else:
+        res = asyncio.run(
+            run_live_xhttp_dual_test(
+                preset=preset.lower(),
+                xhttp_mode=xhttp_mode.lower() if xhttp_mode else None,
+                payload_bytes=payload_bytes,
+                target_os=target_os.lower(),
+                feed_policy_controller=feed_policy,
+            )
+        )
+    _emit(res, ctx.obj["json"], title=f"KDN-XHTTP v2 Dual-Path ({preset.lower()})")

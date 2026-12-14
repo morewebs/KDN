@@ -1266,6 +1266,35 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_live_tls_in_tls_failover",
+        "description": (
+            "Project KDN v2.36.0 3-Tier TLS-in-TLS Self-Healing Failover: runs live encrypted "
+            "loopback verification (SplitHTTP -> KDN-AnyTLS dynamic padding -> Hysteria 2 Gecko/Brutal), "
+            "deterministic tls-in-tls-dpi-escalation failover drill, or tls-in-tls-dpi-drift bandit drill."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["live_test", "failover_drill", "bandit_drill"],
+                    "default": "live_test",
+                },
+                "payload_bytes": {"type": "integer", "default": 1024},
+                "padding_preset": {
+                    "type": "string",
+                    "enum": ["default", "aggressive-iran-dpi", "low-overhead-mobile"],
+                    "default": "aggressive-iran-dpi",
+                },
+                "target_os": {
+                    "type": "string",
+                    "enum": ["windows", "linux", "android-root"],
+                    "default": "linux",
+                },
+            },
+        },
+    },
+    {
         "name": "kdn_anytls",
         "description": (
             "Project KDN v2.35.0 KDN-AnyTLS (11th Covert Carrier): TLS-in-TLS anti-fingerprinting "
@@ -1311,6 +1340,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                         "iran-evening-dpi-shift",
                         "irancell-cellular-udp-loss",
                         "tci-nin-whitelist-lockdown",
+                        "tls-in-tls-dpi-drift",
                         "shatel-quic-throttle-recovery",
                     ],
                     "default": "iran-evening-dpi-shift",
@@ -2763,6 +2793,28 @@ class KDNMCPServer:
                 target_os=target_os,
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )
+
+        if name == "kdn_live_tls_in_tls_failover":
+            mode = str(args.get("mode", "live_test")).lower()
+            if mode == "live_test":
+                from kdn.router.live_runtime import run_live_tls_in_tls_failover_test
+
+                return await run_live_tls_in_tls_failover_test(
+                    payload_bytes=int(args.get("payload_bytes", 1024)),
+                    padding_preset=str(args.get("padding_preset", "aggressive-iran-dpi")),
+                )
+            if mode == "failover_drill":
+                from kdn.router.failover_daemon import run_failover_drill
+
+                return run_failover_drill(scenario="tls-in-tls-dpi-escalation")
+            if mode == "bandit_drill":
+                from kdn.router.bandit_selector import run_live_bandit_simulation
+
+                return await run_live_bandit_simulation(
+                    scenario="tls-in-tls-dpi-drift",
+                    target_os=str(args.get("target_os", "linux")),
+                )
+            raise ValueError(f"Unsupported kdn_live_tls_in_tls_failover mode: {mode}")
 
         if name == "kdn_anytls":
             from kdn.carriers.anytls import run_live_anytls_test, synthesize_anytls_bundle

@@ -10,6 +10,7 @@ kernel hook generation, and direct MCP JSON-RPC console testing.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Dict
 
@@ -24,12 +25,25 @@ app = FastAPI(title="Project KDN Workbench", version=__version__)
 _mcp = KDNMCPServer()
 
 STATIC_HTML = Path(__file__).parent / "static" / "index.html"
+_TITLE_VERSION_RE = re.compile(r"(<title>[^<]*?)\bv\d+\.\d+\.\d+\b")
+_BADGE_VERSION_RE = re.compile(r"(KDN\s+(?:Workbench|Dark-Ops)[^<]*?)\bv\d+\.\d+\.\d+\b")
+
+
+def _render_index_html() -> str:
+    html = STATIC_HTML.read_text(encoding="utf-8")
+    target = f"v{__version__}"
+    if target not in html:
+        html = _TITLE_VERSION_RE.sub(rf"\1{target}", html, count=1)
+        html = _BADGE_VERSION_RE.sub(rf"\1{target}", html, count=1)
+        if target not in html:
+            html = re.sub(r"\bv2\.39\.0\b", target, html)
+    return html
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
     if STATIC_HTML.exists():
-        return HTMLResponse(STATIC_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse(_render_index_html())
     return HTMLResponse("<h1>Project KDN Workbench</h1><p>Static UI not found.</p>")
 
 
@@ -51,6 +65,7 @@ async def run_tool(tool_name: str, args: Dict[str, Any]) -> JSONResponse:
         return JSONResponse({"ok": True, "result": res})
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
 
 from kdn.gui.telemetry import render_prometheus_metrics_text, telemetry_router
 app.include_router(telemetry_router)

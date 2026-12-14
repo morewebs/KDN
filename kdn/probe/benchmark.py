@@ -47,6 +47,10 @@ from kdn.carriers import (
     XHTTPDualCarrierClient,
     XHTTPDualCarrierServer,
     XHTTPDualConfig,
+    DecoyTLS13HandshakeServer,
+    ShadowTLSV3CarrierClient,
+    ShadowTLSV3CarrierServer,
+    ShadowTLSV3Config,
 )
 from kdn.crypto import KeyPair
 
@@ -58,6 +62,7 @@ ALL_BENCH_CARRIERS = (
     "amneziawg-v2",
     "anytls",
     "xhttp-dual",
+    "shadowtls-v3",
     "hysteria2",
     "quic-masque",
     "dns-txt",
@@ -90,6 +95,8 @@ class CarrierBenchmarkHarness:
                 results.append(await cls._bench_anytls(payload_bytes))
             elif name == "xhttp-dual":
                 results.append(await cls._bench_xhttp_dual(payload_bytes))
+            elif name == "shadowtls-v3":
+                results.append(await cls._bench_shadowtls_v3(payload_bytes))
             elif name == "hysteria2":
                 results.append(await cls._bench_hysteria2(payload_bytes))
             elif name == "quic-masque":
@@ -386,3 +393,44 @@ class CarrierBenchmarkHarness:
                 await sess.close()
         finally:
             await srv.stop()
+
+    @classmethod
+    async def _bench_shadowtls_v3(cls, nbytes: int) -> Dict[str, Any]:
+        srv_kp = KeyPair.generate()
+        cli_kp = KeyPair.generate()
+        disp = KDNExitDispatcher()
+        decoy = DecoyTLS13HandshakeServer(host="127.0.0.1", port=0, decoy_banner="gateway.icloud.com")
+        await decoy.start()
+        pw = "kdn-bench-shadowtls-v3-secret"
+        srv_cfg = ShadowTLSV3Config(
+            host="127.0.0.1",
+            port=0,
+            sni="gateway.icloud.com",
+            handshake_server="127.0.0.1",
+            handshake_port=decoy.port,
+            password=pw,
+            strict_mode=True,
+        )
+        srv = ShadowTLSV3CarrierServer(srv_cfg, srv_kp, disp.handle_stream)
+        await srv.start()
+        try:
+            t0 = time.monotonic()
+            cli_cfg = ShadowTLSV3Config(
+                host="127.0.0.1",
+                port=srv.config.port,
+                sni="gateway.icloud.com",
+                handshake_server="127.0.0.1",
+                handshake_port=decoy.port,
+                password=pw,
+                strict_mode=True,
+            )
+            cli = ShadowTLSV3CarrierClient(cli_cfg, cli_kp, srv_kp.public_bytes)
+            sess = await cli.connect()
+            hs_ms = (time.monotonic() - t0) * 1000.0
+            try:
+                return await cls._measure_session("shadowtls-v3", sess, hs_ms, nbytes)
+            finally:
+                await sess.close()
+        finally:
+            await srv.stop()
+            await decoy.stop()

@@ -897,6 +897,19 @@ class AutonomousPolicyController:
                 f"Air-gapped OOB rendezvous ({ch}, profile={prof}) completed: "
                 f"channels={channels_v}, passed={ok}."
             )
+        elif stype == "incident_replay_completed":
+            preset = str(signal.details.get("preset", "iran-nin-2026-escalation"))
+            replayed = int(signal.details.get("events_replayed", 0))
+            alerts_cnt = int(signal.details.get("alerts_fired", 0))
+            ok = bool(signal.details.get("passed", True))
+            self.state.active_constraints["observability_replay_preset"] = preset
+            self.state.active_constraints["observability_events_replayed"] = replayed
+            self.state.active_constraints["observability_alerts_fired"] = alerts_cnt
+            self.state.active_constraints["observability_replay_passed"] = ok
+            reason = (
+                f"PCAP-free censorship incident replay completed for {preset} "
+                f"(events={replayed}, alerts={alerts_cnt}, passed={ok})."
+            )
         else:
             return {"changed": False, "ignored_signal": stype, "state": self.state.to_dict()}
 

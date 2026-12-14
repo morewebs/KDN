@@ -1124,3 +1124,23 @@ class AutonomousBlackoutAgent:
                 "feed_policy_controller": feed_policy_controller,
             },
         )
+
+    async def run_observability_replay(
+        self,
+        *,
+        mode: str = "live_test",
+        preset: str = "iran-nin-2026-escalation",
+        target_os: str = "linux",
+        jsonl_input: Optional[str] = None,
+        feed_policy_controller: bool = True,
+    ) -> Dict[str, Any]:
+        """Run the v2.32.0 PCAP-Free Censorship Incident Replay & Prometheus/OTLP Exporter via MCP."""
+        args: Dict[str, Any] = {
+            "mode": mode,
+            "preset": preset,
+            "target_os": target_os,
+            "feed_policy_controller": feed_policy_controller,
+        }
+        if jsonl_input:
+            args["jsonl_input"] = jsonl_input
+        return await self._call_mcp_tool("kdn_observability_replay", args)

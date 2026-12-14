@@ -1266,6 +1266,33 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "kdn_anytls",
+        "description": (
+            "Project KDN v2.35.0 KDN-AnyTLS (11th Covert Carrier): TLS-in-TLS anti-fingerprinting "
+            "carrier with configurable multi-stage padding schemes (default, aggressive-iran-dpi, "
+            "low-overhead-mobile), persistent idle-session pool, SHA-256 auth + active-probe HTTP "
+            "decoy fallback, sing-box 1.12+/Mihomo config synthesis, and Windows/Linux/Rooted Android plans."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["test", "synth"], "default": "test"},
+                "padding_preset": {
+                    "type": "string",
+                    "enum": ["default", "aggressive-iran-dpi", "low-overhead-mobile"],
+                    "default": "default",
+                },
+                "sni": {"type": "string", "default": "cdn.cloudflare.net"},
+                "server": {"type": "string", "default": "edge.example.org"},
+                "port": {"type": "integer", "default": 8445},
+                "min_idle_session": {"type": "integer", "default": 5},
+                "target_os": {"type": "string", "enum": ["linux", "windows", "android-root"], "default": "linux"},
+                "push_padding_update": {"type": "boolean", "default": True},
+                "feed_policy_controller": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
         "name": "kdn_bandit_select",
         "description": (
             "Project KDN v2.34.0 Multi-Armed Bandit Adaptive Carrier & Evasion Selector: "
@@ -2734,6 +2761,32 @@ class KDNMCPServer:
                 rounds_per_phase=int(args.get("rounds_per_phase", 36)),
                 discount_gamma=discount_gamma,
                 target_os=target_os,
+                feed_policy_controller=bool(args.get("feed_policy_controller", True)),
+            )
+
+        if name == "kdn_anytls":
+            from kdn.carriers.anytls import run_live_anytls_test, synthesize_anytls_bundle
+
+            mode = str(args.get("mode", "test")).lower()
+            preset = str(args.get("padding_preset", "default"))
+            sni = str(args.get("sni", "cdn.cloudflare.net"))
+            target_os = str(args.get("target_os", "linux"))
+            min_idle = int(args.get("min_idle_session", 5))
+            if mode == "synth":
+                return synthesize_anytls_bundle(
+                    server=str(args.get("server", "edge.example.org")),
+                    port=int(args.get("port", 8445)),
+                    sni=sni,
+                    padding_preset=preset,
+                    min_idle_session=min_idle,
+                    target_os=target_os,
+                )
+            return await run_live_anytls_test(
+                padding_preset=preset,
+                sni=sni,
+                target_os=target_os,
+                min_idle_session=min_idle,
+                push_padding_update=bool(args.get("push_padding_update", True)),
                 feed_policy_controller=bool(args.get("feed_policy_controller", True)),
             )
 

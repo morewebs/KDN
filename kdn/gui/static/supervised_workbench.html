@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.56.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.57.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.56.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.57.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -284,7 +284,6 @@
       </table>
       <pre id="isp-latex">Multi-ISP LaTeX table will appear here...</pre>
     </section>
-
     <section class="card span-12">
       <h2>
         <span>5. Longitudinal Study ZIP Importer &amp; TikZ/PGFPlots Paper Exporter</span>
@@ -309,6 +308,30 @@
         <tbody id="transitions-tbody"><tr><td colspan="6">No longitudinal transitions computed yet.</td></tr></tbody>
       </table>
       <pre id="tikz-output">TikZ/PGFPlots figure will appear here...</pre>
+    </section>
+    <section class="card span-12">
+      <h2>
+        <span>6. Automated Paper Artifact Compiler &amp; Provenance Packager</span>
+        <span class="pill pill-ok">PROVENANCE.json · /api/v2/eval/compile-paper</span>
+      </h2>
+      <p class="subtitle">
+        Compile verified multi-ISP study <code>.zip</code> bundles together with the 4-phase CRN bandit drift benchmark into ready-to-submit LaTeX/Markdown artifacts (<code>evaluation_section.tex</code>, <code>bandit_drift_table.tex</code>, <code>longitudinal_timeline.tex</code>, <code>PROVENANCE.json</code>) with strict live-vs-demo provenance gating.
+      </p>
+      <div class="controls">
+        <label>Venue:
+          <select id="paper-venue">
+            <option value="foci">FOCI</option>
+            <option value="pets">PETS</option>
+            <option value="usenix">USENIX Security</option>
+          </select>
+        </label>
+        <button id="btn-compile-paper-demo" onclick="compilePaperArtifacts(true)">Compile Demo Paper Package</button>
+        <button id="btn-compile-paper-zip" class="secondary" onclick="compilePaperArtifacts(false)">Compile Selected ZIP (Live Strict)</button>
+        <button class="secondary" onclick="copyPaperTex()">Copy evaluation_section.tex</button>
+        <button class="secondary" onclick="downloadPaperZip()">Download Paper Artifact ZIP</button>
+      </div>
+      <div id="paper-status-bar" class="subtitle">Status: Not compiled yet.</div>
+      <pre id="paper-tex-output">Compiled LaTeX evaluation section will appear here...</pre>
     </section>
   </main>
 
@@ -653,6 +676,65 @@
       if (lastTikz && navigator.clipboard) {
         navigator.clipboard.writeText(lastTikz);
       }
+    }
+
+
+    let lastPaperTex = "";
+    let lastPaperZipB64 = "";
+
+    async function compilePaperArtifacts(useDemo) {
+      const venue = document.getElementById("paper-venue").value;
+      const targetOs = document.getElementById("target-os").value;
+      const payload = { mode: "sample_demo", paper_venue: venue, target_os: targetOs, include_zip_base64: true };
+      if (!useDemo) {
+        const input = document.getElementById("zip-file-input");
+        if (input && input.files && input.files.length) {
+          const file = input.files[0];
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+          payload.mode = "compile";
+          payload.zip_base64 = btoa(bin);
+          payload.filename = file.name;
+          payload.require_live_evidence = true;
+        }
+      }
+      const res = await fetch("/api/v2/eval/compile-paper", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const statusEl = document.getElementById("paper-status-bar");
+      if (!data.ok) {
+        statusEl.textContent = `Compilation rejected: ${data.error || "verification failed"} (status=${data.field_evidence_status || "unverified"})`;
+        document.getElementById("paper-tex-output").textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+      lastPaperTex = (data.artifacts && data.artifacts["evaluation_section.tex"]) || "";
+      lastPaperZipB64 = data.paper_zip_base64 || "";
+      statusEl.textContent = `Compiled for ${data.venue_name} · Field Evidence: ${data.field_evidence_status} · ZIP SHA-256: ${(data.paper_zip_sha256 || "").slice(0, 16)}...`;
+      document.getElementById("paper-tex-output").textContent = lastPaperTex;
+    }
+
+    function copyPaperTex() {
+      if (lastPaperTex && navigator.clipboard) { navigator.clipboard.writeText(lastPaperTex); }
+    }
+
+    function downloadPaperZip() {
+      if (!lastPaperZipB64) { return; }
+      const raw = atob(lastPaperZipB64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) { arr[i] = raw.charCodeAt(i); }
+      const blob = new Blob([arr], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kdn_paper_artifacts.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     }
 
     refreshAll();

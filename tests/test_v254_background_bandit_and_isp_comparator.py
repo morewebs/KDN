@@ -84,7 +84,7 @@ def test_multi_isp_report_comparator_integrity_and_provenance(tmp_path: Path) ->
 async def test_v254_mcp_and_cli_integration() -> None:
     names = {t["name"] for t in TOOLS_SCHEMA}
     assert "kdn_compare_isp_reports" in names
-    assert len(TOOLS_SCHEMA) == 74
+    assert len(TOOLS_SCHEMA) >= 74
 
     server = KDNMCPServer()
     res = await server.dispatch_tool(

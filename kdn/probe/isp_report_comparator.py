@@ -375,17 +375,17 @@ def build_sample_multi_isp_bundle() -> List[Dict[str, Any]]:
 def build_isp_comparator_os_plan(target_os: str = "linux") -> Dict[str, Any]:
     plans = {
         "linux": {
-            "collect_cmd": "python3 paper/field_eval/run_isp_field_study.py --isp MCI-AS197207 --out-dir kdn_field_reports",
+            "collect_cmd": "python3 paper/field_eval/run_isp_study.py --isp MCI-AS197207 --out-dir kdn_field_reports",
             "compare_cmd": "kdn compare-isp-reports --reports-dir kdn_field_reports",
             "workbench_url": "http://127.0.0.1:7337/supervised",
         },
         "windows": {
-            "collect_cmd": "python paper\\field_eval\\run_isp_field_study.py --isp MCI-AS197207 --out-dir kdn_field_reports",
+            "collect_cmd": "python paper\\field_eval\\run_isp_study.py --isp MCI-AS197207 --out-dir kdn_field_reports",
             "compare_cmd": "kdn compare-isp-reports --reports-dir kdn_field_reports",
             "workbench_url": "http://127.0.0.1:7337/supervised",
         },
         "android-root": {
-            "collect_cmd": "su -c 'python3 paper/field_eval/run_isp_field_study.py --isp Irancell-AS44244 --out-dir /sdcard/kdn_field_reports'",
+            "collect_cmd": "su -c 'python3 paper/field_eval/run_isp_study.py --isp Irancell-AS44244 --out-dir /sdcard/kdn_field_reports'",
             "compare_cmd": "su -c 'kdn compare-isp-reports --reports-dir /sdcard/kdn_field_reports'",
             "workbench_url": "http://127.0.0.1:7337/supervised",
         },

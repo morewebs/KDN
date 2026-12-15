@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.57.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.58.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.57.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.58.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -332,6 +332,24 @@
       </div>
       <div id="paper-status-bar" class="subtitle">Status: Not compiled yet.</div>
       <pre id="paper-tex-output">Compiled LaTeX evaluation section will appear here...</pre>
+    </section>
+    <section class="card span-12">
+      <h2>
+        <span>7. Rooted Android Magisk/KernelSU Field-Study Collector Builder</span>
+        <span class="pill pill-ok">Zero-PII · /api/v2/platforms/android-study-module</span>
+      </h2>
+      <p class="subtitle">
+        Package a flashable Magisk/KernelSU module (<code>kdn-field-study-magisk.zip</code>) that runs unattended multi-day ISP snapshots with battery floor protection and public MCC/MNC carrier tagging (<code>ir-mci</code>, <code>ir-irancell</code>, <code>ir-rightel</code>) into <code>/sdcard/Download/kdn_study_bundles/</code>.
+      </p>
+      <div class="controls">
+        <label>ISP Tag: <input id="and-isp-label" type="text" value="auto" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;" /></label>
+        <label>Interval (sec): <input id="and-interval" type="number" value="3600" min="300" /></label>
+        <label>Min Battery (%): <input id="and-min-batt" type="number" value="25" min="10" max="90" /></label>
+        <label><input id="and-cell-only" type="checkbox" /> Cellular Only</label>
+        <button id="btn-build-android-study" onclick="buildAndroidStudyModule()">Build &amp; Verify Magisk/KernelSU ZIP</button>
+        <button class="secondary" onclick="downloadAndroidStudyZip()">Download Module ZIP</button>
+      </div>
+      <pre id="android-study-output">Click "Build &amp; Verify Magisk/KernelSU ZIP" to generate the unattended Rooted Android collector...</pre>
     </section>
   </main>
 
@@ -731,6 +749,46 @@
       const a = document.createElement("a");
       a.href = url;
       a.download = "kdn_paper_artifacts.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+
+    let lastAndroidStudyZipB64 = "";
+
+    async function buildAndroidStudyModule() {
+      const payload = {
+        isp_label: document.getElementById("and-isp-label").value || "auto",
+        interval_sec: Number(document.getElementById("and-interval").value || 3600),
+        min_battery_pct: Number(document.getElementById("and-min-batt").value || 25),
+        only_on_cellular: Boolean(document.getElementById("and-cell-only").checked),
+        target_os: document.getElementById("target-os").value,
+        include_zip_base64: true
+      };
+      const res = await fetch("/api/v2/platforms/android-study-module", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      lastAndroidStudyZipB64 = data.module_zip_base64 || "";
+      const summary = Object.assign({}, data);
+      delete summary.module_zip_base64;
+      document.getElementById("android-study-output").textContent = JSON.stringify(summary, null, 2);
+    }
+
+    function downloadAndroidStudyZip() {
+      if (!lastAndroidStudyZipB64) { return; }
+      const raw = atob(lastAndroidStudyZipB64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) { arr[i] = raw.charCodeAt(i); }
+      const blob = new Blob([arr], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kdn-field-study-magisk.zip";
       document.body.appendChild(a);
       a.click();
       a.remove();

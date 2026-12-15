@@ -31,7 +31,7 @@ _BADGE_VERSION_RE = re.compile(r"(KDN\s+(?:Workbench|Dark-Ops)[^<]*?)\bv\d+\.\d+
 _SUPERVISED_BANNER = (
     '<div style="background:#0b1326;border-bottom:1px solid #1e293b;padding:8px 18px;'
     'display:flex;justify-content:space-between;align-items:center;font-family:system-ui,sans-serif;font-size:13px;">'
-    '<span style="color:#94a3b8;">New in v2.59.0: Windows Task Scheduler & Linux systemd Unattended Field-Study Collector (kdn host-study-service)</span>'
+    '<span style="color:#94a3b8;">New in v2.60.0: Cross-Platform Study Fleet Merger & Fault-vs-Censorship Correlator (kdn study-fleet-merge)</span>'
     '<a href="/supervised" style="color:#06b6d4;font-weight:700;text-decoration:none;border:1px solid #06b6d4;'
     'padding:4px 10px;border-radius:6px;">Open /supervised Workbench &rarr;</a></div>'
 )
@@ -92,6 +92,7 @@ from kdn.gui.v256_routes import v256_router
 from kdn.gui.v257_routes import v257_router
 from kdn.gui.v258_routes import v258_router
 from kdn.gui.v259_routes import v259_router
+from kdn.gui.v260_routes import v260_router
 
 app.include_router(telemetry_router)
 app.include_router(shadowtls_vaydns_router)
@@ -108,6 +109,7 @@ app.include_router(v256_router)
 app.include_router(v257_router)
 app.include_router(v258_router)
 app.include_router(v259_router)
+app.include_router(v260_router)
 
 
 @app.get("/metrics")

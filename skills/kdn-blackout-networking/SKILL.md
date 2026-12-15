@@ -1,17 +1,17 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 88-command CLI and 84-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 89-command CLI and 85-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.64.0)
+# Project KDN Blackout Networking Skill (v2.65.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Offline Local AI Agent Triage & MCP Tool-Call Benchmark Harness** (`kdn_agent_bench` / `kdn agent-bench` / `POST /api/v2/eval/agent-bench`): audits all 85 registered MCP tool schemas for OpenAI/vLLM and Ollama export parity and executes deterministic multi-regime blackout triage scenarios with latency and fail-closed unknown-tool safety checks.
 - Running **Windows WinDivert Desync Profile & Packet-Split Integrity Auditor** (`kdn_windivert_audit` / `kdn windivert-audit` / `POST /api/v2/eval/windivert-audit`): audits all 4 Windows WinDivert desync modes (`wrong-seq`, `low-ttl`, `hybrid`, `sni-split`) for filter safety, IPv4/TCP checksum validity, TCP sequence contiguity, mid-SNI fragmentation, and cross-OS parity.
-- Running **Live Telemetry v3 Alert-to-Carrier Correlation & Incident Bundle Diff Engine** (`kdn_telemetry_diff` / `kdn telemetry-diff` / `POST /api/v2/eval/telemetry-diff`): diffs pre- vs. post-outage Prometheus 0.0.4 `/metrics` scrapes or incident timelines, flags per-carrier RTT regressions, and correlates `BlackoutAlertEngine` alerts to concrete carrier mitigations across Windows, Linux, and Rooted Android (`su`).
 - Running **AmneziaWG 2.0/3.1 & QUIC/MASQUE UDP Fingerprint Auditor** (`kdn_udp_fingerprint_audit` / `kdn udp-fingerprint-audit` / `POST /api/v2/eval/udp-fingerprint-audit`): audits wire-level Shannon byte entropy, WireGuard mod-16 length leaks, static headers, RFC 9000 1200B Initial padding, and cross-epoch DCID rotation with 0–100 stealth scorecards.
 - Running **Chinvat / VayDNS Adaptive Resolver Fleet Profiler & Blackout Fallback Selector** (`kdn_dns_resolver_profiler` / `kdn dns-profile` / `POST /api/v2/eval/dns-resolver-profile`): profiles candidate UDP/53, DoT, DoH, and DoQ resolvers, quarantines censor sinkhole IPs (`10.10.34.34-36` / RFC1918), scores EDNS0 payload size, QTYPE survival (`TXT`/`CNAME`/`AAAA`/`NULL`), RTT, and burst QPS, and compiles a weighted VayDNS/Chinvat multiplex pool.
 - Running **Cross-Platform Study Fleet Merger & Fault-vs-Censorship Correlator** (`kdn_study_fleet_merger` / `kdn study-fleet-merge` / `POST /api/v2/eval/merge-study-fleet`): merges SHA-256-verified study `.zip` bundles across Windows, Linux, and Rooted Android hosts, aligns concurrent per-ISP windows to distinguish `ISP_WIDE_CONFIRMED` censorship from `LOCAL_HOST_ANOMALY_SUSPECTED` glitches, and emits a `kdn paper-build`-ready `.zip` sealed with `FLEET_MANIFEST.json`.
@@ -36,12 +36,12 @@ Use this skill to autonomously diagnose censorship regimes, run end-to-end censo
 - Running **Encrypted Peer-to-Peer Bootstrap Rendezvous & Air-Gapped Exchange** (`kdn_oob_rendezvous` / `kdn oob-rendezvous`): rateless Fountain-Coded Animated QR droplets, pure-Python audible/near-ultrasound Acoustic FSK WAV + CRC-8, and LAN UDP X25519 + 4-digit SAS verification for transferring `kdn://boot/v1/` bundles without internet or SMS.
 - Running **Live QUICstep / Stork Connection Migration & Mid-Stream Stall Session Resumption** (`kdn migrate-session` / `kdn_session_migration`), **OOB Bridge & Carrier Subscription Sync** (`kdn sub-sync` / `kdn_subscription_sync`), **GeoIP/GeoSite Rule-Set Compiler** (`kdn ruleset-compile` / `kdn_ruleset_compile`), **Per-App Split-Tunnel Flow Inspector** (`kdn split-tunnel` / `kdn_split_tunnel`), **TUN-to-FakeIP Leak Self-Audit** (`kdn leak-audit` / `kdn_tun_leak_audit`), and **Local Stub DNS Proxy** (`kdn dns-proxy` / `kdn_dns_proxy`).
 - Running **Multi-Provider Encrypted DNS Racing** (`kdn dns-race` / `kdn_encrypted_dns_race`), **RFC 9849 ECH + Type 65 DoH Bootstrap** (`kdn ech-bootstrap` / `kdn_ech_bootstrap`, `kdn ech-splithttp-test` / `kdn_ech_splithttp_test`), **Multi-CDN Clean Edge Scanning** (`kdn cdn-scan` / `kdn_cdn_scan`), **blockcheck DPI Desync Auto-Discovery** (`kdn blockcheck` / `kdn_blockcheck`), **PCAP-Free DPI Classification** (`kdn dpi-classify` / `kdn_dpi_classifier`), and **OONI Per-ASN Correlation** (`kdn ooni-ingest` / `kdn_ooni_ingest`).
-- Running **Hysteria 2** (`kdn hy2` / `kdn_hysteria2`), **AmneziaWG 2.0 / 3.1** (`kdn awg2` / `kdn_amneziawg_v2`), **3-Tier Next-Gen UDP Failover** (`kdn udp-failover-test` / `kdn_live_udp_obfs_failover`), **Chinvat Domestic Relays** (`kdn chinvat-relay` / `kdn_chinvat_orchestrate`), **Xray-core / sing-box Sidecars** (`kdn xray-synth`, `kdn sidecar-supervise`), **Tor Pluggable Transports** (`kdn tor-synth`), **Windows WinDivert** (`kdn windivert-live`, `kdn windivert-audit`), and **Rooted Android (`su`) ADB / Magisk / KernelSU Packaging** (`kdn android-adb`, `kdn magisk-zip`).
+- Running **Hysteria 2** (`kdn hy2` / `kdn_hysteria2`), **AmneziaWG 2.0 / 3.1** (`kdn awg2` / `kdn_amneziawg_v2`), **3-Tier Next-Gen UDP Failover** (`kdn udp-failover-test` / `kdn_live_udp_obfs_failover`), **Chinvat Domestic Relays** (`kdn chinvat-relay` / `kdn_chinvat_orchestrate`), **Xray-core / sing-box Sidecars** (`kdn xray-synth`, `kdn sidecar-supervise`), **Tor Pluggable Transports** (`kdn tor-synth`), **Windows WinDivert** (`kdn windivert-live`), and **Rooted Android (`su`) ADB / Magisk / KernelSU Packaging** (`kdn android-adb`, `kdn magisk-zip`).
 
 ## Autonomous Agent Workflow
 
 1. **Inspect Host Environment**: Run `kdn --json env` (or MCP `kdn_env_inspect`) to detect OS (`linux`, `windows`, `android`), root/Magisk/KernelSU availability, and installed kernel binaries.
-2. **Run Blackout Autopsy & Triage**: Execute `kdn --json probe` (`kdn_blackout_probe`) and, when alert storms or DPI anomalies fire, run `kdn --json triage` (`kdn_triage_playbook`) or `kdn --json telemetry-diff` (`kdn_telemetry_diff`) to pinpoint per-carrier regressions and compile a signed recovery playbook with explicit OS rollback commands.
+2. **Run Blackout Autopsy & Triage**: Execute `kdn --json probe` (`kdn_blackout_probe`) and, when alert storms or DPI anomalies fire, run `kdn --json triage` (`kdn_triage_playbook`) to compile a signed recovery playbook with explicit OS rollback commands.
 3. **Select, Benchmark & Validate Carrier + Evasion**:
    - For `SNI_DPI_FILTERED` with active probing or TLS 1.2 downgrade: deploy **ShadowTLS v3** (`kdn --json shadowtls-v3 --mode synth`, verify via `kdn --json shadowtls-failover-test`).
    - For asymmetric CDN throttling or nested TLS-in-TLS DPI: deploy **XHTTP v2 Dual-Path** (`kdn --json xhttp-dual`) with **AnyTLS** (`kdn --json anytls`) hot-standby.
@@ -51,7 +51,7 @@ Use this skill to autonomously diagnose censorship regimes, run end-to-end censo
 4. **Verify Self-Healing Failover & Chaos SLA**: Run `kdn --json chaos-test --suite active-probe-and-tls-downgrade-shadowtls` or `--suite dns-only-rr-block-and-udp53-blackout` (or MCP `kdn_chaos_suite`) to confirm end-to-end resilience before cutover.
 5. **Apply OS Hooks & Packaging Safely**:
    - Always generate kernel hooks in dry-run mode first (`kdn --json os-hook --os <os> --op <op>`).
-   - On Windows, verify `kdn --json windivert-audit` and `kdn --json windivert-live --simulate` before running `--live` as Administrator.
+   - On Windows, verify `kdn --json windivert-live --simulate` before running `--live` as Administrator.
    - On Rooted Android, build & auto-verify a flashable Magisk/KernelSU module with `kdn --json magisk-zip --out-zip kdn-magisk.zip`.
 6. **Verify End-to-End Integrity**: Run `kdn --json selftest` (`kdn_self_test_loopback`) to confirm zero-fingerprint Noise + ChaCha20-Poly1305 encryption passes live loopback checks.
 
@@ -60,3 +60,8 @@ Use this skill to autonomously diagnose censorship regimes, run end-to-end censo
 - Never terminate unencrypted inner traffic on a domestic relay VPS; keep X25519 + ChaCha20-Poly1305 end-to-end to the outside Exit Server.
 - On Rooted Android, always exclude KDN's own UID (`--uid-owner`) in `iptables` mangle chains and insert `ip rule pref 8900/9000` ahead of Android `netd` rules to prevent routing loops.
 - Keep DNS tunnel QNAMEs under 101 wire bytes when traversing strict ISP recursive resolvers, and enable `--tcp-fallback` (Soar RFC 1035 TCP/53) whenever UDP/53 drops exceed 50%.
+
+
+### Live Telemetry v3 Alert-to-Carrier Correlation & Incident Diff (v2.64.0)
+- MCP tool #83: `kdn_telemetry_diff` (CLI #87: `kdn telemetry-diff`, FastAPI `POST /api/v2/eval/telemetry-diff`, `/supervised` Section 12)
+- Diffs pre-outage baseline vs. post-outage incident Prometheus 0.0.4 `/metrics` scrapes or incident timelines, flags per-carrier RTT regressions, and correlates `BlackoutAlertEngine` alerts to recommended carrier mitigations across Windows, Linux, and Rooted Android (`su`).

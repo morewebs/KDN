@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.54.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.55.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.54.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.55.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -271,7 +271,9 @@
       <textarea id="isp-json-input" placeholder='Paste JSON array of kdn_isp_report_*.json bundles here, or click "Load 3-ISP Loopback Demo"...'></textarea>
       <div class="controls">
         <button id="btn-compare-isp" onclick="comparePastedIspReports()">Verify &amp; Compare Pasted Live Reports</button>
+        <button id="btn-field-selftest" class="secondary" onclick="runFieldStudySelftest()">Run Field-Study Loopback Self-Test</button>
         <button id="btn-demo-isp" class="secondary" onclick="loadSampleIspDemo()">Load 3-ISP Loopback Demo</button>
+        <button id="btn-export-zip" class="secondary" onclick="exportSanitizedStudyZip()">Export Sanitized ZIP Bundle</button>
         <button class="secondary" onclick="copyIspLatex()">Copy Multi-ISP LaTeX Table</button>
       </div>
       <table>
@@ -520,6 +522,55 @@
       } catch (err) {
         document.getElementById("isp-latex").textContent = `JSON parse error: ${err}`;
       }
+    }
+
+    async function runFieldStudySelftest() {
+      const btn = document.getElementById("btn-field-selftest");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/v2/eval/field-study-run", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ mode: "selftest", target_os: document.getElementById("target-os").value })
+        });
+        const data = await res.json();
+        if (data.comparison) { renderIspComparison(data.comparison); }
+        document.getElementById("drill-output").textContent = JSON.stringify(
+          { mode: data.mode, passed: data.passed, evidence_type: data.evidence_type, sha256_verified: data.sha256_verified, pii_audit: data.pii_audit },
+          null,
+          2
+        );
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function exportSanitizedStudyZip() {
+      const raw = document.getElementById("isp-json-input").value.trim();
+      let payload = { mode: "sample_demo", format: "zip" };
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          payload = { reports: Array.isArray(parsed) ? parsed : [parsed], require_live_evidence: true, format: "zip" };
+        } catch (err) {
+          document.getElementById("isp-latex").textContent = `JSON parse error: ${err}`;
+          return;
+        }
+      }
+      const res = await fetch("/api/v2/eval/export-study-bundle", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kdn_multi_isp_study_bundle.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     }
 
     function copyIspLatex() {

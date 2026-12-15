@@ -7,6 +7,7 @@ from .v251_cmds import register_v251_commands
 from .v252_cmds import register_v252_commands
 from .v253_cmds import register_v253_commands
 from .v254_cmds import register_v254_commands
+from .v255_cmds import register_v255_commands
 
 register_shadowtls_vaydns_commands(cli)
 register_ecosystem_v246_commands(cli)
@@ -16,6 +17,7 @@ register_v251_commands(cli)
 register_v252_commands(cli)
 register_v253_commands(cli)
 register_v254_commands(cli)
+register_v255_commands(cli)
 
 __all__ = [
     "cli",
@@ -27,4 +29,5 @@ __all__ = [
     "register_v252_commands",
     "register_v253_commands",
     "register_v254_commands",
+    "register_v255_commands",
 ]

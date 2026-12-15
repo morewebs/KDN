@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.68.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.69.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.68.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.69.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -570,6 +570,30 @@
         <tbody id="dt-tbody"><tr><td colspan="4">Click button to audit FakeIP pool, Iran sinkhole shield, and 6 blackout leak vectors.</td></tr></tbody>
       </table>
       <pre id="dt-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-split-ruleset-audit">
+      <h2>
+        <span>18. Offline Per-App Split-Tunnel &amp; GeoIP/GeoSite Rule-Set Parity Auditor (v2.69.0)</span>
+        <span class="pill pill-ok">5-Target Parity · 6-Flow Matrix · OOB SMS Delta · /api/v2/eval/split-ruleset-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit compiled per-app split-tunnel policies (Windows NRPT, Linux <code>nftables</code>, Rooted Android <code>su</code>/<code>applist.conf</code>, sing-box v3, Xray-core), 6 canonical domestic/tunnel/sinkhole flows, and HMAC-SHA256 OOB SMS delta integrity offline.</p>
+      <div class="controls">
+        <label>Scenario:
+          <select id="sr-scenario">
+            <option value="iran-nin-banking-direct">iran-nin-banking-direct</option>
+            <option value="android-root-per-uid-tproxy">android-root-per-uid-tproxy</option>
+            <option value="linux-cgroupv2-split">linux-cgroupv2-split</option>
+            <option value="windows-process-strict-tunnel">windows-process-strict-tunnel</option>
+          </select>
+        </label>
+        <label>Profile: <input id="sr-profile" type="text" value="iran-nin-full" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:130px;" /></label>
+        <button onclick="runSplitRulesetAudit()">Run Split-Tunnel &amp; Rule-Set Parity Audit</button>
+      </div>
+      <table>
+        <thead><tr><th>Flow</th><th>Expected</th><th>Actual</th><th>Status</th><th>Matched Rule</th></tr></thead>
+        <tbody id="sr-tbody"><tr><td colspan="5">Click button to audit 5-target split-tunnel parity, 6-flow verdicts, and OOB SMS delta integrity.</td></tr></tbody>
+      </table>
+      <pre id="sr-output">Idle</pre>
     </section>
   </main>
 
@@ -1305,6 +1329,29 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runSplitRulesetAudit() {
+      const payload = {
+        target_os: document.getElementById("target-os").value,
+        scenario: document.getElementById("sr-scenario").value || "iran-nin-banking-direct",
+        profile: document.getElementById("sr-profile").value || "iran-nin-full"
+      };
+      const res = await fetch("/api/v2/eval/split-ruleset-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const fm = data.flow_matrix_audit || {};
+      const tbody = document.getElementById("sr-tbody");
+      tbody.innerHTML = "";
+      for (const f of (fm.flows || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${f.title}</strong></td><td><code>${f.expected_action}</code></td><td><code>${f.actual_action}</code></td><td>${f.passed ? "PASS" : "FAIL"}</td><td><code>${f.matched_rule || "-"}</code></td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("sr-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

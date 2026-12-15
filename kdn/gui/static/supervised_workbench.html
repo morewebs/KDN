@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.59.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.60.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.59.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.60.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -353,7 +353,7 @@
     </section>
   
     <section class="card span-12" id="host-study-service-section" style="margin-top:18px;">
-      <h2>8. Windows Task Scheduler &amp; Linux systemd Field-Study Collector Builder (v2.59.0)</h2>
+      <h2>8. Windows Task Scheduler &amp; Linux systemd Field-Study Collector Builder (v2.60.0)</h2>
       <p style="color:#94a3b8;font-size:13px;">Package an unattended, zero-PII multi-day ISP snapshot collector for Linux (<code>systemd</code> service + timer with jitter) or Windows (Task Scheduler 1.2 XML + PowerShell scripts) with rolling retention and SHA-256 <code>MANIFEST.json</code> verification.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0;">
         <label style="font-size:12px;color:#cbd5e1;">Host OS
@@ -380,6 +380,32 @@
         <button onclick="downloadHostStudyZip()" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:6px;cursor:pointer;">Download Collector .zip</button>
       </div>
       <pre id="host-study-output" style="background:#020617;color:#a5f3fc;padding:12px;border-radius:8px;overflow:auto;max-height:240px;font-size:12px;">Click "Build &amp; Verify Collector ZIP" to generate a zero-PII Linux systemd or Windows Task Scheduler bundle.</pre>
+    </section>
+
+
+    <section class="card span-12" id="study-fleet-merger-section" style="margin-top:18px;">
+      <h2>
+        <span>9. Cross-Platform Study Fleet Merger &amp; Fault-vs-Censorship Correlator (v2.60.0)</span>
+        <span class="pill pill-ok">FLEET_MANIFEST.json · /api/v2/eval/merge-study-fleet</span>
+      </h2>
+      <p class="subtitle">
+        Merge SHA-256-verified study <code>.zip</code> bundles from Windows, Linux, and Rooted Android hosts simultaneously, correlate concurrent ISP time windows to separate <code>ISP_WIDE_CONFIRMED</code> censorship from <code>LOCAL_HOST_ANOMALY_SUSPECTED</code> glitches, and download a unified <code>kdn paper-build</code>-ready fleet archive.
+      </p>
+      <div class="controls">
+        <input id="fleet-zip-files" type="file" accept=".zip" multiple />
+        <label>Window (min): <input id="fleet-window-min" type="number" value="60" min="5" max="1440" /></label>
+        <label>Anomaly Spread (%): <input id="fleet-spread-pct" type="number" value="35" min="10" max="90" /></label>
+        <button onclick="runStudyFleetMerge(false)">Merge Selected Live Fleet ZIPs</button>
+        <button class="secondary" onclick="runStudyFleetMerge(true)">Run 3-OS Loopback Demo Fleet Merge</button>
+        <button class="secondary" onclick="downloadFleetMergedZip()">Download Unified Fleet .zip</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ISP</th><th>UTC Window</th><th>Host OSes</th><th>TLS Spread</th><th>Verdict</th><th>Rationale</th></tr>
+        </thead>
+        <tbody id="fleet-windows-tbody"><tr><td colspan="6">Run fleet merge to correlate multi-host windows...</td></tr></tbody>
+      </table>
+      <pre id="fleet-merge-output">Click "Run 3-OS Loopback Demo Fleet Merge" or select multiple host .zip bundles to correlate.</pre>
     </section>
 
   </main>
@@ -862,6 +888,69 @@
       const a = document.createElement("a");
       a.href = url;
       a.download = lastHostStudyFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+
+    let lastFleetZipB64 = "";
+
+    async function runStudyFleetMerge(useDemo) {
+      const payload = {
+        mode: useDemo ? "sample_demo" : "merge",
+        window_minutes: Number(document.getElementById("fleet-window-min").value || 60),
+        anomaly_spread_pct: Number(document.getElementById("fleet-spread-pct").value || 35),
+        target_os: document.getElementById("target-os").value,
+        include_zip_base64: true
+      };
+      if (!useDemo) {
+        const input = document.getElementById("fleet-zip-files");
+        if (!input.files || !input.files.length) { return runStudyFleetMerge(true); }
+        const bundles = [];
+        for (const file of input.files) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+          bundles.push({ filename: file.name, zip_base64: btoa(bin) });
+        }
+        payload.bundles = bundles;
+        payload.require_live_evidence = true;
+      }
+      const res = await fetch("/api/v2/eval/merge-study-fleet", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      lastFleetZipB64 = data.merged_zip_base64 || "";
+      const tbody = document.getElementById("fleet-windows-tbody");
+      tbody.innerHTML = "";
+      const wins = (data.correlation && data.correlation.windows) || [];
+      for (const w of wins) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${w.isp_label}</strong></td><td><code>${w.time_bucket_utc}</code></td><td><code>${(w.distinct_oses || []).join(", ")}</code></td><td>${w.tls_spread_pct}%</td><td><code>${w.verdict}</code></td><td>${w.rationale}</td>`;
+        tbody.appendChild(tr);
+      }
+      if (!wins.length) {
+        tbody.innerHTML = `<tr><td colspan="6">No verified windows (${data.error || "check provenance"}).</td></tr>`;
+      }
+      const summary = Object.assign({}, data);
+      delete summary.merged_zip_base64;
+      document.getElementById("fleet-merge-output").textContent = JSON.stringify(summary, null, 2);
+    }
+
+    function downloadFleetMergedZip() {
+      if (!lastFleetZipB64) { return; }
+      const raw = atob(lastFleetZipB64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) { arr[i] = raw.charCodeAt(i); }
+      const blob = new Blob([arr], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kdn_fleet_merged_study.zip";
       document.body.appendChild(a);
       a.click();
       a.remove();

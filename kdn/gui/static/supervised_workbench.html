@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.53.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.54.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -107,7 +107,7 @@
       color: var(--text);
     }
     button:disabled { opacity: 0.55; cursor: wait; }
-    select, input[type="number"] {
+    select, input[type="number"], textarea {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -115,6 +115,7 @@
       padding: 7px 10px;
       font-size: 13px;
     }
+    textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 90px; }
     label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
     .kpi-row {
       display: grid;
@@ -163,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.53.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.54.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -179,7 +180,7 @@
         <span id="runtime-status-pill" class="pill pill-warn">Loading...</span>
       </h2>
       <p class="subtitle">
-        Verify WAL-mode SQLite outcome persistence, dual-protocol SOCKS5 + HTTP CONNECT failover, upstream SOCKS5 core-crash recovery, and Windows / Linux / Rooted Android (<code>su</code>) deployment plans.
+        Verify WAL-mode SQLite outcome persistence, dual-protocol SOCKS5 + HTTP CONNECT failover, upstream SOCKS5 core-crash recovery, background bandit auto-scheduling, and Windows / Linux / Rooted Android (<code>su</code>) deployment plans.
       </p>
       <div class="controls">
         <label>Target OS:
@@ -190,6 +191,7 @@
           </select>
         </label>
         <button id="btn-launch-test" onclick="runLauncherSelftest()">Run Supervised Launcher Self-Test</button>
+        <button id="btn-bg-bandit" class="secondary" onclick="runBgBanditSelftest()">Run Background Bandit Auto-Reorder Drill</button>
         <button id="btn-bridge-test" class="secondary" onclick="runCoreBridgeTest()">Run Core-Crash Failover Drill</button>
         <button id="btn-interop" class="secondary" onclick="runInteropCheck()">Re-Check Real Binaries</button>
       </div>
@@ -214,7 +216,7 @@
     <section class="card span-6">
       <h2>Last Live Drill &amp; Field-Study Summary</h2>
       <p class="subtitle">Zero-PII SHA-256 checksummed summary compatible with <code>paper/field_eval/aggregate_reports.py</code>.</p>
-      <pre id="drill-output">Click "Run Supervised Launcher Self-Test" or "Run Core-Crash Failover Drill" to verify live loopback failover.</pre>
+      <pre id="drill-output">Click "Run Supervised Launcher Self-Test", "Run Background Bandit Auto-Reorder Drill", or "Run Core-Crash Failover Drill" to verify live loopback failover.</pre>
     </section>
 
     <section class="card span-12">
@@ -257,10 +259,34 @@
       </div>
       <pre id="bandit-sse-log">SSE stream idle. Click "Run Live Drift-Shock Reorder Drill" or "Connect Live Bandit SSE".</pre>
     </section>
+
+    <section class="card span-12">
+      <h2>
+        <span>4. Offline Multi-ISP Field Report Comparator &amp; Paper Table Generator</span>
+        <span class="pill pill-ok">SHA-256 Verified · /api/v2/eval/compare-isp-reports</span>
+      </h2>
+      <p class="subtitle">
+        Paste a JSON array of sanitized <code>kdn_isp_report_*.json</code> bundles from real Iranian ISPs (strictly enforcing <code>evidence_type == "live_isp_measurement"</code>), or load the clearly labeled <code>loopback_demo</code> bundle to preview cross-ISP metrics and LaTeX paper tables offline.
+      </p>
+      <textarea id="isp-json-input" placeholder='Paste JSON array of kdn_isp_report_*.json bundles here, or click "Load 3-ISP Loopback Demo"...'></textarea>
+      <div class="controls">
+        <button id="btn-compare-isp" onclick="comparePastedIspReports()">Verify &amp; Compare Pasted Live Reports</button>
+        <button id="btn-demo-isp" class="secondary" onclick="loadSampleIspDemo()">Load 3-ISP Loopback Demo</button>
+        <button class="secondary" onclick="copyIspLatex()">Copy Multi-ISP LaTeX Table</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ISP</th><th>Evidence</th><th>UDP/53 OK (Sink)</th><th>TLS OK</th><th>RST / BH</th><th>Split Rescue</th><th>QUIC OK</th><th>Regime</th></tr>
+        </thead>
+        <tbody id="isp-tbody"><tr><td colspan="8">No reports loaded yet.</td></tr></tbody>
+      </table>
+      <pre id="isp-latex">Multi-ISP LaTeX table will appear here...</pre>
+    </section>
   </main>
 
   <script>
     let lastLatex = "";
+    let lastIspLatex = "";
 
     function pillFor(verdict) {
       if (verdict === "independent_interop_verified" || verdict === "loopback_constrained_ready") {
@@ -317,6 +343,25 @@
         document.getElementById("kpi-sha").textContent = (data.socks5_sha256_ok && data.http_connect_sha256_ok) ? "PASS" : "FAIL";
         document.getElementById("kpi-sha").className = "v " + ((data.socks5_sha256_ok && data.http_connect_sha256_ok) ? "ok" : "bad");
         document.getElementById("drill-output").textContent = JSON.stringify(data.field_eval_summary || data, null, 2);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runBgBanditSelftest() {
+      const btn = document.getElementById("btn-bg-bandit");
+      btn.disabled = true;
+      try {
+        const targetOs = document.getElementById("target-os").value;
+        const res = await fetch("/api/v2/runtime/supervised-bandit-selftest", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ target_os: targetOs, algorithm: "discounted_ucb", bandit_interval_sec: 0.05 })
+        });
+        const data = await res.json();
+        document.getElementById("kpi-sha").textContent = data.passed ? "PASS" : "FAIL";
+        document.getElementById("kpi-sha").className = "v " + (data.passed ? "ok" : "bad");
+        document.getElementById("drill-output").textContent = JSON.stringify(data, null, 2);
       } finally {
         btn.disabled = false;
       }
@@ -399,7 +444,6 @@
       }
     }
 
-
     let banditSse = null;
     async function runBanditSchedulerDrill() {
       const btn = document.getElementById("btn-sched-test");
@@ -436,6 +480,52 @@
       banditSse.addEventListener("priority_reordered", e => push("REORDERED", e.data));
       banditSse.addEventListener("heartbeat", e => push("HEARTBEAT", e.data));
       banditSse.onerror = () => { if (banditSse) { banditSse.close(); banditSse = null; } btn.textContent = "Connect Live Bandit SSE"; };
+    }
+
+    function renderIspComparison(data) {
+      const tbody = document.getElementById("isp-tbody");
+      tbody.innerHTML = "";
+      for (const r of data.rows || []) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${r.isp_label}</strong></td><td><code>${r.evidence_type}</code></td><td>${r.dns_udp_ok}/${r.dns_udp_total} (${r.dns_sinkhole_hits})</td><td>${r.tls_normal_ok}/${r.tls_normal_total}</td><td>${r.tls_rst_hits}/${r.tls_blackhole_hits}</td><td>${r.sni_split_rescues}</td><td>${r.quic_ok}/${r.quic_total}</td><td><code>${r.inferred_regime}</code></td>`;
+        tbody.appendChild(tr);
+      }
+      if (!(data.rows || []).length) {
+        tbody.innerHTML = `<tr><td colspan="8">0 verified reports (${data.rejected_count || 0} rejected).</td></tr>`;
+      }
+      lastIspLatex = data.latex_table || "";
+      document.getElementById("isp-latex").textContent = lastIspLatex;
+    }
+
+    async function loadSampleIspDemo() {
+      const res = await fetch("/api/v2/eval/compare-isp-reports", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ mode: "sample_demo", target_os: document.getElementById("target-os").value })
+      });
+      renderIspComparison(await res.json());
+    }
+
+    async function comparePastedIspReports() {
+      const raw = document.getElementById("isp-json-input").value.trim();
+      if (!raw) { return loadSampleIspDemo(); }
+      try {
+        const reports = JSON.parse(raw);
+        const res = await fetch("/api/v2/eval/compare-isp-reports", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ reports: Array.isArray(reports) ? reports : [reports], require_live_evidence: true })
+        });
+        renderIspComparison(await res.json());
+      } catch (err) {
+        document.getElementById("isp-latex").textContent = `JSON parse error: ${err}`;
+      }
+    }
+
+    function copyIspLatex() {
+      if (lastIspLatex && navigator.clipboard) {
+        navigator.clipboard.writeText(lastIspLatex);
+      }
     }
 
     refreshAll();

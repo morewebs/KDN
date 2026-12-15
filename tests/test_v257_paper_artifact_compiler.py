@@ -40,7 +40,7 @@ def _make_live_isp_study_zip() -> bytes:
 
 
 def test_v257_compile_demo_and_verify_provenance_zip(tmp_path: Path) -> None:
-    assert __version__ == "2.57.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 57, 0)
     out_dir = tmp_path / "paper_out"
     out_zip = tmp_path / "kdn_paper_artifacts.zip"
 

@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 91-command CLI and 87-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 92-command CLI and 88-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.67.0)
+# Project KDN Blackout Networking Skill (v2.68.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Offline `FakeIP` / Stub DNS & Multi-Vector TUN Leak-Matrix Auditor** (`kdn_dns_tun_audit` / `kdn dns-tun-audit` / `POST /api/v2/eval/dns-tun-audit`): audits RFC 2544/ULA `FakeIPPool` allocation, Split-Horizon NIN routing, Iran `10.10.34.34-36` DNS sinkhole interception, and all 6 blackout TUN leak vectors (UDP/53, DoT/853, IPv6 RDNSS, QUIC/443, WebRTC STUN, hotspot) offline across Windows, Linux, and Rooted Android (`su`).
 - Running **Rooted Android Magisk/KernelSU Module Integrity & `netd`/TPROXY Policy Auditor** (`kdn_android_module_audit` / `kdn android-module-audit` / `POST /api/v2/eval/android-module-audit`): packages and audits flashable Magisk/KernelSU `.zip` modules offline for ZIP CRC/Unix LF/shebang integrity, `netd` `pref <= 9000` 32-bit fwmark preemption, per-UID TPROXY loop exclusion, TTL normalization, hotspot gateway REDIRECT, and Iran `10.10.34.34-36` sinkhole hygiene.
 - Running **Offline Multi-Core Sidecar Config Validator & Cross-Core Parity Auditor** (`kdn_sidecar_audit` / `kdn sidecar-audit` / `POST /api/v2/eval/sidecar-audit`): validates synthesized Xray-core (`REALITY` + `XHTTP` client/server), sing-box (`VLESS` + `REALITY` + `uTLS`), and AmneziaWG 2.0/3.1 (`awg0.conf`) profiles offline for structural schema correctness, Iran `10.10.34.34-36` DNS sinkhole hygiene, anti-fingerprint invariants (`S1`–`S4`, disjoint `H1`–`H4`, CPS `I1`, 43-char REALITY keys, empty XHTTP flow, custom `xPaddingBytes`), and cross-core endpoint/SNI parity.
 - Running **Offline Local AI Agent Triage & MCP Tool-Call Benchmark Harness** (`kdn_agent_bench` / `kdn agent-bench` / `POST /api/v2/eval/agent-bench`): audits all 85 registered MCP tool schemas for OpenAI/vLLM and Ollama export parity and executes deterministic multi-regime blackout triage scenarios with latency and fail-closed unknown-tool safety checks.

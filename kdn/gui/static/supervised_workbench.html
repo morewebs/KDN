@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.71.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.72.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.71.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.72.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -646,6 +646,45 @@
         <button onclick="runSessionMigrationAudit()">Run QUICstep / Stork Migration Audit</button>
       </div>
       <pre id="sm-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-chaos-sla-audit">
+      <h2>
+        <span>21. Offline Censorship Chaos &amp; Multi-Fault Resilience SLA Auditor (v2.72.0)</span>
+        <span class="pill pill-ok" id="cs-badge">Chaos MTTR · Fault-Injection Gate · Triage HMAC · Autonomy Guardrails · /api/v2/eval/chaos-sla-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit Censorship Chaos Harness MTTR/SLA &amp; fail-closed fault-injection gates, alert-storm root-cause triage correlation, HMAC-SHA256 playbook tamper rejection, graduated autonomy guardrails (<code>dry_run</code>/<code>supervised</code>), and Windows/Linux/Rooted Android rollback parity offline.</p>
+      <div class="controls">
+        <label>Chaos Suite:
+          <select id="cs-suite">
+            <option value="iran-2026-stealth-blackout">iran-2026-stealth-blackout</option>
+            <option value="total-dpi-protocol-sabotage">total-dpi-protocol-sabotage</option>
+            <option value="mobile-android-root-blackout">mobile-android-root-blackout</option>
+            <option value="asymmetric-cdn-and-tls-in-tls-dpi">asymmetric-cdn-and-tls-in-tls-dpi</option>
+            <option value="active-probe-and-tls-downgrade-shadowtls">active-probe-and-tls-downgrade-shadowtls</option>
+            <option value="dns-only-rr-block-and-udp53-blackout">dns-only-rr-block-and-udp53-blackout</option>
+          </select>
+        </label>
+        <label>Triage Preset:
+          <select id="cs-preset">
+            <option value="iran-nin-2026-escalation">iran-nin-2026-escalation</option>
+            <option value="cellular-udp-throttle-storm">cellular-udp-throttle-storm</option>
+            <option value="multi-vector-dpi-middlebox">multi-vector-dpi-middlebox</option>
+            <option value="asymmetric-cdn-upload-throttle-and-tls-dpi">asymmetric-cdn-upload-throttle-and-tls-dpi</option>
+            <option value="active-probe-tls-downgrade-mitm">active-probe-tls-downgrade-mitm</option>
+            <option value="dns-only-rr-block-and-udp53-blackout">dns-only-rr-block-and-udp53-blackout</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="cs-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <label>SLA Floor: <input id="cs-sla" type="number" step="5" min="10" max="100" value="90" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:75px;" /></label>
+        <button onclick="runChaosSlaAudit()">Run Chaos &amp; Triage SLA Audit</button>
+      </div>
+      <pre id="cs-output">Idle</pre>
     </section>
   </main>
 
@@ -1381,6 +1420,28 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runChaosSlaAudit() {
+      const payload = {
+        suite: document.getElementById("cs-suite").value || "iran-2026-stealth-blackout",
+        triage_preset: document.getElementById("cs-preset").value || "iran-nin-2026-escalation",
+        target_os: document.getElementById("cs-os").value || "linux",
+        sla_min_score: Number(document.getElementById("cs-sla").value || 90)
+      };
+      const out = document.getElementById("cs-output");
+      out.textContent = "Running Censorship Chaos SLA & Triage Playbook security audit...";
+      try {
+        const res = await fetch("/api/v2/eval/chaos-sla-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runSessionMigrationAudit() {

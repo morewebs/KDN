@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.61.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.62.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.61.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.62.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -421,6 +421,31 @@
         <tbody id="dns-prof-tbody"><tr><td colspan="6">Click button to profile Chinvat / VayDNS resolver pool.</td></tr></tbody>
       </table>
       <pre id="dns-prof-output" style="margin-top:8px">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-udp-fp-audit">
+      <h2>
+        <span>11. AmneziaWG 2.0/3.1 &amp; QUIC/MASQUE UDP Fingerprint Auditor (v2.62.0)</span>
+        <span class="pill pill-ok">Wire Entropy &amp; Mod-16 · /api/v2/eval/udp-fingerprint-audit</span>
+      </h2>
+      <p class="subtitle">Audit wire-level AmneziaWG 2.0/3.1 and QUIC v1/v2 MASQUE datagrams for Shannon byte entropy, WireGuard mod-16 length leaks, static headers, RFC 9000 1200B Initial compliance, and DCID rotation.</p>
+      <div class="controls">
+        <label>CPS Preset:
+          <select id="udp-audit-cps">
+            <option value="quic_initial">quic_initial</option>
+            <option value="dns_reply">dns_reply</option>
+            <option value="sip_invite">sip_invite</option>
+            <option value="stun_binding">stun_binding</option>
+            <option value="dtls_hello">dtls_hello</option>
+          </select>
+        </label>
+        <button onclick="runUdpFingerprintAudit()">Run 5-Profile UDP Fingerprint Audit</button>
+      </div>
+      <table>
+        <thead><tr><th>Profile</th><th>Score</th><th>Grade</th><th>Entropy (b/B)</th><th>Findings</th></tr></thead>
+        <tbody id="udp-audit-tbody"><tr><td colspan="5">Click button to run AmneziaWG &amp; QUIC/MASQUE wire audit.</td></tr></tbody>
+      </table>
+      <pre id="udp-audit-output">Idle</pre>
     </section>
   </main>
 
@@ -993,6 +1018,29 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dns-prof-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+
+    async function runUdpFingerprintAudit() {
+      const payload = {
+        cps_preset: document.getElementById("udp-audit-cps").value,
+        target_os: document.getElementById("target-os").value,
+        num_data_packets: 24
+      };
+      const res = await fetch("/api/v2/eval/udp-fingerprint-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("udp-audit-tbody");
+      tbody.innerHTML = "";
+      for (const p of (data.ranked_profiles || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${p.profile_name}</strong></td><td>${p.stealth_score}</td><td><code>${p.grade}</code></td><td>${p.first_flight_entropy_bits}</td><td>${(p.findings || []).join("; ")}</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("udp-audit-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

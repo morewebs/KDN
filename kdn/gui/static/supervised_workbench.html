@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.74.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.75.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.74.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.75.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -745,6 +745,52 @@
         <button onclick="runNextgenCarrierAudit()">Run Next-Gen Carrier Suite Audit</button>
       </div>
       <pre id="ngc-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-dpi-recon-audit">
+      <h2>
+        <span>24. Offline Active DPI Recon, blockcheck Desync &amp; Multi-CDN Edge Hygiene Auditor (v2.75.0)</span>
+        <span class="pill pill-ok" id="dr-badge">DPI Classifier · blockcheck Desync · Multi-CDN Hygiene · OONI ASN · /api/v2/eval/dpi-recon-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit PCAP-free DPI signature fingerprinting, <code>blockcheck</code> minimal desync winner ranking, stall-resistant Multi-CDN edge filtering &amp; exports, OONI per-ASN drift &amp; Iran <code>10.10.34.34-36</code> sinkhole correlation, and Windows/Linux/Rooted Android rule parity offline.</p>
+      <div class="controls">
+        <label>Target OS:
+          <select id="dr-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <label>DPI Scenario:
+          <select id="dr-dpi">
+            <option value="mci-rst-injection">mci-rst-injection</option>
+            <option value="irancell-tls-frag-block">irancell-tls-frag-block</option>
+            <option value="filternet-graylist-throttle">filternet-graylist-throttle</option>
+            <option value="tci-dns-http-sinkhole">tci-dns-http-sinkhole</option>
+            <option value="nin-protocol-whitelist">nin-protocol-whitelist</option>
+          </select>
+        </label>
+        <label>blockcheck:
+          <select id="dr-bc">
+            <option value="stateful-reassembly-dpi">stateful-reassembly-dpi</option>
+            <option value="stateless-sni-dpi">stateless-sni-dpi</option>
+            <option value="mci-rst-hop-sensitive">mci-rst-hop-sensitive</option>
+            <option value="http-host-blockpage">http-host-blockpage</option>
+            <option value="quic-initial-dpi">quic-initial-dpi</option>
+          </select>
+        </label>
+        <label>CDN Scenario:
+          <select id="dr-cdn">
+            <option value="iran-nov2026-cf-throttle">iran-nov2026-cf-throttle</option>
+            <option value="mixed-cloudflare-clean">mixed-cloudflare-clean</option>
+            <option value="asiatech-cf-timeout">asiatech-cf-timeout</option>
+            <option value="multi-cdn-healthy">multi-cdn-healthy</option>
+            <option value="total-cdn-blackout">total-cdn-blackout</option>
+          </select>
+        </label>
+        <button onclick="runDpiReconAudit()">Run Active DPI Recon &amp; CDN Audit</button>
+      </div>
+      <pre id="dr-output">Idle</pre>
     </section>
   </main>
 
@@ -1480,6 +1526,28 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runDpiReconAudit() {
+      const payload = {
+        target_os: document.getElementById("dr-os").value || "linux",
+        dpi_scenario: document.getElementById("dr-dpi").value || "mci-rst-injection",
+        blockcheck_scenario: document.getElementById("dr-bc").value || "stateful-reassembly-dpi",
+        cdn_scenario: document.getElementById("dr-cdn").value || "iran-nov2026-cf-throttle"
+      };
+      const out = document.getElementById("dr-output");
+      out.textContent = "Running Offline Active DPI Recon, blockcheck Desync & Multi-CDN Edge Hygiene audit...";
+      try {
+        const res = await fetch("/api/v2/eval/dpi-recon-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runNextgenCarrierAudit() {

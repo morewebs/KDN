@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.69.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.70.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.69.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.70.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -594,6 +594,31 @@
         <tbody id="sr-tbody"><tr><td colspan="5">Click button to audit 5-target split-tunnel parity, 6-flow verdicts, and OOB SMS delta integrity.</td></tr></tbody>
       </table>
       <pre id="sr-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-oob-bootstrap-audit">
+      <h2>
+        <span>19. Offline OOB Bootstrap &amp; Air-Gapped Rendezvous Integrity Auditor (v2.70.0)</span>
+        <span class="pill pill-ok" id="oob-badge">Fountain QR · Acoustic FSK · LAN X25519+SAS · OOB HMAC · /api/v2/eval/oob-bootstrap-audit</span>
+      </h2>
+      <p class="subtitle">Audit Fountain QR droplet drop-resilience &amp; tamper rejection, Acoustic FSK WAV CRC-8 round-trip, LAN UDP X25519 + SAS rendezvous, subscription-sync sinkhole/SSRF sanitization, and 3-OS (Windows/Linux/Rooted Android) OOB plans offline.</p>
+      <div class="controls">
+        <label>Target OS:
+          <select id="oob-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <label>Acoustic Band:
+          <select id="oob-acoustic">
+            <option value="audible">audible</option>
+            <option value="ultrasound">ultrasound</option>
+          </select>
+        </label>
+        <label>QR Drop Rate: <input id="oob-drop" type="number" step="0.05" min="0" max="0.5" value="0.25" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:85px;" /></label>
+        <button onclick="runOobBootstrapAudit()">Run OOB Bootstrap Integrity Audit</button>
+      </div>
+      <pre id="oob-output">Idle</pre>
     </section>
   </main>
 
@@ -1329,6 +1354,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runOobBootstrapAudit() {
+      const payload = {
+        target_os: document.getElementById("oob-os").value || "linux",
+        acoustic_profile: document.getElementById("oob-acoustic").value || "audible",
+        qr_drop_rate: parseFloat(document.getElementById("oob-drop").value || "0.25")
+      };
+      const out = document.getElementById("oob-output");
+      out.textContent = "Running OOB bootstrap & air-gapped rendezvous audit...";
+      try {
+        const res = await fetch("/api/v2/eval/oob-bootstrap-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runSplitRulesetAudit() {

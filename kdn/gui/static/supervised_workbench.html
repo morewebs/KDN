@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.63.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.64.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.63.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.64.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -425,7 +425,7 @@
 
     <section class="card span-12" id="sec-udp-fp-audit">
       <h2>
-        <span>11. AmneziaWG 2.0/3.1 &amp; QUIC/MASQUE UDP Fingerprint Auditor (v2.62.0)</span>
+        <span>11. AmneziaWG 2.0/3.1 &amp; QUIC/MASQUE UDP Fingerprint Auditor (v2.63.0)</span>
         <span class="pill pill-ok">Wire Entropy &amp; Mod-16 · /api/v2/eval/udp-fingerprint-audit</span>
       </h2>
       <p class="subtitle">Audit wire-level AmneziaWG 2.0/3.1 and QUIC v1/v2 MASQUE datagrams for Shannon byte entropy, WireGuard mod-16 length leaks, static headers, RFC 9000 1200B Initial compliance, and DCID rotation.</p>
@@ -469,6 +469,24 @@
         <tbody id="tdiff-tbody"><tr><td colspan="5">Click button to diff baseline vs. incident Prometheus metrics.</td></tr></tbody>
       </table>
       <pre id="tdiff-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-windivert-audit">
+      <h2>
+        <span>13. Windows WinDivert Desync Profile &amp; Packet-Split Integrity Auditor (v2.64.0)</span>
+        <span class="pill pill-ok">IPv4/TCP Checksums &amp; Mid-SNI · /api/v2/eval/windivert-audit</span>
+      </h2>
+      <p class="subtitle">Audit all 4 Windows WinDivert desync modes (<code>wrong-seq</code>, <code>low-ttl</code>, <code>hybrid</code>, <code>sni-split</code>) for filter expression safety, IPv4/TCP checksum validity, TCP sequence contiguity, mid-SNI fragmentation, and cross-OS parity.</p>
+      <div class="controls">
+        <label>Target SNI: <input id="wd-target-sni" type="text" value="api.github.com" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;" /></label>
+        <label>Fake TTL: <input id="wd-fake-ttl" type="number" value="3" min="1" max="16" /></label>
+        <button onclick="runWinDivertAudit()">Run 4-Mode WinDivert Integrity Audit</button>
+      </div>
+      <table>
+        <thead><tr><th>Mode</th><th>Score</th><th>Grade</th><th>Filter Valid</th><th>Intercepted / Whitelisted</th><th>Findings</th></tr></thead>
+        <tbody id="wd-audit-tbody"><tr><td colspan="6">Click button to audit Windows WinDivert desync profiles.</td></tr></tbody>
+      </table>
+      <pre id="wd-audit-output">Idle</pre>
     </section>
   </main>
 
@@ -1088,6 +1106,29 @@
         tbody.appendChild(tr);
       }
       document.getElementById("tdiff-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+
+    async function runWinDivertAudit() {
+      const payload = {
+        target_sni: document.getElementById("wd-target-sni").value || "api.github.com",
+        fake_ttl: Number(document.getElementById("wd-fake-ttl").value || 3),
+        target_os: document.getElementById("target-os").value
+      };
+      const res = await fetch("/api/v2/eval/windivert-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("wd-audit-tbody");
+      tbody.innerHTML = "";
+      for (const m of (data.ranked_modes || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${m.mode}</strong></td><td>${m.score}</td><td><code>${m.grade}</code></td><td>${m.filter_valid ? "PASS" : "FAIL"}</td><td>${m.tls_hellos_intercepted} / ${m.sni_bypassed_whitelist}</td><td>${(m.findings || []).join("; ")}</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("wd-audit-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

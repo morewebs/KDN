@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.70.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.71.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.70.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.71.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -619,6 +619,33 @@
         <button onclick="runOobBootstrapAudit()">Run OOB Bootstrap Integrity Audit</button>
       </div>
       <pre id="oob-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-session-migration-audit">
+      <h2>
+        <span>20. Offline QUICstep / Stork Connection Migration &amp; Stall Resumption Auditor (v2.71.0)</span>
+        <span class="pill pill-ok" id="sm-badge">QUIC Wire · PATH_CHALLENGE · IRGFW Stall · HMAC Ticket · /api/v2/eval/session-migration-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit QUIC v2 Long-Header vs. 1-RTT Short-Header classification, HMAC-SHA256 resumption ticket tamper/expiry rejection, live loopback PATH_CHALLENGE DCID rotation &amp; IRGFW 10-packet stall recovery, and sing-box/Xray/Windows/Linux/Rooted Android hook parity offline.</p>
+      <div class="controls">
+        <label>Profile:
+          <select id="sm-profile">
+            <option value="stork-post-headers">stork-post-headers</option>
+            <option value="quicstep-post-handshake">quicstep-post-handshake</option>
+            <option value="iran-graylist-resumption">iran-graylist-resumption</option>
+            <option value="mobile-nat-rebind">mobile-nat-rebind</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="sm-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <label>Payload (B): <input id="sm-bytes" type="number" step="512" min="512" max="65536" value="4096" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:95px;" /></label>
+        <button onclick="runSessionMigrationAudit()">Run QUICstep / Stork Migration Audit</button>
+      </div>
+      <pre id="sm-output">Idle</pre>
     </section>
   </main>
 
@@ -1354,6 +1381,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runSessionMigrationAudit() {
+      const payload = {
+        profile: document.getElementById("sm-profile").value || "stork-post-headers",
+        target_os: document.getElementById("sm-os").value || "linux",
+        payload_bytes: Number(document.getElementById("sm-bytes").value || 4096)
+      };
+      const out = document.getElementById("sm-output");
+      out.textContent = "Running QUICstep / Stork connection migration & stall resumption audit...";
+      try {
+        const res = await fetch("/api/v2/eval/session-migration-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runOobBootstrapAudit() {

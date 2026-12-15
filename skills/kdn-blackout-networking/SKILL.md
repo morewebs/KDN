@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 98-command CLI and 94-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 99-command CLI and 95-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.74.0)
+# Project KDN Blackout Networking Skill (v2.75.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Offline Active DPI Recon, `blockcheck` Desync & Multi-CDN Edge Hygiene Auditor** (`kdn_dpi_recon_audit` / `kdn dpi-recon-audit` / `POST /api/v2/eval/dpi-recon-audit`) to verify PCAP-free DPI signature classification, `blockcheck` minimal desync winner ranking, stall-resistant Multi-CDN edge filtering & exports, OONI per-ASN drift & Iran `10.10.34.34-36` sinkhole correlation, and Windows/Linux/Rooted Android rule parity.
 - Running **Offline Next-Gen Covert Carrier Suite Auditor** (`kdn_nextgen_carrier_audit` / `kdn nextgen-carrier-audit` / `POST /api/v2/eval/nextgen-carrier-audit`) to verify ShadowTLS v3 active-probe immunity & `bad_record_mac` anti-splice, AnyTLS TLS-in-TLS padding & idle pooling, XHTTP v2 Dual-Path asymmetric XMUX/X-Padding, VayDNS v2 / NoizDNS + Soar 9-RR rotation & TCP/53 blackout fallback, and Windows/Linux/Rooted Android/Xray/sing-box parity.
 - Running **Offline ECH / DoH Type-65 & Encrypted DNS Racer Anti-Blocking Auditor** (`kdn_ech_dns_audit` / `kdn ech-dns-audit` / `POST /api/v2/eval/ech-dns-audit`) to verify RFC 9849 `0xfe0d` wire SNI blindness and AEAD tamper rejection, live loopback DoH/DoT/DoQ/Chinvat DPI trap races, SplitHTTP-ECH inner-SNI recovery, Iran/Russia censorship scenarios, and Windows/Linux/Rooted Android/Xray/sing-box config parity.
 - Running **Offline Censorship Chaos & Multi-Fault Resilience SLA Auditor** (`kdn_chaos_sla_audit` / `kdn chaos-sla-audit` / `POST /api/v2/eval/chaos-sla-audit`): cross-audits Censorship Chaos Harness MTTR/SLA & fail-closed fault-injection gates, alert-storm root-cause triage correlation, HMAC-SHA256 playbook tamper rejection, graduated autonomy guardrails (`dry_run`/`supervised`), and Windows/Linux/Rooted Android rollback parity offline.

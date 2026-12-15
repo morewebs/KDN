@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 82-command CLI and 78-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 83-command CLI and 79-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.58.0)
+# Project KDN Blackout Networking Skill (v2.59.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Building **Windows Task Scheduler & Linux systemd Unattended Field-Study Collector** (`kdn_host_study_service` / `kdn host-study-service` / `POST /api/v2/platforms/host-study-service`): packages deterministic, zero-PII `.zip` bundles with hardened `systemd` service/timer units (`RandomizedDelaySec` jitter) or Windows Task Scheduler 1.2 XML + PowerShell scripts, rolling retention caps, and `MANIFEST.json` SHA-256 verification.
 - Building **Rooted Android Magisk/KernelSU Unattended Field-Study Collector** (`kdn_android_study_module` / `kdn android-study-module` / `POST /api/v2/platforms/android-study-module`): packages a verified, zero-PII flashable `.zip` module with battery floor guards and public MCC/MNC carrier tagging (`ir-mci`, `ir-irancell`, `ir-rightel`) writing SHA-256 study bundles to `/sdcard/Download/kdn_study_bundles/`.
 - Running **Automated Paper Artifact Compiler & Provenance Packager** (`kdn_paper_artifact_compiler` / `kdn paper-build` / `POST /api/v2/eval/compile-paper`): compiles verified multi-ISP `.zip` study bundles + 4-phase CRN bandit drift benchmarks into ready-to-submit LaTeX/Markdown artifacts (`evaluation_section.tex`, `bandit_drift_table.tex`, `multi_isp_table.tex`, `longitudinal_timeline.tex`, `evaluation_summary.md`, `PROVENANCE.json`) with strict live-vs-demo provenance gating.
 - Running **Multi-ISP Study ZIP Bundle Importer & Longitudinal Drift Timeline** (`kdn_study_bundle_importer` / `kdn study-import` / `POST /api/v2/eval/import-study-zip`): verifies `MANIFEST.json` SHA-256 digests and zero-PII compliance on imported `.zip` study bundles, merges multi-day runs across ISPs, detects censorship regime transitions, and exports publication-ready TikZ/PGFPlots + SVG figures.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.66.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.67.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.66.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.65.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -533,6 +533,24 @@
         <tbody id="sc-tbody"><tr><td colspan="5">Click button to audit Xray-core, sing-box, and AmneziaWG 2.0/3.1 parity.</td></tr></tbody>
       </table>
       <pre id="sc-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-android-module-audit">
+      <h2>
+        <span>16. Rooted Android Magisk/KernelSU Module &amp; netd/TPROXY Policy Auditor (v2.67.0)</span>
+        <span class="pill pill-ok">ZIP Integrity · netd pref&lt;=9000 · UID Loop Guard · /api/v2/eval/android-module-audit</span>
+      </h2>
+      <p class="subtitle">Package and audit a flashable Magisk / KernelSU <code>.zip</code> module offline for ZIP CRC, Unix LF &amp; shebang integrity, <code>netd</code> 32-bit fwmark preemption, per-UID TPROXY loop exclusion, TTL normalization, and Iran <code>10.10.34.34-36</code> sinkhole hygiene.</p>
+      <div class="controls">
+        <label>KDN UID: <input id="am-uid" type="number" value="10250" min="1000" max="99999" /></label>
+        <label>fwmark: <input id="am-fwmark" type="text" value="0x2000" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:95px;" /></label>
+        <button onclick="runAndroidModuleAudit()">Audit Magisk/KernelSU Module &amp; netd Policy</button>
+      </div>
+      <table>
+        <thead><tr><th>Property</th><th>Status / Value</th></tr></thead>
+        <tbody id="am-tbody"><tr><td colspan="2">Click button to package and audit Rooted Android Magisk/KernelSU module.</td></tr></tbody>
+      </table>
+      <pre id="am-output">Idle</pre>
     </section>
   </main>
 
@@ -1219,6 +1237,30 @@
         tbody.appendChild(tr);
       }
       document.getElementById("sc-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runAndroidModuleAudit() {
+      const payload = {
+        kdn_uid: Number(document.getElementById("am-uid").value || 10250),
+        fwmark: document.getElementById("am-fwmark").value || "0x2000",
+        target_os: document.getElementById("target-os").value
+      };
+      const res = await fetch("/api/v2/eval/android-module-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const pa = data.policy_audit || {};
+      const rows = [
+        ["ZIP Integrity", `${data.zip_valid ? "PASS" : "FAIL"} (${data.file_count || 0} files, ${data.zip_size_bytes || 0} B)`],
+        ["Policy Score & Grade", `${pa.score ?? "-"} / 100 (${pa.grade || "-"})`],
+        ["netd Rule Pref / fwmark", `pref ${pa.netd_rule_pref ?? "-"} · ${pa.fwmark_normalized || "-"}`],
+        ["Findings", (pa.findings || []).join("; ")]
+      ];
+      const tbody = document.getElementById("am-tbody");
+      tbody.innerHTML = rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td><code>${r[1]}</code></td></tr>`).join("");
+      document.getElementById("am-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

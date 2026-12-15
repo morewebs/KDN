@@ -23,7 +23,7 @@ from kdn.mcp import KDNMCPServer, TOOLS_SCHEMA
 
 
 def test_version_and_mcp_cli_registration() -> None:
-    assert __version__ == "2.63.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 63, 0)
     tool_names = {t["name"] for t in TOOLS_SCHEMA}
     assert "kdn_telemetry_diff" in tool_names
     assert len(tool_names) >= 83

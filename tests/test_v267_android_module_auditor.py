@@ -27,10 +27,10 @@ from kdn.platforms.android_module_auditor import (
 
 
 def test_v267_version_and_mcp_registration() -> None:
-    assert __version__ == "2.67.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 67, 0)
     names = {t["name"] for t in TOOLS_SCHEMA}
     assert "kdn_android_module_audit" in names
-    assert len(TOOLS_SCHEMA) == 87
+    assert len(TOOLS_SCHEMA) >= 87
 
 
 def test_clean_android_module_audit_suite_passes() -> None:

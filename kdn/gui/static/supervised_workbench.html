@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.73.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.74.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.73.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.74.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -718,6 +718,33 @@
         <button onclick="runEchDnsAudit()">Run ECH &amp; Encrypted DNS Audit</button>
       </div>
       <pre id="ed-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-nextgen-carrier-audit">
+      <h2>
+        <span>23. Offline Next-Gen Covert Carrier Suite Auditor (v2.74.0)</span>
+        <span class="pill pill-ok" id="ngc-badge">ShadowTLS v3 · AnyTLS · XHTTP Dual-Path · VayDNS/NoizDNS+Soar · /api/v2/eval/nextgen-carrier-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit ShadowTLS v3 active-probe immunity &amp; <code>bad_record_mac</code> anti-splice, AnyTLS TLS-in-TLS padding &amp; idle pooling, XHTTP v2 Dual-Path asymmetric XMUX/X-Padding, VayDNS v2 / NoizDNS + Soar 9-RR rotation &amp; TCP/53 fallback, and Windows/Linux/Rooted Android/Xray/sing-box parity offline.</p>
+      <div class="controls">
+        <label>Target OS:
+          <select id="ngc-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <label>AnyTLS Padding:
+          <select id="ngc-anytls">
+            <option value="default">default</option>
+            <option value="aggressive-iran-dpi">aggressive-iran-dpi</option>
+            <option value="low-overhead-mobile">low-overhead-mobile</option>
+          </select>
+        </label>
+        <label>Payload (B): <input id="ngc-bytes" type="number" step="128" min="128" max="4096" value="512" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:90px;" /></label>
+        <button onclick="runNextgenCarrierAudit()">Run Next-Gen Carrier Suite Audit</button>
+      </div>
+      <pre id="ngc-output">Idle</pre>
     </section>
   </main>
 
@@ -1453,6 +1480,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runNextgenCarrierAudit() {
+      const payload = {
+        target_os: document.getElementById("ngc-os").value || "linux",
+        anytls_preset: document.getElementById("ngc-anytls").value || "default",
+        payload_bytes: Number(document.getElementById("ngc-bytes").value || 512)
+      };
+      const out = document.getElementById("ngc-output");
+      out.textContent = "Running Offline Next-Gen Covert Carrier Suite audit (ShadowTLS v3, AnyTLS, XHTTP Dual, VayDNS/NoizDNS+Soar)...";
+      try {
+        const res = await fetch("/api/v2/eval/nextgen-carrier-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runEchDnsAudit() {

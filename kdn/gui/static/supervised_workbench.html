@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.62.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.63.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.62.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.63.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -446,6 +446,29 @@
         <tbody id="udp-audit-tbody"><tr><td colspan="5">Click button to run AmneziaWG &amp; QUIC/MASQUE wire audit.</td></tr></tbody>
       </table>
       <pre id="udp-audit-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-telemetry-diff">
+      <h2>
+        <span>12. Live Telemetry v3 Alert-to-Carrier Correlation &amp; Incident Diff Engine (v2.63.0)</span>
+        <span class="pill pill-ok">Prometheus 0.0.4 Diff · /api/v2/eval/telemetry-diff</span>
+      </h2>
+      <p class="subtitle">Diff pre- vs. post-outage Prometheus <code>/metrics</code> snapshots, isolate per-carrier RTT regressions, and correlate <code>BlackoutAlertEngine</code> alerts with concrete carrier mitigations.</p>
+      <div class="controls">
+        <label>Incident Preset:
+          <select id="tdiff-preset">
+            <option value="iran-nin-2026-escalation">iran-nin-2026-escalation</option>
+            <option value="cellular-udp-throttle-storm">cellular-udp-throttle-storm</option>
+            <option value="multi-vector-dpi-middlebox">multi-vector-dpi-middlebox</option>
+          </select>
+        </label>
+        <button onclick="runTelemetryDiff()">Run Pre/Post Outage Telemetry Diff</button>
+      </div>
+      <table>
+        <thead><tr><th>Carrier</th><th>Baseline RTT (ms)</th><th>Incident RTT (ms)</th><th>Delta (%)</th><th>Status</th></tr></thead>
+        <tbody id="tdiff-tbody"><tr><td colspan="5">Click button to diff baseline vs. incident Prometheus metrics.</td></tr></tbody>
+      </table>
+      <pre id="tdiff-output">Idle</pre>
     </section>
   </main>
 
@@ -1041,6 +1064,30 @@
         tbody.appendChild(tr);
       }
       document.getElementById("udp-audit-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+
+    async function runTelemetryDiff() {
+      const payload = {
+        mode: "preset_demo",
+        preset: document.getElementById("tdiff-preset").value,
+        target_os: document.getElementById("target-os").value
+      };
+      const res = await fetch("/api/v2/eval/telemetry-diff", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("tdiff-tbody");
+      tbody.innerHTML = "";
+      for (const c of (data.carrier_diffs || [])) {
+        const tr = document.createElement("tr");
+        const pct = c.pct_change === null || c.pct_change === undefined ? "—" : `${c.pct_change > 0 ? "+" : ""}${c.pct_change}%`;
+        tr.innerHTML = `<td><strong>${c.carrier}</strong></td><td>${c.baseline_rtt_ms ?? "—"}</td><td>${c.incident_rtt_ms ?? "—"}</td><td>${pct}</td><td><code>${c.status}</code></td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("tdiff-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

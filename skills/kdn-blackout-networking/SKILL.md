@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 77-command CLI and 73-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 78-command CLI and 74-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.53.0)
+# Project KDN Blackout Networking Skill (v2.54.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Background Bandit Auto-Scheduling & Offline Multi-ISP Field Report Comparator** (`kdn up-supervised --enable-bandit` / `kdn_compare_isp_reports` / `kdn compare-isp-reports` / `POST /api/v2/eval/compare-isp-reports` / `POST /api/v2/runtime/supervised-bandit-selftest`): periodic background `DriftAwareBanditScheduler` priority reordering inside `SupervisedRuntimeLauncher` plus SHA-256-verified cross-ISP field report comparison and LaTeX paper table generation.
 - Running **Live Drift-Aware Bandit Scheduler & SSE Stream** (`kdn_bandit_scheduler` / `kdn bandit-scheduler` / `POST /api/v2/runtime/bandit-scheduler` / `GET /api/v2/runtime/bandit-stream`): closed-loop WAL-backed Discounted UCB1/Thompson Sampling scheduler with drift-shock detection, hysteresis priority reordering, and live SSE telemetry.
 - Running **Config-Driven Supervised Runtime Launcher & `/supervised` Drift Workbench** (`kdn_supervised_launch` / `kdn up-supervised` / `GET /supervised` / `/api/v2/runtime/workbench-state` / `POST /api/v2/runtime/launch-supervised`): declarative multi-core JSON launcher with readiness auditing, live upstream SOCKS5 crash failover, WAL-mode SQLite persistence, zero-PII field-study summary export, and interactive drift-benchmark UI.
 - Running **Real-Core Subprocess Bridge & 4-Phase Non-Stationary Censorship Drift Evaluator** (`kdn_core_process_bridge` / `kdn core-bridge` / `kdn_bandit_drift_eval` / `kdn bandit-drift-eval` / `/api/v2/runtime/core-bridge` / `/api/v2/eval/bandit-drift`): chains real upstream SOCKS5 cores (`xray`/`sing-box`/`hysteria2`) with live core-crash failover into SQLite WAL and benchmarks 6 transport policies under 4-phase censor drift with LaTeX table export.

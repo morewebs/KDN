@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.67.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.68.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.65.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.68.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -551,6 +551,25 @@
         <tbody id="am-tbody"><tr><td colspan="2">Click button to package and audit Rooted Android Magisk/KernelSU module.</td></tr></tbody>
       </table>
       <pre id="am-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-dns-tun-audit">
+      <h2>
+        <span>17. Offline FakeIP / Stub DNS &amp; 6-Vector TUN Leak-Matrix Auditor (v2.68.0)</span>
+        <span class="pill pill-ok">RFC 2544 FakeIP · Sinkhole Shield · 6 Leak Vectors · /api/v2/eval/dns-tun-audit</span>
+      </h2>
+      <p class="subtitle">Verify RFC 2544/ULA <code>FakeIPPool</code> allocation, Split-Horizon NIN routing, Iran <code>10.10.34.34-36</code> DNS sinkhole interception, and all 6 blackout TUN leak vectors (UDP/53, DoT/853, IPv6 RDNSS, QUIC/443, WebRTC STUN, hotspot) offline.</p>
+      <div class="controls">
+        <label>IPv4 FakeIP CIDR: <input id="dt-inet4" type="text" value="198.18.0.0/15" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:140px;" /></label>
+        <label><input id="dt-block-dot" type="checkbox" checked /> Block DoT/853</label>
+        <label><input id="dt-block-stun" type="checkbox" checked /> Block WebRTC STUN</label>
+        <button onclick="runDnsTunAudit()">Run FakeIP &amp; 6-Vector Leak-Matrix Audit</button>
+      </div>
+      <table>
+        <thead><tr><th>Leak Vector</th><th>Action</th><th>Status</th><th>Weight</th></tr></thead>
+        <tbody id="dt-tbody"><tr><td colspan="4">Click button to audit FakeIP pool, Iran sinkhole shield, and 6 blackout leak vectors.</td></tr></tbody>
+      </table>
+      <pre id="dt-output">Idle</pre>
     </section>
   </main>
 
@@ -1261,6 +1280,31 @@
       const tbody = document.getElementById("am-tbody");
       tbody.innerHTML = rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td><code>${r[1]}</code></td></tr>`).join("");
       document.getElementById("am-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+
+    async function runDnsTunAudit() {
+      const payload = {
+        target_os: document.getElementById("target-os").value,
+        inet4_range: document.getElementById("dt-inet4").value || "198.18.0.0/15",
+        block_dot_853: Boolean(document.getElementById("dt-block-dot").checked),
+        block_webrtc_stun: Boolean(document.getElementById("dt-block-stun").checked)
+      };
+      const res = await fetch("/api/v2/eval/dns-tun-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const lm = data.leak_matrix || {};
+      const tbody = document.getElementById("dt-tbody");
+      tbody.innerHTML = "";
+      for (const v of (lm.vectors || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${v.title}</strong></td><td><code>${v.action}</code></td><td>${v.blocked_safe ? "BLOCKED_SAFE" : "LEAK_EXPOSED"}</td><td>${v.weight}</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.55.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.56.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.55.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.56.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -283,6 +283,32 @@
         <tbody id="isp-tbody"><tr><td colspan="8">No reports loaded yet.</td></tr></tbody>
       </table>
       <pre id="isp-latex">Multi-ISP LaTeX table will appear here...</pre>
+    </section>
+
+    <section class="card span-12">
+      <h2>
+        <span>5. Longitudinal Study ZIP Importer &amp; TikZ/PGFPlots Paper Exporter</span>
+        <span class="pill pill-ok">MANIFEST SHA-256 · /api/v2/eval/import-study-zip</span>
+      </h2>
+      <p class="subtitle">
+        Upload sanitized <code>kdn_multi_isp_study_bundle.zip</code> archives collected across multiple days/ISPs to verify every <code>MANIFEST.json</code> SHA-256 digest, track censorship regime transitions, and export publication-ready TikZ/PGFPlots figures.
+      </p>
+      <div class="controls">
+        <input id="zip-file-input" type="file" accept=".zip" />
+        <button id="btn-import-zip" onclick="importUploadedStudyZip()">Verify &amp; Import Selected ZIP</button>
+        <button id="btn-demo-zip" class="secondary" onclick="loadSampleLongitudinalZip()">Load Multi-Day Loopback Demo ZIP</button>
+        <button class="secondary" onclick="copyTikzFigure()">Copy TikZ/PGFPlots Figure</button>
+      </div>
+      <div id="timeline-svg-box" style="width:100%;background:#050811;border:1px solid var(--border);border-radius:10px;padding:8px;">
+        <span class="subtitle">Load a ZIP bundle to render longitudinal cross-ISP TLS survival curves...</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ISP</th><th>From Tag</th><th>To Tag</th><th>Regime Transition</th><th>TLS Delta</th><th>DNS Delta</th></tr>
+        </thead>
+        <tbody id="transitions-tbody"><tr><td colspan="6">No longitudinal transitions computed yet.</td></tr></tbody>
+      </table>
+      <pre id="tikz-output">TikZ/PGFPlots figure will appear here...</pre>
     </section>
   </main>
 
@@ -576,6 +602,56 @@
     function copyIspLatex() {
       if (lastIspLatex && navigator.clipboard) {
         navigator.clipboard.writeText(lastIspLatex);
+      }
+    }
+
+    let lastTikz = "";
+
+    function renderLongitudinalResult(data) {
+      document.getElementById("timeline-svg-box").innerHTML = data.timeline_svg || "";
+      const tbody = document.getElementById("transitions-tbody");
+      tbody.innerHTML = "";
+      const transitions = (data.timeline && data.timeline.regime_transitions) || [];
+      for (const t of transitions) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${t.isp_label}</strong></td><td><code>${t.from_tag}</code></td><td><code>${t.to_tag}</code></td><td><code>${t.from_regime}</code> &rarr; <code>${t.to_regime}</code></td><td>${t.tls_delta_pct}%</td><td>${t.dns_delta_pct}%</td>`;
+        tbody.appendChild(tr);
+      }
+      if (!transitions.length) {
+        tbody.innerHTML = `<tr><td colspan="6">0 regime transitions across ${data.verified_unique_reports || 0} verified reports.</td></tr>`;
+      }
+      lastTikz = data.tikz_pgfplots || "";
+      document.getElementById("tikz-output").textContent = lastTikz;
+    }
+
+    async function loadSampleLongitudinalZip() {
+      const res = await fetch("/api/v2/eval/import-study-zip", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ mode: "sample_demo", target_os: document.getElementById("target-os").value })
+      });
+      renderLongitudinalResult(await res.json());
+    }
+
+    async function importUploadedStudyZip() {
+      const input = document.getElementById("zip-file-input");
+      if (!input.files || !input.files.length) { return loadSampleLongitudinalZip(); }
+      const file = input.files[0];
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+      const res = await fetch("/api/v2/eval/import-study-zip", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ zip_base64: btoa(bin), filename: file.name, require_live_evidence: true })
+      });
+      renderLongitudinalResult(await res.json());
+    }
+
+    function copyTikzFigure() {
+      if (lastTikz && navigator.clipboard) {
+        navigator.clipboard.writeText(lastTikz);
       }
     }
 

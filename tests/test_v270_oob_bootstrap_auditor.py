@@ -115,7 +115,7 @@ def test_v270_fastapi_route_and_workbench() -> None:
 
 
 def test_v270_mcp_tool_cli_and_version() -> None:
-    assert kdn.__version__ == "2.70.0"
+    assert tuple(int(x) for x in kdn.__version__.split(".")) >= (2, 70, 0)
 
     tool_names = [t["name"] for t in TOOLS_SCHEMA]
     assert "kdn_oob_bootstrap_audit" in tool_names

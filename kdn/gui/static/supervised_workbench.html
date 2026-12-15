@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.72.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.73.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.72.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.73.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -685,6 +685,39 @@
         <button onclick="runChaosSlaAudit()">Run Chaos &amp; Triage SLA Audit</button>
       </div>
       <pre id="cs-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-ech-dns-audit">
+      <h2>
+        <span>22. Offline ECH / DoH Type-65 &amp; Encrypted DNS Racer Anti-Blocking Auditor (v2.73.0)</span>
+        <span class="pill pill-ok" id="ed-badge">RFC 9849 0xfe0d · Wire SNI Blindness · DoH/DoT/DoQ Trap Race · SplitHTTP-ECH · /api/v2/eval/ech-dns-audit</span>
+      </h2>
+      <p class="subtitle">Cross-audit RFC 9849 <code>0xfe0d</code> ECH wire SNI blindness and AEAD tamper rejection, live loopback DoH/DoT/DoQ/Chinvat DPI trap races, SplitHTTP-ECH inner-SNI recovery, Iran/Russia censorship matrices, and Windows/Linux/Rooted Android/Xray/sing-box parity offline.</p>
+      <div class="controls">
+        <label>Inner SNI: <input id="ed-inner-sni" type="text" value="blocked-news.org" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:170px;" /></label>
+        <label>ECH Scenario:
+          <select id="ed-ech-scenario">
+            <option value="iran-dns-type65-stripped">iran-dns-type65-stripped</option>
+            <option value="russia-tspu-ech-dropped">russia-tspu-ech-dropped</option>
+            <option value="doh-blocked-chinvat-rescue">doh-blocked-chinvat-rescue</option>
+          </select>
+        </label>
+        <label>DNS Racer Scenario:
+          <select id="ed-dns-scenario">
+            <option value="russia-aug2026-doh-dot-block">russia-aug2026-doh-dot-block</option>
+            <option value="iran-filternet-isp-selective">iran-filternet-isp-selective</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="ed-os">
+            <option value="linux">Linux</option>
+            <option value="windows">Windows</option>
+            <option value="android-root">Rooted Android (su)</option>
+          </select>
+        </label>
+        <button onclick="runEchDnsAudit()">Run ECH &amp; Encrypted DNS Audit</button>
+      </div>
+      <pre id="ed-output">Idle</pre>
     </section>
   </main>
 
@@ -1420,6 +1453,29 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runEchDnsAudit() {
+      const payload = {
+        inner_sni: document.getElementById("ed-inner-sni").value || "blocked-news.org",
+        ech_scenario: document.getElementById("ed-ech-scenario").value || "iran-dns-type65-stripped",
+        dns_scenario: document.getElementById("ed-dns-scenario").value || "russia-aug2026-doh-dot-block",
+        target_os: document.getElementById("ed-os").value || "linux",
+        payload_bytes: 512
+      };
+      const out = document.getElementById("ed-output");
+      out.textContent = "Running Offline ECH / DoH Type-65 & Encrypted DNS Racer anti-blocking audit...";
+      try {
+        const res = await fetch("/api/v2/eval/ech-dns-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runChaosSlaAudit() {

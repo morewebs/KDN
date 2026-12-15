@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.65.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.66.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.65.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.66.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -510,6 +510,29 @@
         <tbody id="ab-tbody"><tr><td colspan="6">Click button to audit all MCP schemas and benchmark multi-regime blackout tool calls.</td></tr></tbody>
       </table>
       <pre id="ab-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-sidecar-audit">
+      <h2>
+        <span>15. Multi-Core Sidecar Config Validator &amp; Cross-Core Parity Auditor (v2.66.0)</span>
+        <span class="pill pill-ok">Xray-core · sing-box · AmneziaWG 2.0/3.1 · /api/v2/eval/sidecar-audit</span>
+      </h2>
+      <p class="subtitle">Validate synthesized Xray-core (REALITY + XHTTP client/server), sing-box (VLESS + REALITY + uTLS), and AmneziaWG 2.0/3.1 (<code>awg0.conf</code>) profiles offline for schema correctness, Iran <code>10.10.34.34-36</code> sinkhole hygiene, anti-fingerprint invariants, and cross-core endpoint/SNI parity.</p>
+      <div class="controls">
+        <label>SNI: <input id="sc-sni" type="text" value="www.microsoft.com" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;" /></label>
+        <label>AWG Version:
+          <select id="sc-awg-ver">
+            <option value="awg-3.1">awg-3.1 (HeaderProtectionKey)</option>
+            <option value="awg-2.0">awg-2.0 (S1-S4 + H1-H4 + CPS)</option>
+          </select>
+        </label>
+        <button onclick="runSidecarAudit()">Run Multi-Core Sidecar Parity Audit</button>
+      </div>
+      <table>
+        <thead><tr><th>Core</th><th>Score</th><th>Grade</th><th>Valid</th><th>Findings</th></tr></thead>
+        <tbody id="sc-tbody"><tr><td colspan="5">Click button to audit Xray-core, sing-box, and AmneziaWG 2.0/3.1 parity.</td></tr></tbody>
+      </table>
+      <pre id="sc-output">Idle</pre>
     </section>
   </main>
 
@@ -1174,6 +1197,28 @@
         tbody.appendChild(tr);
       }
       document.getElementById("ab-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runSidecarAudit() {
+      const payload = {
+        sni: document.getElementById("sc-sni").value || "www.microsoft.com",
+        awg_version: document.getElementById("sc-awg-ver").value || "awg-3.1",
+        target_os: document.getElementById("target-os").value
+      };
+      const res = await fetch("/api/v2/eval/sidecar-audit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("sc-tbody");
+      tbody.innerHTML = "";
+      for (const r of (data.core_reports || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${r.core}</strong></td><td>${r.score}</td><td><code>${r.grade}</code></td><td>${r.valid ? "PASS" : "FAIL"}</td><td>${(r.findings || []).join("; ")}</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("sc-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

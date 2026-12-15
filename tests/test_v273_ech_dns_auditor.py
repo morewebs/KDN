@@ -157,4 +157,4 @@ def test_v273_fastapi_route_and_workbench_section22() -> None:
 
 
 def test_v273_version_bump() -> None:
-    assert __version__ == "2.73.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 73, 0)

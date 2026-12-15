@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.58.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.59.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.58.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.59.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -351,6 +351,37 @@
       </div>
       <pre id="android-study-output">Click "Build &amp; Verify Magisk/KernelSU ZIP" to generate the unattended Rooted Android collector...</pre>
     </section>
+  
+    <section class="card span-12" id="host-study-service-section" style="margin-top:18px;">
+      <h2>8. Windows Task Scheduler &amp; Linux systemd Field-Study Collector Builder (v2.59.0)</h2>
+      <p style="color:#94a3b8;font-size:13px;">Package an unattended, zero-PII multi-day ISP snapshot collector for Linux (<code>systemd</code> service + timer with jitter) or Windows (Task Scheduler 1.2 XML + PowerShell scripts) with rolling retention and SHA-256 <code>MANIFEST.json</code> verification.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0;">
+        <label style="font-size:12px;color:#cbd5e1;">Host OS
+          <select id="host-study-os" style="width:100%;margin-top:4px;padding:6px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;">
+            <option value="linux">Linux (systemd)</option>
+            <option value="windows">Windows (Task Scheduler)</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:#cbd5e1;">ISP Label
+          <input id="host-isp-label" type="text" value="isp-field" style="width:100%;margin-top:4px;padding:6px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;"/>
+        </label>
+        <label style="font-size:12px;color:#cbd5e1;">Interval (sec)
+          <input id="host-interval" type="number" value="3600" min="300" max="86400" style="width:100%;margin-top:4px;padding:6px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;"/>
+        </label>
+        <label style="font-size:12px;color:#cbd5e1;">Jitter Delay (sec)
+          <input id="host-jitter" type="number" value="180" min="0" max="1800" style="width:100%;margin-top:4px;padding:6px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;"/>
+        </label>
+        <label style="font-size:12px;color:#cbd5e1;">Max Retained ZIPs
+          <input id="host-max-bundles" type="number" value="48" min="1" max="336" style="width:100%;margin-top:4px;padding:6px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;"/>
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
+        <button onclick="buildHostStudyService()" style="background:#06b6d4;color:#082f49;font-weight:700;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;">Build &amp; Verify Collector ZIP</button>
+        <button onclick="downloadHostStudyZip()" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:8px 14px;border-radius:6px;cursor:pointer;">Download Collector .zip</button>
+      </div>
+      <pre id="host-study-output" style="background:#020617;color:#a5f3fc;padding:12px;border-radius:8px;overflow:auto;max-height:240px;font-size:12px;">Click "Build &amp; Verify Collector ZIP" to generate a zero-PII Linux systemd or Windows Task Scheduler bundle.</pre>
+    </section>
+
   </main>
 
   <script>
@@ -789,6 +820,48 @@
       const a = document.createElement("a");
       a.href = url;
       a.download = "kdn-field-study-magisk.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+
+    let lastHostStudyZipB64 = "";
+    let lastHostStudyFilename = "kdn-host-study.zip";
+
+    async function buildHostStudyService() {
+      const payload = {
+        target_os: document.getElementById("host-study-os").value || "linux",
+        isp_label: document.getElementById("host-isp-label").value || "isp-field",
+        interval_sec: Number(document.getElementById("host-interval").value || 3600),
+        randomized_delay_sec: Number(document.getElementById("host-jitter").value || 180),
+        max_bundles_retained: Number(document.getElementById("host-max-bundles").value || 48),
+        include_zip_base64: true
+      };
+      const res = await fetch("/api/v2/platforms/host-study-service", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      lastHostStudyZipB64 = data.bundle_zip_base64 || "";
+      lastHostStudyFilename = data.zip_filename || "kdn-host-study.zip";
+      const summary = Object.assign({}, data);
+      delete summary.bundle_zip_base64;
+      document.getElementById("host-study-output").textContent = JSON.stringify(summary, null, 2);
+    }
+
+    function downloadHostStudyZip() {
+      if (!lastHostStudyZipB64) { return; }
+      const raw = atob(lastHostStudyZipB64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) { arr[i] = raw.charCodeAt(i); }
+      const blob = new Blob([arr], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = lastHostStudyFilename;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.60.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.61.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.60.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.61.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -408,6 +408,20 @@
       <pre id="fleet-merge-output">Click "Run 3-OS Loopback Demo Fleet Merge" or select multiple host .zip bundles to correlate.</pre>
     </section>
 
+
+    <section class="card span-12" id="sec-dns-profiler">
+      <h2>10. Chinvat / VayDNS Adaptive Resolver Fleet Profiler (v2.61.0)</h2>
+      <p class="muted">Score candidate DNS resolvers (UDP/53, DoT, DoH, DoQ), quarantine poisoned censor sinkholes, and compile a weighted VayDNS / Chinvat multiplex pool.</p>
+      <div class="row">
+        <label>Max Primary Pool <input id="dns-prof-max-pool" type="number" min="1" max="8" value="3" style="width:70px"/></label>
+        <button onclick="runDnsResolverProfiler()">Run 5-Resolver Blackout Fleet Profile</button>
+      </div>
+      <table style="margin-top:10px;width:100%">
+        <thead><tr><th>Resolver</th><th>Transport</th><th>Score</th><th>Tier</th><th>Best QTYPE</th><th>MTU / QPS</th></tr></thead>
+        <tbody id="dns-prof-tbody"><tr><td colspan="6">Click button to profile Chinvat / VayDNS resolver pool.</td></tr></tbody>
+      </table>
+      <pre id="dns-prof-output" style="margin-top:8px">Idle</pre>
+    </section>
   </main>
 
   <script>
@@ -955,6 +969,30 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    }
+
+
+    async function runDnsResolverProfiler() {
+      const payload = {
+        mode: "sample_demo",
+        target_os: document.getElementById("target-os").value,
+        max_primary_pool: Number(document.getElementById("dns-prof-max-pool").value || 3)
+      };
+      const res = await fetch("/api/v2/eval/dns-resolver-profile", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("dns-prof-tbody");
+      tbody.innerHTML = "";
+      for (const r of (data.ranked_resolvers || [])) {
+        const cp = r.recommended_carrier_params || {};
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${r.resolver_id}</strong></td><td><code>${r.transport}</code></td><td>${r.score}</td><td><code>${r.tier}</code></td><td><code>${cp.qtype || "-"}</code></td><td>${cp.tunnel_mtu_bytes || "-"}B / ${cp.target_qps || 0} qps</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("dns-prof-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

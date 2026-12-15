@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.64.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.65.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.64.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.65.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -487,6 +487,29 @@
         <tbody id="wd-audit-tbody"><tr><td colspan="6">Click button to audit Windows WinDivert desync profiles.</td></tr></tbody>
       </table>
       <pre id="wd-audit-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-agent-bench">
+      <h2>
+        <span>14. Local AI Agent Triage &amp; MCP Tool-Call Benchmark Harness (v2.65.0)</span>
+        <span class="pill pill-ok">85 MCP Tools · OpenAI &amp; Ollama Parity · /api/v2/eval/agent-bench</span>
+      </h2>
+      <p class="subtitle">Audit all registered KDN MCP tool schemas (OpenAI/vLLM &amp; Ollama export parity) and run offline multi-regime blackout agent triage scenarios with latency and unknown-tool fallback checks.</p>
+      <div class="controls">
+        <label>Protocol Format:
+          <select id="ab-format">
+            <option value="both">both (OpenAI + Ollama)</option>
+            <option value="openai">openai (JSON string args)</option>
+            <option value="ollama">ollama (dict args)</option>
+          </select>
+        </label>
+        <button onclick="runAgentBench()">Run Offline Agent Triage Benchmark</button>
+      </div>
+      <table>
+        <thead><tr><th>Scenario</th><th>Regime</th><th>Tool</th><th>Format</th><th>Verdict</th><th>Latency (ms)</th></tr></thead>
+        <tbody id="ab-tbody"><tr><td colspan="6">Click button to audit all MCP schemas and benchmark multi-regime blackout tool calls.</td></tr></tbody>
+      </table>
+      <pre id="ab-output">Idle</pre>
     </section>
   </main>
 
@@ -1129,6 +1152,28 @@
         tbody.appendChild(tr);
       }
       document.getElementById("wd-audit-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+
+    async function runAgentBench() {
+      const payload = {
+        protocol_format: document.getElementById("ab-format").value || "both",
+        target_os: document.getElementById("target-os").value
+      };
+      const res = await fetch("/api/v2/eval/agent-bench", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("ab-tbody");
+      tbody.innerHTML = "";
+      for (const s of (data.scenario_results || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${s.scenario_id}</strong></td><td><code>${s.regime}</code></td><td><code>${s.tool_name}</code></td><td><code>${s.format}</code></td><td><code>${s.verdict}</code></td><td>${s.latency_ms}</td>`;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("ab-output").textContent = JSON.stringify(data, null, 2);
     }
 
     refreshAll();

@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 84-command CLI and 80-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 85-command CLI and 81-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.60.0)
+# Project KDN Blackout Networking Skill (v2.61.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Chinvat / VayDNS Adaptive Resolver Fleet Profiler & Blackout Fallback Selector** (`kdn_dns_resolver_profiler` / `kdn dns-profile` / `POST /api/v2/eval/dns-resolver-profile`): profiles candidate UDP/53, DoT, DoH, and DoQ resolvers, quarantines censor sinkhole IPs (`10.10.34.34-36` / RFC1918), scores EDNS0 payload size, QTYPE survival (`TXT`/`CNAME`/`AAAA`/`NULL`), RTT, and burst QPS, and compiles a weighted VayDNS/Chinvat multiplex pool.
 - Running **Cross-Platform Study Fleet Merger & Fault-vs-Censorship Correlator** (`kdn_study_fleet_merger` / `kdn study-fleet-merge` / `POST /api/v2/eval/merge-study-fleet`): merges SHA-256-verified study `.zip` bundles across Windows, Linux, and Rooted Android hosts, aligns concurrent per-ISP windows to distinguish `ISP_WIDE_CONFIRMED` censorship from `LOCAL_HOST_ANOMALY_SUSPECTED` glitches, and emits a `kdn paper-build`-ready `.zip` sealed with `FLEET_MANIFEST.json`.
 - Building **Windows Task Scheduler & Linux systemd Unattended Field-Study Collector** (`kdn_host_study_service` / `kdn host-study-service` / `POST /api/v2/platforms/host-study-service`): packages deterministic, zero-PII `.zip` bundles with hardened `systemd` service/timer units (`RandomizedDelaySec` jitter) or Windows Task Scheduler 1.2 XML + PowerShell scripts, rolling retention caps, and `MANIFEST.json` SHA-256 verification.
 - Building **Rooted Android Magisk/KernelSU Unattended Field-Study Collector** (`kdn_android_study_module` / `kdn android-study-module` / `POST /api/v2/platforms/android-study-module`): packages a verified, zero-PII flashable `.zip` module with battery floor guards and public MCC/MNC carrier tagging (`ir-mci`, `ir-irancell`, `ir-rightel`) writing SHA-256 study bundles to `/sdcard/Download/kdn_study_bundles/`.
@@ -42,7 +43,7 @@ Use this skill to autonomously diagnose censorship regimes, run end-to-end censo
    - For `SNI_DPI_FILTERED` with active probing or TLS 1.2 downgrade: deploy **ShadowTLS v3** (`kdn --json shadowtls-v3 --mode synth`, verify via `kdn --json shadowtls-failover-test`).
    - For asymmetric CDN throttling or nested TLS-in-TLS DPI: deploy **XHTTP v2 Dual-Path** (`kdn --json xhttp-dual`) with **AnyTLS** (`kdn --json anytls`) hot-standby.
    - For `NIN_INTRANET_ONLY`: pair `fakehttp` with a whitelisted domestic `Host` (`cdn.aparat.com`, `shaparak.ir`, `static.digikala.com`), or deploy a Chinvat stealth DNS NAT bridge (`kdn --json chinvat-relay`).
-   - For `DNS_ONLY_SURVIVAL` (especially when `TXT` is blocked, `CAA` is sinkholed to `10.10.34.34-36`, or UDP/53 drops): run `kdn --json dns-bench` and cut over to **VayDNS v2 / NoizDNS + Soar** (`kdn --json vaydns-noiz`, verify via `kdn --json vaydns-failover-test`).
+   - For `DNS_ONLY_SURVIVAL` (especially when `TXT` is blocked, `CAA` is sinkholed to `10.10.34.34-36`, or UDP/53 drops): run `kdn --json dns-bench` and `kdn --json dns-profile` (`kdn_dns_resolver_profiler`) and cut over to **VayDNS v2 / NoizDNS + Soar** (`kdn --json vaydns-noiz`, verify via `kdn --json vaydns-failover-test`).
    - For `TOTAL_RF_BLACKOUT`: engage `KDN-Mesh` over LAN/Wi-Fi Direct/ADB USB and exchange `kdn://boot/v1/` bundles via air-gapped Fountain QR / Acoustic FSK (`kdn --json oob-rendezvous`).
 4. **Verify Self-Healing Failover & Chaos SLA**: Run `kdn --json chaos-test --suite active-probe-and-tls-downgrade-shadowtls` or `--suite dns-only-rr-block-and-udp53-blackout` (or MCP `kdn_chaos_suite`) to confirm end-to-end resilience before cutover.
 5. **Apply OS Hooks & Packaging Safely**:

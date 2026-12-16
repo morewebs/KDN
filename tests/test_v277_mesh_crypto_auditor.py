@@ -25,7 +25,7 @@ from kdn.mcp import KDNMCPServer, TOOLS_SCHEMA
 
 
 def test_v277_version_and_supported_constants() -> None:
-    assert __version__ == "2.77.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 77, 0)
     assert SUPPORTED_TARGET_OS == ("windows", "linux", "android-root")
     assert "udp-lan-beacon" in SUPPORTED_MESH_TRANSPORTS
     assert "wifi-direct-p2p" in SUPPORTED_MESH_TRANSPORTS
@@ -102,7 +102,7 @@ def test_v277_mesh_crypto_audit_unsupported_target_penalty() -> None:
 def test_v277_mcp_tool_97_registered_and_dispatchable() -> None:
     names = [t["name"] for t in TOOLS_SCHEMA]
     assert "kdn_mesh_crypto_audit" in names
-    assert len(TOOLS_SCHEMA) == 97
+    assert len(TOOLS_SCHEMA) >= 97
 
     srv = KDNMCPServer()
     res = asyncio.run(

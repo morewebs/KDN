@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.77.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.78.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.77.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.78.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -852,6 +852,26 @@
         <button onclick="runMeshCryptoAudit()">Run DTN Mesh &amp; Zero-Fingerprint Crypto Audit</button>
       </div>
       <pre id="mc-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-master-readiness-audit">
+      <h2>
+        <span>27. Offline Unified Blackout Readiness &amp; Master Compliance Rollup Auditor (v2.78.0)</span>
+        <span class="tag">local_master_readiness_audit</span>
+      </h2>
+      <div class="row">
+        <label>Target OS
+          <select id="mra-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label><input id="mra-dot" type="checkbox" checked /> Block DoT/853</label>
+        <label><input id="mra-stun" type="checkbox" checked /> Block WebRTC STUN</label>
+        <button onclick="runMasterReadinessAudit()">Run 6-Pillar Master Blackout Readiness Rollup</button>
+      </div>
+      <pre id="mra-output">Idle</pre>
     </section>
   </main>
 
@@ -1587,6 +1607,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runMasterReadinessAudit() {
+      const payload = {
+        target_os: document.getElementById("mra-os").value || "linux",
+        block_dot_853: Boolean(document.getElementById("mra-dot").checked),
+        block_webrtc_stun: Boolean(document.getElementById("mra-stun").checked)
+      };
+      const out = document.getElementById("mra-output");
+      out.textContent = "Running 6-Pillar Offline Unified Blackout Readiness & Master Compliance Rollup...";
+      try {
+        const res = await fetch("/api/v2/eval/master-readiness-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runMeshCryptoAudit() {

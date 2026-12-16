@@ -316,6 +316,13 @@ from .v288_tools import (
     install_v288_mcp_extensions,
 )
 install_v288_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+from .v289_tools import (
+    V289_TOOLS_SCHEMA,
+    V289_TOOL_NAMES,
+    dispatch_v289_tool,
+    install_v289_mcp_extensions,
+)
+install_v289_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 
 __all__ = [
     "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",
@@ -465,6 +472,10 @@ __all__ = [
     "V288_TOOL_NAMES",
     "dispatch_v288_tool",
     "install_v288_mcp_extensions",
+    "V289_TOOLS_SCHEMA",
+    "V289_TOOL_NAMES",
+    "dispatch_v289_tool",
+    "install_v289_mcp_extensions",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
     "generate_triage_timeline",

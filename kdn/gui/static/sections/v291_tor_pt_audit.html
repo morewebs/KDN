@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-tor-pt-audit">
+      <h2>
+        <span>40. Tor Pluggable Transport (WebTunnel, Snowflake AMP &amp; obfs4 IAT) Hygiene Auditor (v2.91.0)</span>
+        <span class="tag">local_tor_pt_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="torpt-scenario">
+            <option value="webtunnel-nginx-probe-resistance">webtunnel-nginx-probe-resistance</option>
+            <option value="snowflake-ampcache-front-hygiene">snowflake-ampcache-front-hygiene</option>
+            <option value="obfs4-iat-private-bridge-android">obfs4-iat-private-bridge-android</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="torpt-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runTorPtAudit()">Run Tor PT &amp; Probe-Shield Audit</button>
+      </div>
+      <pre id="out-tor-pt-audit" class="mono">Ready — click Run Tor PT &amp; Probe-Shield Audit.</pre>
+    </section>
+    <script>
+      async function runTorPtAudit() {
+        const out = document.getElementById('out-tor-pt-audit');
+        out.textContent = 'Running Tor WebTunnel Upgrade shield, Snowflake AMP->WebTunnel fallback & obfs4 IAT loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/tor-pt-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('torpt-scenario').value,
+              target_os: document.getElementById('torpt-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

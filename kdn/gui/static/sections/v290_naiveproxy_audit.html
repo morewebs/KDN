@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-naiveproxy-audit">
+      <h2>
+        <span>39. NaiveProxy Chrome-Stack ForwardProxy &amp; Caddy Decoy Active-Probe Auditor (v2.90.0)</span>
+        <span class="tag">local_naiveproxy_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="naive-scenario">
+            <option value="caddy-forwardproxy-active-probe-decoy">caddy-forwardproxy-active-probe-decoy</option>
+            <option value="singbox-cronet-h3-quic-padding-audit">singbox-cronet-h3-quic-padding-audit</option>
+            <option value="android-root-naive-h2-fallback">android-root-naive-h2-fallback</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="naive-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runNaiveproxyAudit()">Run NaiveProxy &amp; Caddy Decoy Audit</button>
+      </div>
+      <pre id="out-naiveproxy-audit" class="mono">Ready — click Run NaiveProxy &amp; Caddy Decoy Audit.</pre>
+    </section>
+    <script>
+      async function runNaiveproxyAudit() {
+        const out = document.getElementById('out-naiveproxy-audit');
+        out.textContent = 'Running NaiveProxy Chrome-stack, Caddy probe_resistance & QUIC->H2 fallback loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/naiveproxy-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('naive-scenario').value,
+              target_os: document.getElementById('naive-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

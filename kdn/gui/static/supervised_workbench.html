@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.87.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.88.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.87.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.88.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -1096,6 +1096,31 @@
         <button onclick="runActiveProbeAudit()">Run Active-Probe &amp; Decoy Audit</button>
       </div>
       <pre id="out-active-probe-audit" class="mono">Ready — click Run Active-Probe &amp; Decoy Audit.</pre>
+    </section>
+
+    <section class="card span-12" id="sec-hysteria2-audit">
+      <h2>
+        <span>37. Hysteria 2 Brutal Congestion, Salamander/Gecko &amp; UDP Port-Hopping Auditor (v2.88.0)</span>
+        <span class="tag">local_hysteria2_udp_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="hy2-mig-scenario">
+            <option value="iran-cellular-udp-port-hop">iran-cellular-udp-port-hop</option>
+            <option value="salamander-gecko-and-masquerade-probe">salamander-gecko-and-masquerade-probe</option>
+            <option value="brutal-vs-bbr-nat-rebind-android-root">brutal-vs-bbr-nat-rebind-android-root</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="hy2-mig-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runHysteria2Audit()">Run Hysteria 2 UDP &amp; Port-Hop Audit</button>
+      </div>
+      <pre id="out-hysteria2-audit" class="mono">Ready — click Run Hysteria 2 UDP &amp; Port-Hop Audit.</pre>
     </section>
 
   </main>
@@ -2249,6 +2274,25 @@
           body: JSON.stringify({
             scenario: document.getElementById('ap-mig-scenario').value,
             target_os: document.getElementById('ap-mig-os').value
+          })
+        });
+        const data = await resp.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = 'Error: ' + err;
+      }
+    }
+
+    async function runHysteria2Audit() {
+      const out = document.getElementById('out-hysteria2-audit');
+      out.textContent = 'Running Hysteria 2 Brutal, Salamander/Gecko & 3-port UDP port-hopping loopback audit...';
+      try {
+        const resp = await fetch('/api/v2/eval/hysteria2-audit', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            scenario: document.getElementById('hy2-mig-scenario').value,
+            target_os: document.getElementById('hy2-mig-os').value
           })
         });
         const data = await resp.json();

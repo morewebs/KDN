@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-tuic-juicity-mieru-audit">
+      <h2>
+        <span>43. TUIC v5 + Juicity + Mieru Multiplexed TCP/UDP &amp; Congestion-Control Auditor (v2.94.0)</span>
+        <span class="tag">local_tjm_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="tjm-scenario">
+            <option value="tuic-v5-bbr-replay-hardening">tuic-v5-bbr-replay-hardening</option>
+            <option value="juicity-cert-pin-uos-blackout">juicity-cert-pin-uos-blackout</option>
+            <option value="mieru-multiplex-low-entropy-dpi">mieru-multiplex-low-entropy-dpi</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="tjm-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runTJMAudit()">Run TUIC v5 / Juicity / Mieru Audit</button>
+      </div>
+      <pre id="out-tuic-juicity-mieru-audit" class="mono">Ready — click Run TUIC v5 / Juicity / Mieru Audit.</pre>
+    </section>
+    <script>
+      async function runTJMAudit() {
+        const out = document.getElementById('out-tuic-juicity-mieru-audit');
+        out.textContent = 'Running TUIC v5 auth-timeout/replay, Juicity 64-hex cert-pin/UoS & Mieru portRange/time-window loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/tuic-juicity-mieru-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('tjm-scenario').value,
+              target_os: document.getElementById('tjm-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

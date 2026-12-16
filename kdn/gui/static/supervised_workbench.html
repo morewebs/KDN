@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.78.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.79.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.78.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.79.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -872,6 +872,27 @@
         <button onclick="runMasterReadinessAudit()">Run 6-Pillar Master Blackout Readiness Rollup</button>
       </div>
       <pre id="mra-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-readiness-bundle-exporter">
+      <h2>
+        <span>28. Offline Pre-Blackout Deployment Bundle &amp; Signed Readiness Attestation Exporter (v2.79.0)</span>
+        <span class="tag">local_signed_readiness_bundle</span>
+      </h2>
+      <div class="row">
+        <label>Target OS
+          <select id="rbe-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label>Signing Key
+          <input id="rbe-key" type="text" value="kdn-v279-default-attestation-key" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:230px;" />
+        </label>
+        <button onclick="runReadinessBundleExport()">Export &amp; Self-Verify Signed Bundle</button>
+        <button class="secondary" onclick="downloadReadinessBundleZip()">Download Signed Bundle .zip</button>
+      </div>
+      <pre id="rbe-output">Idle</pre>
     </section>
   </main>
 
@@ -1607,6 +1628,50 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    let lastReadinessBundleB64 = "";
+    let lastReadinessBundleName = "kdn-readiness-bundle.zip";
+
+    async function runReadinessBundleExport() {
+      const payload = {
+        target_os: document.getElementById("rbe-os").value || "linux",
+        signing_key: document.getElementById("rbe-key").value || "kdn-v279-default-attestation-key",
+        include_zip_base64: true
+      };
+      const out = document.getElementById("rbe-output");
+      out.textContent = "Exporting & self-verifying HMAC-SHA256 signed Pre-Blackout Deployment Bundle...";
+      try {
+        const res = await fetch("/api/v2/eval/export-readiness-bundle", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        lastReadinessBundleB64 = data.bundle_zip_base64 || "";
+        lastReadinessBundleName = data.bundle_filename || "kdn-readiness-bundle.zip";
+        const summary = Object.assign({}, data);
+        delete summary.bundle_zip_base64;
+        out.textContent = JSON.stringify(summary, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
+    }
+
+    function downloadReadinessBundleZip() {
+      if (!lastReadinessBundleB64) { return; }
+      const raw = atob(lastReadinessBundleB64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) { arr[i] = raw.charCodeAt(i); }
+      const blob = new Blob([arr], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = lastReadinessBundleName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     }
 
     async function runMasterReadinessAudit() {

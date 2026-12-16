@@ -344,6 +344,13 @@ from .v292_tools import (
     install_v292_mcp_extensions,
 )
 install_v292_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+from .v293_tools import (
+    V293_TOOLS_SCHEMA,
+    V293_TOOL_NAMES,
+    dispatch_v293_tool,
+    install_v293_mcp_extensions,
+)
+install_v293_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 
 __all__ = [
     "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",
@@ -509,6 +516,10 @@ __all__ = [
     "V292_TOOL_NAMES",
     "dispatch_v292_tool",
     "install_v292_mcp_extensions",
+    "V293_TOOLS_SCHEMA",
+    "V293_TOOL_NAMES",
+    "dispatch_v293_tool",
+    "install_v293_mcp_extensions",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
     "generate_triage_timeline",

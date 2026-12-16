@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.80.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.81.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.80.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.81.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -918,6 +918,33 @@
       </div>
       <pre id="dmo-output">Idle</pre>
     </section>
+    <section class="card span-12" id="sec-pq-reality-audit">
+      <h2>
+        <span>30. Post-Quantum X25519MLKEM768 REALITY ClientHello &amp; Sidecar Compatibility Auditor (v2.81.0)</span>
+        <span class="tag">local_pq_reality_loopback_audit</span>
+      </h2>
+      <div class="row">
+        <label>Scenario
+          <select id="pqr-scenario">
+            <option value="xray-v26.9.8-strict-pq">xray-v26.9.8-strict-pq</option>
+            <option value="dpi-2seg-reassembly-drop">dpi-2seg-reassembly-drop</option>
+            <option value="xray-v26.7.28-legacy-mixed">xray-v26.7.28-legacy-mixed</option>
+          </select>
+        </label>
+        <label>SNI
+          <input id="pqr-sni" type="text" value="www.microsoft.com" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:180px;" />
+        </label>
+        <label>Target OS
+          <select id="pqr-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runPqRealityAudit()">Run PQ X25519MLKEM768 REALITY Audit</button>
+      </div>
+      <pre id="pqr-output">Idle</pre>
+    </section>
   </main>
 
   <script>
@@ -1652,6 +1679,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runPqRealityAudit() {
+      const payload = {
+        scenario: document.getElementById("pqr-scenario").value || "xray-v26.9.8-strict-pq",
+        sni: document.getElementById("pqr-sni").value || "www.microsoft.com",
+        target_os: document.getElementById("pqr-os").value || "linux"
+      };
+      const out = document.getElementById("pqr-output");
+      out.textContent = "Auditing TLS 1.3 X25519MLKEM768 (0x11EC) key_share ordering & Xray v26.9.8+ REALITY compatibility...";
+      try {
+        const res = await fetch("/api/v2/eval/pq-reality-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runDnsMtuOptimize() {

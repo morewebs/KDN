@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.84.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.85.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.83.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.85.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -1020,6 +1020,31 @@
         <button onclick="runXhttpXmuxAudit()">Run XHTTP XMUX Audit</button>
       </div>
       <pre id="out-xhttp-xmux-audit" class="mono">Ready — click Run XHTTP XMUX Audit.</pre>
+    </section>
+
+    <section class="card span-12" id="sec-singbox-migration-audit">
+      <h2>
+        <span>34. sing-box 1.12–1.15+ Native Rule-Set, Endpoint, DNS &amp; Deprecated-Field Migration Auditor (v2.85.0)</span>
+        <span class="tag">local_singbox_migration_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="sb-mig-scenario">
+            <option value="legacy-1.10-iran-tun-to-1.14">legacy-1.10-iran-tun-to-1.14</option>
+            <option value="singbox-1.14-dns-evaluate-and-acme">singbox-1.14-dns-evaluate-and-acme</option>
+            <option value="singbox-1.15-tun-native-stack-android">singbox-1.15-tun-native-stack-android</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="sb-mig-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runSingboxMigrationAudit()">Run sing-box Migration Audit</button>
+      </div>
+      <pre id="out-singbox-migration-audit" class="mono">Ready — click Run sing-box Migration Audit.</pre>
     </section>
 
   </main>
@@ -2115,6 +2140,25 @@
           body: JSON.stringify({
             scenario: document.getElementById('xhttp-xmux-scenario').value,
             target_os: document.getElementById('xhttp-xmux-os').value
+          })
+        });
+        const data = await resp.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = 'Error: ' + err;
+      }
+    }
+
+    async function runSingboxMigrationAudit() {
+      const out = document.getElementById('out-singbox-migration-audit');
+      out.textContent = 'Running sing-box 1.12-1.15+ schema migration & loopback gate...';
+      try {
+        const resp = await fetch('/api/v2/eval/singbox-migration-audit', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            scenario: document.getElementById('sb-mig-scenario').value,
+            target_os: document.getElementById('sb-mig-os').value
           })
         });
         const data = await resp.json();

@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-dns-tunnel-audit">
+      <h2>
+        <span>38. DNSTT / VayDNS / Slipstream NS Delegation, Port-53 DNS-Router &amp; Multi-Resolver Auditor (v2.89.0)</span>
+        <span class="tag">local_dns_tunnel_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="dns-tun-scenario">
+            <option value="iran-dns-only-blackout-multitunnel">iran-dns-only-blackout-multitunnel</option>
+            <option value="slipstream-quic-vs-vaydns-edns-bottleneck">slipstream-quic-vs-vaydns-edns-bottleneck</option>
+            <option value="android-root-soar-tcp53-fallback">android-root-soar-tcp53-fallback</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="dns-tun-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runDnsTunnelAudit()">Run DNS Tunnel &amp; Port-53 Router Audit</button>
+      </div>
+      <pre id="out-dns-tunnel-audit" class="mono">Ready — click Run DNS Tunnel &amp; Port-53 Router Audit.</pre>
+    </section>
+    <script>
+      async function runDnsTunnelAudit() {
+        const out = document.getElementById('out-dns-tunnel-audit');
+        out.textContent = 'Running DNSTT/VayDNS/Slipstream NS delegation, Port-53 router, RFC 7766 TCP/53 & multi-resolver loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/dns-tunnel-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('dns-tun-scenario').value,
+              target_os: document.getElementById('dns-tun-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

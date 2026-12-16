@@ -5,6 +5,7 @@ Project KDN v2.52.0 — FastAPI Routes for Supervised Runtime Launcher & Workben
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -23,12 +24,30 @@ from ..router.supervised_proxy_daemon import RealBinaryInteropHarness
 v252_router = APIRouter(tags=["supervised-workbench-v252"])
 
 SUPERVISED_HTML = Path(__file__).parent / "static" / "supervised_workbench.html"
+SUPERVISED_SECTIONS_DIR = Path(__file__).parent / "static" / "sections"
+_TITLE_VER_RE = re.compile(r"(<title>Project KDN )v\d+\.\d+\.\d+")
+_BADGE_VER_RE = re.compile(r'(<span class="badge">)v\d+\.\d+\.\d+')
+
+
+def _render_supervised_html() -> str:
+    html = SUPERVISED_HTML.read_text(encoding="utf-8")
+    target = f"v{__version__}"
+    html = _TITLE_VER_RE.sub(rf"\1{target}", html, count=1)
+    html = _BADGE_VER_RE.sub(rf"\1{target}", html, count=1)
+    if SUPERVISED_SECTIONS_DIR.is_dir():
+        partials = [
+            p.read_text(encoding="utf-8")
+            for p in sorted(SUPERVISED_SECTIONS_DIR.glob("*.html"))
+        ]
+        if partials and "</main>" in html:
+            html = html.replace("</main>", "\n".join(partials) + "\n  </main>", 1)
+    return html
 
 
 @v252_router.get("/supervised", response_class=HTMLResponse)
 async def supervised_workbench_page() -> HTMLResponse:
     if SUPERVISED_HTML.exists():
-        return HTMLResponse(SUPERVISED_HTML.read_text(encoding="utf-8"))
+        return HTMLResponse(_render_supervised_html())
     return HTMLResponse("<h1>Supervised Runtime Workbench</h1><p>UI file missing.</p>")
 
 

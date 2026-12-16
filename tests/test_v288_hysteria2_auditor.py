@@ -124,7 +124,8 @@ def test_mcp_tool_108_and_cli_112_wired() -> None:
         )
     )
     assert mcp_res["passed"] is True
-    assert mcp_res["version"] == "2.88.0"
+    from kdn import __version__
+    assert mcp_res["version"] == __version__
 
     runner = CliRunner()
     cli_res = runner.invoke(

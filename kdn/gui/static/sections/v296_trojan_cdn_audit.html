@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-trojan-cdn-audit">
+      <h2>
+        <span>45. Trojan-GFW / Trojan-Go &amp; WebSocket-Mux + CDN Fallback Active-Probe Auditor (v2.96.0)</span>
+        <span class="tag">local_trojan_cdn_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="trojan-scenario">
+            <option value="trojan-gfw-fallback-alpn-hardening">trojan-gfw-fallback-alpn-hardening</option>
+            <option value="trojan-go-ws-cdn-shadowsocks-stealth">trojan-go-ws-cdn-shadowsocks-stealth</option>
+            <option value="singbox-trojan-h2mux-padding-blackout">singbox-trojan-h2mux-padding-blackout</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="trojan-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runTrojanCdnAudit()">Run Trojan / CDN Fallback Audit</button>
+      </div>
+      <pre id="out-trojan-cdn-audit" class="mono">Ready — click Run Trojan / CDN Fallback Audit.</pre>
+    </section>
+    <script>
+      async function runTrojanCdnAudit() {
+        const out = document.getElementById('out-trojan-cdn-audit');
+        out.textContent = 'Running Trojan 58-byte SHA224 fallback, WS CDN path/early-data & h2mux padding loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/trojan-cdn-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('trojan-scenario').value,
+              target_os: document.getElementById('trojan-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

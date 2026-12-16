@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.75.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.76.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.75.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.76.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -791,6 +791,39 @@
         <button onclick="runDpiReconAudit()">Run Active DPI Recon &amp; CDN Audit</button>
       </div>
       <pre id="dr-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-mimicry-relay-audit">
+      <h2>
+        <span>25. Offline Adaptive Traffic Mimicry, JA4/SNI Desync &amp; Tor/Chinvat Relay Hygiene Auditor (v2.76.0)</span>
+        <span class="tag">local_mimicry_relay_audit</span>
+      </h2>
+      <div class="row">
+        <label>Target OS
+          <select id="mr-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label>Traffic Profile
+          <select id="mr-profile">
+            <option value="aparat_hls_video">aparat_hls_video</option>
+            <option value="digikala_browsing">digikala_browsing</option>
+            <option value="shaparak_api">shaparak_api</option>
+            <option value="voip_webrtc_media">voip_webrtc_media</option>
+          </select>
+        </label>
+        <label>Chinvat Scenario
+          <select id="mr-chinvat">
+            <option value="dc-dns-sinkhole-failover">dc-dns-sinkhole-failover</option>
+            <option value="port-hop-dpi-evasion">port-hop-dpi-evasion</option>
+            <option value="tcp-rst-relay-cut">tcp-rst-relay-cut</option>
+          </select>
+        </label>
+        <button onclick="runMimicryRelayAudit()">Run Mimicry, JA4 &amp; Relay Hygiene Audit</button>
+      </div>
+      <pre id="mr-output">Idle</pre>
     </section>
   </main>
 
@@ -1526,6 +1559,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runMimicryRelayAudit() {
+      const payload = {
+        target_os: document.getElementById("mr-os").value || "linux",
+        traffic_profile: document.getElementById("mr-profile").value || "aparat_hls_video",
+        chinvat_scenario: document.getElementById("mr-chinvat").value || "dc-dns-sinkhole-failover"
+      };
+      const out = document.getElementById("mr-output");
+      out.textContent = "Running Offline Adaptive Traffic Mimicry, JA4/SNI Desync & Tor/Chinvat Relay Hygiene audit...";
+      try {
+        const res = await fetch("/api/v2/eval/mimicry-relay-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runDpiReconAudit() {

@@ -1,15 +1,16 @@
 ---
 name: kdn-blackout-networking
-description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 100-command CLI and 96-tool MCP server.
+description: Autonomous low-level censorship bypass, national internet blackout survival, 14 covert carriers (FakeHTTP, DNSTT/VayDNS v2 / NoizDNS + Soar TCP/53, ShadowTLS v3, AnyTLS, XHTTP v2 Dual-Path, Hysteria 2, AmneziaWG 2.0/3.1, QUIC v2/MASQUE, ECH SplitHTTP, gRPC, StegoICMP, Off-Grid DTN Mesh), Xray-core REALITY/XHTTP & sing-box sidecar synthesis, Windows WinDivert live packet-splitting, Rooted Android Magisk/KernelSU .zip packaging, self-healing multi-route failover daemon, Contextual Bandit selector, Chaos Harness, and Local AI Incident Triage using Project KDN's 101-command CLI and 97-tool MCP server.
 ---
 
-# Project KDN Blackout Networking Skill (v2.76.0)
+# Project KDN Blackout Networking Skill (v2.77.0)
 
 Use this skill to autonomously diagnose censorship regimes, run end-to-end censorship chaos and incident triage playbooks, and synthesize self-healing covert multi-route connectivity across **Windows, Linux, and Rooted Android (`su`)** via Project KDN (`kdn` CLI or `kdn mcp` JSON-RPC 2.0 tools).
 
 ## When to Use
 
 - Diagnosing a national internet outage, NIN intranet-only isolation, active-probe/TLS-downgrade MITM, DNS-only RR-filtering/UDP-53 blackout, or DPI/SNI throttling.
+- Running **Offline Off-Grid DTN Mesh, Store-and-Forward Spool & Zero-Fingerprint Crypto Handshake Auditor** (`kdn_mesh_crypto_audit` / `kdn mesh-crypto-audit` / `POST /api/v2/eval/mesh-crypto-audit`) to verify Noise_NK+PSK handshake, AEAD & ReplayWindow enforcement, PSK hardening & ClientAuthRegistry revocation, zero-knowledge DTN store-and-forward mule spooling & tombstone purging, authenticated UDP mesh beacon discovery & multi-hop exit routing, and Windows/Linux/Rooted Android off-grid readiness parity.
 - Running **Offline Adaptive Traffic Mimicry, JA4/SNI Desync & Tor/Chinvat Relay Hygiene Auditor** (`kdn_mimicry_relay_audit` / `kdn mimicry-relay-audit` / `POST /api/v2/eval/mimicry-relay-audit`) to verify JA4 GREASE-filtered fingerprinting, ML-evasion traffic shaping, uTLS SNI fragmentation & decoy responses, Tor WebTunnel/obfs4/Snowflake active-probe resistance, Chinvat domestic relay sinkhole failover & zero-trust loopback, and Windows/Linux/Rooted Android deployment parity.
 - Running **Offline Active DPI Recon, `blockcheck` Desync & Multi-CDN Edge Hygiene Auditor** (`kdn_dpi_recon_audit` / `kdn dpi-recon-audit` / `POST /api/v2/eval/dpi-recon-audit`) to verify PCAP-free DPI signature classification, `blockcheck` minimal desync winner ranking, stall-resistant Multi-CDN edge filtering & exports, OONI per-ASN drift & Iran `10.10.34.34-36` sinkhole correlation, and Windows/Linux/Rooted Android rule parity.
 - Running **Offline Next-Gen Covert Carrier Suite Auditor** (`kdn_nextgen_carrier_audit` / `kdn nextgen-carrier-audit` / `POST /api/v2/eval/nextgen-carrier-audit`) to verify ShadowTLS v3 active-probe immunity & `bad_record_mac` anti-splice, AnyTLS TLS-in-TLS padding & idle pooling, XHTTP v2 Dual-Path asymmetric XMUX/X-Padding, VayDNS v2 / NoizDNS + Soar 9-RR rotation & TCP/53 blackout fallback, and Windows/Linux/Rooted Android/Xray/sing-box parity.

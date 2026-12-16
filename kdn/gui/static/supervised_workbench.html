@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.76.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.77.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.76.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.77.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -824,6 +824,34 @@
         <button onclick="runMimicryRelayAudit()">Run Mimicry, JA4 &amp; Relay Hygiene Audit</button>
       </div>
       <pre id="mr-output">Idle</pre>
+    </section>
+
+    <section class="card span-12" id="sec-mesh-crypto-audit">
+      <h2>
+        <span>26. Offline Off-Grid DTN Mesh, Store-and-Forward Spool &amp; Zero-Fingerprint Crypto Handshake Auditor (v2.77.0)</span>
+        <span class="tag">local_mesh_crypto_audit</span>
+      </h2>
+      <div class="row">
+        <label>Target OS
+          <select id="mc-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label>Mesh Transport
+          <select id="mc-transport">
+            <option value="udp-lan-beacon">udp-lan-beacon</option>
+            <option value="wifi-direct-p2p">wifi-direct-p2p</option>
+            <option value="adb-usb-bridge">adb-usb-bridge</option>
+          </select>
+        </label>
+        <label>DTN Bundles
+          <input id="mc-bundles" type="number" min="1" max="8" value="3" />
+        </label>
+        <button onclick="runMeshCryptoAudit()">Run DTN Mesh &amp; Zero-Fingerprint Crypto Audit</button>
+      </div>
+      <pre id="mc-output">Idle</pre>
     </section>
   </main>
 
@@ -1559,6 +1587,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runMeshCryptoAudit() {
+      const payload = {
+        target_os: document.getElementById("mc-os").value || "linux",
+        mesh_transport: document.getElementById("mc-transport").value || "udp-lan-beacon",
+        bundle_count: parseInt(document.getElementById("mc-bundles").value || "3", 10)
+      };
+      const out = document.getElementById("mc-output");
+      out.textContent = "Running Offline Off-Grid DTN Mesh, Store-and-Forward Spool & Zero-Fingerprint Crypto Handshake audit...";
+      try {
+        const res = await fetch("/api/v2/eval/mesh-crypto-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runMimicryRelayAudit() {

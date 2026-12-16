@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-wg-over-tcp-audit">
+      <h2>
+        <span>44. WireGuard-over-TCP (wstunnel / udp2raw / phantun) Blackout Encapsulation Auditor (v2.95.0)</span>
+        <span class="tag">local_wg_tcp_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="wgtcp-scenario">
+            <option value="wstunnel-h2-sni-routing-loop">wstunnel-h2-sni-routing-loop</option>
+            <option value="udp2raw-faketcp-rst-crypto-hardening">udp2raw-faketcp-rst-crypto-hardening</option>
+            <option value="phantun-faketcp-nat-mtu-blackout">phantun-faketcp-nat-mtu-blackout</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="wgtcp-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runWgOverTcpAudit()">Run WireGuard-over-TCP Audit</button>
+      </div>
+      <pre id="out-wg-over-tcp-audit" class="mono">Ready — click Run WireGuard-over-TCP Audit.</pre>
+    </section>
+    <script>
+      async function runWgOverTcpAudit() {
+        const out = document.getElementById('out-wg-over-tcp-audit');
+        out.textContent = 'Running wstunnel upgrade-prefix, udp2raw FakeTCP RST/HMAC & phantun 12B MTU loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/wg-over-tcp-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('wgtcp-scenario').value,
+              target_os: document.getElementById('wgtcp-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

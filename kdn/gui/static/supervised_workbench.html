@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.85.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.86.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.85.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.86.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -1045,6 +1045,32 @@
         <button onclick="runSingboxMigrationAudit()">Run sing-box Migration Audit</button>
       </div>
       <pre id="out-singbox-migration-audit" class="mono">Ready — click Run sing-box Migration Audit.</pre>
+    </section>
+
+
+    <section class="card span-12" id="sec-anytls-masque-audit">
+      <h2>
+        <span>35. sing-box 1.14+ AnyTLS &amp; HTTP/3 CONNECT-UDP MASQUE Metadata-Leak &amp; Fingerprint Auditor (v2.86.0)</span>
+        <span class="tag">local_anytls_masque_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="am-mig-scenario">
+            <option value="anytls-1.14-metadata-leak-hardening">anytls-1.14-metadata-leak-hardening</option>
+            <option value="masque-h3-connect-udp-iran-throttle">masque-h3-connect-udp-iran-throttle</option>
+            <option value="dual-anytls-masque-android-root-blackout">dual-anytls-masque-android-root-blackout</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="am-mig-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runAnytlsMasqueAudit()">Run AnyTLS &amp; MASQUE Audit</button>
+      </div>
+      <pre id="out-anytls-masque-audit" class="mono">Ready — click Run AnyTLS &amp; MASQUE Audit.</pre>
     </section>
 
   </main>
@@ -2159,6 +2185,26 @@
           body: JSON.stringify({
             scenario: document.getElementById('sb-mig-scenario').value,
             target_os: document.getElementById('sb-mig-os').value
+          })
+        });
+        const data = await resp.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = 'Error: ' + err;
+      }
+    }
+
+
+    async function runAnytlsMasqueAudit() {
+      const out = document.getElementById('out-anytls-masque-audit');
+      out.textContent = 'Running AnyTLS 1.14+ & HTTP/3 CONNECT-UDP MASQUE loopback audit...';
+      try {
+        const resp = await fetch('/api/v2/eval/anytls-masque-audit', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            scenario: document.getElementById('am-mig-scenario').value,
+            target_os: document.getElementById('am-mig-os').value
           })
         });
         const data = await resp.json();

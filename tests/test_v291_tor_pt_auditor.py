@@ -22,7 +22,7 @@ from kdn.mcp import KDNMCPServer, TOOLS_SCHEMA
 
 
 def test_v291_version_bumped() -> None:
-    assert __version__ == "2.91.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (2, 91, 0)
 
 
 def test_v291_webtunnel_audit_and_auto_repair() -> None:

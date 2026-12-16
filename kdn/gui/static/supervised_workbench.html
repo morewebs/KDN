@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.79.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.80.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.79.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.80.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -893,6 +893,30 @@
         <button class="secondary" onclick="downloadReadinessBundleZip()">Download Signed Bundle .zip</button>
       </div>
       <pre id="rbe-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-dns-mtu-optimizer">
+      <h2>
+        <span>29. Adaptive Short-MTU DNS Tunnel &amp; Multi-Domain Rotation Optimizer (v2.80.0)</span>
+        <span class="tag">local_dns_mtu_loopback_probe</span>
+      </h2>
+      <div class="row">
+        <label>Scenario
+          <select id="dmo-scenario">
+            <option value="iran-strict-short-mtu-68b">iran-strict-short-mtu-68b</option>
+            <option value="iran-moderate-101b-edns512">iran-moderate-101b-edns512</option>
+            <option value="open-edns-1232b">open-edns-1232b</option>
+          </select>
+        </label>
+        <label>Target OS
+          <select id="dmo-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runDnsMtuOptimize()">Run DNS MTU &amp; Domain Quarantine Probe</button>
+      </div>
+      <pre id="dmo-output">Idle</pre>
     </section>
   </main>
 
@@ -1628,6 +1652,26 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runDnsMtuOptimize() {
+      const payload = {
+        scenario: document.getElementById("dmo-scenario").value || "iran-strict-short-mtu-68b",
+        target_os: document.getElementById("dmo-os").value || "linux"
+      };
+      const out = document.getElementById("dmo-output");
+      out.textContent = "Probing DNS wire-length ceiling, EDNS0 MTU & sinkholed apex domains...";
+      try {
+        const res = await fetch("/api/v2/eval/dns-mtu-optimize", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     let lastReadinessBundleB64 = "";

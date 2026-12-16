@@ -114,6 +114,7 @@ from kdn.gui.v278_routes import v278_router
 from kdn.gui.v279_routes import v279_router
 from kdn.gui.v280_routes import v280_router
 from kdn.gui.v281_routes import v281_router
+from kdn.gui.v282_routes import v282_router
 
 app.include_router(telemetry_router)
 app.include_router(shadowtls_vaydns_router)
@@ -152,6 +153,7 @@ app.include_router(v278_router)
 app.include_router(v279_router)
 app.include_router(v280_router)
 app.include_router(v281_router)
+app.include_router(v282_router)
 
 
 @app.get("/metrics")

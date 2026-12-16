@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-ss2022-cloak-audit">
+      <h2>
+        <span>42. Shadowsocks-2022 (SIP022/SIP023) + ShadowQUIC / Cloak Active-Probe &amp; Replay Auditor (v2.93.0)</span>
+        <span class="tag">local_ss2022_cloak_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="ss2022cloak-scenario">
+            <option value="ss2022-multiuser-eih-replay">ss2022-multiuser-eih-replay</option>
+            <option value="cloak-ss2022-active-probe-decoy">cloak-ss2022-active-probe-decoy</option>
+            <option value="shadowquic-jls-0rtt-android-root">shadowquic-jls-0rtt-android-root</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="ss2022cloak-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runSS2022CloakAudit()">Run SS-2022 / Cloak / ShadowQUIC Audit</button>
+      </div>
+      <pre id="out-ss2022-cloak-audit" class="mono">Ready — click Run SS-2022 / Cloak / ShadowQUIC Audit.</pre>
+    </section>
+    <script>
+      async function runSS2022CloakAudit() {
+        const out = document.getElementById('out-ss2022-cloak-audit');
+        out.textContent = 'Running SIP022 replay/timestamp, Cloak RedirAddr active-probe decoy & ShadowQUIC JLS 0-RTT loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/ss2022-cloak-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('ss2022cloak-scenario').value,
+              target_os: document.getElementById('ss2022cloak-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

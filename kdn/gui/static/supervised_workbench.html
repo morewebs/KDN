@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.82.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.83.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.82.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.83.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -947,7 +947,7 @@
     </section>
     <section class="card span-12" id="sec-vless-pq-verify">
       <h2>
-        <span>31. VLESS Native Post-Quantum Encryption (mlkem768x25519plus) &amp; ML-DSA-65 Handshake Verifier (v2.82.0)</span>
+        <span>31. VLESS Native Post-Quantum Encryption (mlkem768x25519plus) &amp; ML-DSA-65 Handshake Verifier (v2.83.0)</span>
         <span class="tag">local_vless_pq_loopback_gate</span>
       </h2>
       <div class="row">
@@ -971,6 +971,33 @@
         <button onclick="runVlessPqVerify()">Run VLESS PQ &amp; ML-DSA-65 Gate</button>
       </div>
       <pre id="vpq-output">Idle</pre>
+    </section>
+    <section class="card span-12" id="sec-finalmask-audit">
+      <h2>
+        <span>32. Xray-core FinalMask UDP/TCP Header Obfuscation &amp; Iran DPI Protocol-Whitelist Auditor (v2.83.0)</span>
+        <span class="tag">local_finalmask_dpi_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario
+          <select id="fm-scenario">
+            <option value="iran-udp-whitelist-mkcp-dns">iran-udp-whitelist-mkcp-dns</option>
+            <option value="iran-mci-mirage-tcp-sni">iran-mci-mirage-tcp-sni</option>
+            <option value="iran-ip-block-xdns-udphop">iran-ip-block-xdns-udphop</option>
+          </select>
+        </label>
+        <label>SNI
+          <input id="fm-sni" type="text" value="www.microsoft.com" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;width:180px;" />
+        </label>
+        <label>Target OS
+          <select id="fm-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runFinalmaskAudit()">Run FinalMask &amp; DPI Whitelist Gate</button>
+      </div>
+      <pre id="fm-output">Idle</pre>
     </section>
   </main>
 
@@ -1706,6 +1733,27 @@
         tbody.appendChild(tr);
       }
       document.getElementById("dt-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runFinalmaskAudit() {
+      const payload = {
+        scenario: document.getElementById("fm-scenario").value || "iran-udp-whitelist-mkcp-dns",
+        sni: document.getElementById("fm-sni").value || "www.microsoft.com",
+        target_os: document.getElementById("fm-os").value || "linux"
+      };
+      const out = document.getElementById("fm-output");
+      out.textContent = "Auditing Xray-core FinalMask UDP/TCP chains & Iran DPI protocol-whitelist gate...";
+      try {
+        const res = await fetch("/api/v2/eval/finalmask-audit", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = String(err);
+      }
     }
 
     async function runVlessPqVerify() {

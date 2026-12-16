@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project KDN v2.86.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
+  <title>Project KDN v2.87.0 — Supervised Runtime &amp; Censorship Drift Workbench</title>
   <style>
     :root {
       --bg: #070b14;
@@ -164,7 +164,7 @@
   <header>
     <div class="brand">
       <strong>Project KDN</strong>
-      <span class="badge">v2.86.0 · Supervised Runtime &amp; Drift Workbench</span>
+      <span class="badge">v2.87.0 · Supervised Runtime &amp; Drift Workbench</span>
     </div>
     <div class="controls">
       <a class="nav-link" href="/">← Classic Dark-Ops Workbench</a>
@@ -1071,6 +1071,31 @@
         <button onclick="runAnytlsMasqueAudit()">Run AnyTLS &amp; MASQUE Audit</button>
       </div>
       <pre id="out-anytls-masque-audit" class="mono">Ready — click Run AnyTLS &amp; MASQUE Audit.</pre>
+    </section>
+
+    <section class="card span-12" id="sec-active-probe-audit">
+      <h2>
+        <span>36. Active-Probe &amp; Decoy-Certificate Fallback Auditor (ShadowTLS v3 · REALITY · WebTunnel) (v2.87.0)</span>
+        <span class="tag">local_active_probe_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="ap-mig-scenario">
+            <option value="shadowtls-v3-strict-active-probe">shadowtls-v3-strict-active-probe</option>
+            <option value="reality-dest-cert-and-shortid-probe">reality-dest-cert-and-shortid-probe</option>
+            <option value="webtunnel-nginx-http2-cve-hardening">webtunnel-nginx-http2-cve-hardening</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="ap-mig-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runActiveProbeAudit()">Run Active-Probe &amp; Decoy Audit</button>
+      </div>
+      <pre id="out-active-probe-audit" class="mono">Ready — click Run Active-Probe &amp; Decoy Audit.</pre>
     </section>
 
   </main>
@@ -2205,6 +2230,25 @@
           body: JSON.stringify({
             scenario: document.getElementById('am-mig-scenario').value,
             target_os: document.getElementById('am-mig-os').value
+          })
+        });
+        const data = await resp.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = 'Error: ' + err;
+      }
+    }
+
+    async function runActiveProbeAudit() {
+      const out = document.getElementById('out-active-probe-audit');
+      out.textContent = 'Running ShadowTLS v3, REALITY & Tor WebTunnel active-probe loopback audit...';
+      try {
+        const resp = await fetch('/api/v2/eval/active-probe-audit', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            scenario: document.getElementById('ap-mig-scenario').value,
+            target_os: document.getElementById('ap-mig-os').value
           })
         });
         const data = await resp.json();

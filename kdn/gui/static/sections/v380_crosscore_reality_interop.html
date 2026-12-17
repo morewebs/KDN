@@ -1,0 +1,49 @@
+    <section class="card span-12" id="sec-v380-crosscore-reality-interop">
+      <h2>
+        <span>57. Cross-Core Xray-core 26.10+ &amp; sing-box 1.14+ VLESS REALITY + Hysteria2 Interop Verifier (v3.8.0)</span>
+        <span class="tag">crosscore_reality_schema_drift_v380</span>
+      </h2>
+      <div class="row">
+        <label>Interop Mode:
+          <select id="v380-mode">
+            <option value="xray-server-to-singbox-client">xray-server-to-singbox-client</option>
+            <option value="singbox-server-to-xray-client">singbox-server-to-xray-client</option>
+            <option value="dual-core-fleet-bundle">dual-core-fleet-bundle</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v380-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root (su)</option>
+          </select>
+        </label>
+        <label>SNI Decoy:
+          <input id="v380-sni" type="text" value="www.microsoft.com" />
+        </label>
+        <button onclick="runV380CrosscoreRealityInterop()">Synthesize &amp; Verify Cross-Core Pair</button>
+      </div>
+      <pre id="out-v380-crosscore-reality-interop" class="mono">Ready — click Synthesize &amp; Verify Cross-Core Pair.</pre>
+    </section>
+    <script>
+      async function runV380CrosscoreRealityInterop() {
+        const out = document.getElementById('out-v380-crosscore-reality-interop');
+        out.textContent = 'Running X25519 REALITY keypair check, sing-box 1.14 schema drift audit & loopback SNI gate...';
+        try {
+          const resp = await fetch('/api/v2/eval/v380-crosscore-reality-interop', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              mode: document.getElementById('v380-mode').value,
+              target_os: document.getElementById('v380-os').value,
+              sni: document.getElementById('v380-sni').value,
+              run_loopback_gate: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

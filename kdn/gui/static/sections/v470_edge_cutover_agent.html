@@ -1,0 +1,63 @@
+    <section class="card span-12" id="sec-v470-edge-cutover-agent">
+      <h2>
+        <span>66. Edge-Node Offline Cutover Applier, Dual-Channel Sync &amp; Auto-Rollback Receipt Engine (v4.7.0)</span>
+        <span class="tag">edge_cutover_agent_v470</span>
+      </h2>
+      <div class="row">
+        <label>Policy Epoch:
+          <input type="number" id="v470-epoch" value="3" min="2" max="999" style="width:72px;" />
+        </label>
+        <label>Autonomy Mode:
+          <select id="v470-mode">
+            <option value="supervised" selected>Supervised</option>
+            <option value="dry_run">Dry Run</option>
+          </select>
+        </label>
+        <label>Simulate Health Failure:
+          <select id="v470-fail-os">
+            <option value="none" selected>None (All Healthy)</option>
+            <option value="windows">Windows (Auto-Rollback)</option>
+            <option value="linux">Linux (Auto-Rollback)</option>
+            <option value="android-root">Rooted Android (Auto-Rollback)</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v470-optical-jam" /> Jam Optical (Failover to Acoustic-FSK)
+        </label>
+        <button onclick="runV470EdgeCutoverAgent()">Apply &amp; Verify Edge Cutover</button>
+        <button onclick="fetchV470Prometheus()">View Edge Cutover Prometheus</button>
+      </div>
+      <pre id="out-v470-edge-cutover-agent" class="mono">Ready — click Apply &amp; Verify Edge Cutover or View Edge Cutover Prometheus.</pre>
+    </section>
+    <script>
+      async function runV470EdgeCutoverAgent() {
+        const out = document.getElementById('out-v470-edge-cutover-agent');
+        out.textContent = 'Running dual-channel Fountain-QR + Acoustic-FSK sync, 3-OS TUF anti-rollback cutover, live loopback probes & Ed25519 receipt quorum...';
+        try {
+          const resp = await fetch('/api/v2/eval/v470-edge-cutover-agent', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              policy_epoch: parseInt(document.getElementById('v470-epoch').value, 10),
+              autonomy_mode: document.getElementById('v470-mode').value,
+              simulate_health_failure_os: document.getElementById('v470-fail-os').value,
+              simulate_optical_jam: document.getElementById('v470-optical-jam').checked,
+              include_rogue_receipt: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV470Prometheus() {
+        const out = document.getElementById('out-v470-edge-cutover-agent');
+        try {
+          const resp = await fetch('/api/v2/eval/v470-edge-cutover-agent/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

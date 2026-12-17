@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-cdn-fronting-worker-audit">
+      <h2>
+        <span>48. Domain-Fronting / CDN-Worker / WebSocket-Tunnel &amp; Host-SNI Parity Auditor (v2.99.0)</span>
+        <span class="tag">local_cdn_fronting_worker_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="cdn-front-scenario">
+            <option value="cloudflare-worker-ws-custom-domain-hardening">cloudflare-worker-ws-custom-domain-hardening</option>
+            <option value="azure-front-door-sni-parity-hardening">azure-front-door-sni-parity-hardening</option>
+            <option value="fastly-domain-fronting-ws-stealth">fastly-domain-fronting-ws-stealth</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="cdn-front-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runCdnFrontingWorkerAudit()">Run CDN Fronting / Worker Audit</button>
+      </div>
+      <pre id="out-cdn-fronting-worker-audit" class="mono">Ready — click Run CDN Fronting / Worker Audit.</pre>
+    </section>
+    <script>
+      async function runCdnFrontingWorkerAudit() {
+        const out = document.getElementById('out-cdn-fronting-worker-audit');
+        out.textContent = 'Running Cloudflare Worker ed=2048, Azure Front Door SNI parity & Fastly fronting loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/cdn-fronting-worker-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('cdn-front-scenario').value,
+              target_os: document.getElementById('cdn-front-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

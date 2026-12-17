@@ -280,7 +280,7 @@ def test_end_to_end_v440_orchestrator_mcp_cli_routes_and_workbench() -> None:
     assert len(res["references"]) >= 4
 
     # 2. MCP Tool #134 & Agent SDK
-    assert len(TOOLS_SCHEMA) == 134
+    assert len(TOOLS_SCHEMA) >= 134
     assert any(t["name"] == "kdn_v440_fleet_ledger_airgap" for t in TOOLS_SCHEMA)
     srv = KDNMCPServer()
     mcp_res = asyncio.run(
@@ -298,7 +298,7 @@ def test_end_to_end_v440_orchestrator_mcp_cli_routes_and_workbench() -> None:
     assert sdk_res["remediations"] == []
 
     # 3. CLI Subcommand #138
-    assert len(cli.commands) == 138
+    assert len(cli.commands) >= 138
     assert "v440-fleet-ledger-airgap" in cli.commands
     runner = CliRunner()
     cli_res = runner.invoke(

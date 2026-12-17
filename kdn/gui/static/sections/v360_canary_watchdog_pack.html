@@ -1,0 +1,52 @@
+    <section class="card span-12" id="sec-v360-canary-watchdog-pack">
+      <h2>
+        <span>55. Cross-Platform Pre-Blackout Canary Watchdog &amp; Magisk/KernelSU Packager (v3.6.0)</span>
+        <span class="tag">magisk_ksu_systemd_task_watchdog_v360</span>
+      </h2>
+      <div class="row">
+        <label>Target OS:
+          <select id="v360-os">
+            <option value="android-root">android-root (Magisk/KernelSU .zip)</option>
+            <option value="linux">linux (systemd service/timer .zip)</option>
+            <option value="windows">windows (Task Scheduler XML .zip)</option>
+          </select>
+        </label>
+        <label>Drill Scenario:
+          <select id="v360-scenario">
+            <option value="foci2026-pre-shutdown-cascade">foci2026-pre-shutdown-cascade</option>
+            <option value="jan2026-ipv6-bgp-withdrawal-precursor">jan2026-ipv6-bgp-withdrawal-precursor</option>
+            <option value="post-shutdown-partial-recovery">post-shutdown-partial-recovery</option>
+            <option value="normal-baseline">normal-baseline</option>
+          </select>
+        </label>
+        <label>Live Escalation Drill:
+          <select id="v360-drill">
+            <option value="true">enabled</option>
+            <option value="false">package-only</option>
+          </select>
+        </label>
+        <button onclick="runV360CanaryWatchdogPack()">Build &amp; Audit Watchdog Bundle</button>
+      </div>
+      <pre id="out-v360-canary-watchdog-pack" class="mono">Ready — click Build &amp; Audit Watchdog Bundle.</pre>
+    </section>
+    <script>
+      async function runV360CanaryWatchdogPack() {
+        const out = document.getElementById('out-v360-canary-watchdog-pack');
+        out.textContent = 'Building SHA-256 watchdog bundle & running live v3.5.0 -> v3.4.0 escalation drill...';
+        try {
+          const resp = await fetch('/api/v2/eval/v360-canary-watchdog-pack', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              target_os: document.getElementById('v360-os').value,
+              scenario: document.getElementById('v360-scenario').value,
+              run_escalation_drill: document.getElementById('v360-drill').value === 'true'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

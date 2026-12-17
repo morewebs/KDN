@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kdn-engine"
-version = "3.2.0"
+version = "3.3.0"
 description = "Project KDN: Agent-Drivable Low-Level Blackout Bypass, Covert Multi-Route Carrier, Mesh & DPI Evasion Engine (Linux, Windows, Rooted Android)"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,0 +1,65 @@
+    <section class="card span-12" id="sec-v440-fleet-ledger-airgap">
+      <h2>
+        <span>63. Multi-Host Ed25519 Fleet Ledger Aggregator, Air-Gap Fountain-QR/Acoustic-FSK Sync &amp; Auto-Remediation (v4.4.0)</span>
+        <span class="tag">fleet_ledger_airgap_v440</span>
+      </h2>
+      <div class="row">
+        <label>LLM Backend:
+          <select id="v440-backend">
+            <option value="ollama">ollama (/api/chat)</option>
+            <option value="vllm">vllm (/v1/chat/completions)</option>
+            <option value="llamacpp">llamacpp (/v1/chat/completions)</option>
+          </select>
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v440-channel">
+            <option value="both">both (Fountain-QR + Acoustic-FSK)</option>
+            <option value="fountain-qr">fountain-qr</option>
+            <option value="acoustic-fsk">acoustic-fsk</option>
+          </select>
+        </label>
+        <label>Acoustic Profile:
+          <select id="v440-acoustic">
+            <option value="audible">audible (1.8-3.9 kHz)</option>
+            <option value="ultrasound">ultrasound (15.2-18.2 kHz)</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v440-remediate" checked /> Auto-Remediate Degraded Nodes
+        </label>
+        <button onclick="runV440FleetAirgap()">Run v4.4.0 Fleet Air-Gap &amp; Remediate</button>
+        <button onclick="fetchV440Prometheus()">View Prometheus Metrics</button>
+      </div>
+      <pre id="out-v440-fleet-ledger-airgap" class="mono">Ready — click Run v4.4.0 Fleet Air-Gap &amp; Remediate or View Prometheus Metrics.</pre>
+    </section>
+    <script>
+      async function runV440FleetAirgap() {
+        const out = document.getElementById('out-v440-fleet-ledger-airgap');
+        out.textContent = 'Running 3-OS Ed25519 fleet ledger aggregation, Fountain-QR/Acoustic-FSK air-gap sync & autonomous remediation...';
+        try {
+          const resp = await fetch('/api/v2/eval/v440-fleet-ledger-airgap', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              backend: document.getElementById('v440-backend').value,
+              airgap_channel: document.getElementById('v440-channel').value,
+              acoustic_profile: document.getElementById('v440-acoustic').value,
+              auto_remediate: document.getElementById('v440-remediate').checked
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV440Prometheus() {
+        const out = document.getElementById('out-v440-fleet-ledger-airgap');
+        try {
+          const resp = await fetch('/api/v2/eval/v440-fleet-ledger-airgap/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

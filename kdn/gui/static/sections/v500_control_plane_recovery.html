@@ -1,0 +1,59 @@
+    <section class="card span-12" id="sec-v500-control-plane-recovery">
+      <h2>
+        <span>69. Ed25519 Control-Plane Snapshot &amp; Air-Gapped Standby Cold-Boot Recovery (v5.0.0)</span>
+        <span class="tag">control_plane_recovery_v500</span>
+      </h2>
+      <div class="row">
+        <label>Initial Epoch:
+          <input type="number" id="v500-epoch" value="5" min="2" max="998" style="width:72px;" />
+        </label>
+        <label>Canary OS:
+          <select id="v500-canary-os">
+            <option value="android-root" selected>Rooted Android (su)</option>
+            <option value="windows">Windows</option>
+            <option value="linux">Linux</option>
+          </select>
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v500-jam">
+            <option value="false" selected>Fountain-QR Optical (20% Drop)</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK Failover</option>
+          </select>
+        </label>
+        <button onclick="runV500RecoveryDrill()">Run Standby Cold-Boot Drill</button>
+        <button onclick="fetchV500Prometheus()">View Recovery Prometheus</button>
+      </div>
+      <pre id="out-v500-control-plane-recovery" class="mono">Ready — click Run Standby Cold-Boot Drill or View Recovery Prometheus.</pre>
+    </section>
+    <script>
+      async function runV500RecoveryDrill() {
+        const out = document.getElementById('out-v500-control-plane-recovery');
+        out.textContent = 'Hot-backing up WAL SQLite stores, signing Ed25519 snapshot, syncing air-gap receipt, cold-booting standby, and testing CVE-2025-2888 rollback rejection...';
+        try {
+          const resp = await fetch('/api/v2/eval/v500-control-plane-recovery', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              initial_policy_epoch: parseInt(document.getElementById('v500-epoch').value, 10),
+              canary_os: document.getElementById('v500-canary-os').value,
+              simulate_canary_failure: true,
+              simulate_optical_jam: document.getElementById('v500-jam').value === 'true',
+              autonomy_mode: 'supervised'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV500Prometheus() {
+        const out = document.getElementById('out-v500-control-plane-recovery');
+        try {
+          const resp = await fetch('/api/v2/eval/v500-control-plane-recovery/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

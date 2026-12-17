@@ -72,6 +72,7 @@ from .v460_cmds import register_v460_commands
 from .v470_cmds import register_v470_commands
 from .v480_cmds import register_v480_commands
 from .v490_cmds import register_v490_commands
+from .v500_cmds import register_v500_commands
 
 register_shadowtls_vaydns_commands(cli)
 register_ecosystem_v246_commands(cli)
@@ -146,6 +147,7 @@ register_v460_commands(cli)
 register_v470_commands(cli)
 register_v480_commands(cli)
 register_v490_commands(cli)
+register_v500_commands(cli)
 
 __all__ = [
     "cli",
@@ -222,4 +224,5 @@ __all__ = [
     "register_v470_commands",
     "register_v480_commands",
     "register_v490_commands",
+    "register_v500_commands",
 ]

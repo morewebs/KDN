@@ -1,0 +1,51 @@
+    <section class="card span-12" id="sec-v370-canary-fleet-telemetry">
+      <h2>
+        <span>56. Live Telemetry v3 Canary Fleet Aggregator &amp; Cross-ASN Quorum Dashboard (v3.7.0)</span>
+        <span class="tag">fleet_quorum_prometheus_otlp_v370</span>
+      </h2>
+      <div class="row">
+        <label>Fleet Profile:
+          <select id="v370-profile">
+            <option value="iran-multi-asn-cascade">iran-multi-asn-cascade (RED Quorum)</option>
+            <option value="localized-mobile-evening-throttle">localized-mobile-evening-throttle (AMBER Quorum)</option>
+            <option value="nominal-baseline">nominal-baseline (GREEN Quorum)</option>
+          </select>
+        </label>
+        <label>Quorum Threshold:
+          <select id="v370-quorum">
+            <option value="0.5">0.50 (50% ASNs)</option>
+            <option value="0.75">0.75 (75% ASNs)</option>
+            <option value="0.33">0.33 (33% ASNs)</option>
+          </select>
+        </label>
+        <label>Live v3.5.0 Probe:
+          <select id="v370-live-probe">
+            <option value="true">enabled</option>
+            <option value="false">synthetic-only</option>
+          </select>
+        </label>
+        <button onclick="runV370CanaryFleetTelemetry()">Aggregate Fleet &amp; Export Prometheus/OTLP</button>
+      </div>
+      <pre id="out-v370-canary-fleet-telemetry" class="mono">Ready — click Aggregate Fleet &amp; Export Prometheus/OTLP.</pre>
+    </section>
+    <script>
+      async function runV370CanaryFleetTelemetry() {
+        const out = document.getElementById('out-v370-canary-fleet-telemetry');
+        out.textContent = 'Correlating Windows, Linux & Rooted Android canary watchdogs with OONI /24 sanitization...';
+        try {
+          const resp = await fetch('/api/v2/eval/v370-canary-fleet-telemetry', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              profile: document.getElementById('v370-profile').value,
+              quorum_threshold: parseFloat(document.getElementById('v370-quorum').value),
+              run_live_canary_probe: document.getElementById('v370-live-probe').value === 'true'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

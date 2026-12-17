@@ -1,0 +1,83 @@
+    <section class="card span-12" id="sec-v430-multiturn-ledger-bundle">
+      <h2>
+        <span>62. Multi-Turn Local-LLM Recovery Loop &amp; Ed25519-Signed Drill-Ledger Fleet-Diff Bundle (v4.3.0)</span>
+        <span class="tag">multiturn_ledger_bundle_v430</span>
+      </h2>
+      <div class="row">
+        <label>LLM Backend:
+          <select id="v430-backend">
+            <option value="ollama">ollama (/api/chat)</option>
+            <option value="vllm">vllm (/v1/chat/completions)</option>
+            <option value="llamacpp">llamacpp (/v1/chat/completions)</option>
+          </select>
+        </label>
+        <label>Drill Scenario:
+          <select id="v430-scenario">
+            <option value="iran-phased-nin-blackout-drill">iran-phased-nin-blackout-drill</option>
+            <option value="russia-tspu-pq-dpi-drill">russia-tspu-pq-dpi-drill</option>
+            <option value="cellular-udp-throttle-sni-lockdown-drill">cellular-udp-throttle-sni-lockdown-drill</option>
+            <option value="total-rf-airgap-mesh-drill">total-rf-airgap-mesh-drill</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v430-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root (su)</option>
+          </select>
+        </label>
+        <label>Max Turns:
+          <input type="number" id="v430-max-turns" value="4" min="1" max="8" style="width: 56px;" />
+        </label>
+        <label>
+          <input type="checkbox" id="v430-live-probe" /> Live Local Probe
+        </label>
+        <button onclick="runV430MultiturnBundle()">Run v4.3.0 Multi-Turn &amp; Ed25519 Diff</button>
+        <button onclick="streamV430MultiturnSse()">Stream Multi-Turn SSE</button>
+      </div>
+      <pre id="out-v430-multiturn-ledger-bundle" class="mono">Ready — click Run v4.3.0 Multi-Turn &amp; Ed25519 Diff or Stream Multi-Turn SSE.</pre>
+    </section>
+    <script>
+      async function runV430MultiturnBundle() {
+        const out = document.getElementById('out-v430-multiturn-ledger-bundle');
+        out.textContent = 'Running bounded multi-turn Local-LLM recovery loop, Ed25519 snapshot signing & cross-host fleet diff...';
+        try {
+          const resp = await fetch('/api/v2/eval/v430-multiturn-ledger-bundle', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              backend: document.getElementById('v430-backend').value,
+              scenario: document.getElementById('v430-scenario').value,
+              target_os: document.getElementById('v430-os').value,
+              max_turns: parseInt(document.getElementById('v430-max-turns').value, 10) || 4,
+              live_probe: document.getElementById('v430-live-probe').checked
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function streamV430MultiturnSse() {
+        const out = document.getElementById('out-v430-multiturn-ledger-bundle');
+        out.textContent = 'Streaming MCP 2026-07-28 multi-turn notifications/progress SSE frames...\n';
+        try {
+          const resp = await fetch('/api/v2/mcp/v430-multiturn-stream', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              backend: document.getElementById('v430-backend').value,
+              scenario: document.getElementById('v430-scenario').value,
+              target_os: document.getElementById('v430-os').value,
+              max_turns: parseInt(document.getElementById('v430-max-turns').value, 10) || 4,
+              live_probe: document.getElementById('v430-live-probe').checked
+            })
+          });
+          const text = await resp.text();
+          out.textContent = text;
+        } catch (err) {
+          out.textContent = 'SSE Error: ' + err;
+        }
+      }
+    </script>

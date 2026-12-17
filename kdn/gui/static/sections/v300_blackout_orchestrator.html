@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-v300-blackout-orchestrator">
+      <h2>
+        <span>49. Grand Blackout Readiness Meta-Orchestrator &amp; Multi-Tier Failover Matrix (v3.0.0)</span>
+        <span class="tag">v300_6tier_failover_cascade_gate</span>
+      </h2>
+      <div class="row">
+        <label>Blackout Profile:
+          <select id="v300-profile">
+            <option value="iran-nin-tiered-failover">iran-nin-tiered-failover</option>
+            <option value="total-blackout-survival-stack">total-blackout-survival-stack</option>
+            <option value="enterprise-multi-carrier-go-nogo">enterprise-multi-carrier-go-nogo</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v300-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runV300BlackoutOrchestrator()">Run v3.0.0 Grand Readiness Orchestrator</button>
+      </div>
+      <pre id="out-v300-blackout-orchestrator" class="mono">Ready — click Run v3.0.0 Grand Readiness Orchestrator.</pre>
+    </section>
+    <script>
+      async function runV300BlackoutOrchestrator() {
+        const out = document.getElementById('out-v300-blackout-orchestrator');
+        out.textContent = 'Running 6-tier v3.0.0 Grand Blackout Readiness Meta-Orchestrator & loopback failover cascade...';
+        try {
+          const resp = await fetch('/api/v2/eval/v300-blackout-orchestrator', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              profile: document.getElementById('v300-profile').value,
+              target_os: document.getElementById('v300-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

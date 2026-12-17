@@ -1,0 +1,55 @@
+    <section class="card span-12" id="sec-v410-discovery-llm-eval">
+      <h2>
+        <span>60. MCP Discovery (/.well-known/mcp.json &amp; SEP-2127), Local-LLM Loopback Eval &amp; Drill-History Diff (v4.1.0)</span>
+        <span class="tag">discovery_llm_eval_v410</span>
+      </h2>
+      <div class="row">
+        <label>LLM Backend:
+          <select id="v410-backend">
+            <option value="ollama">ollama</option>
+            <option value="vllm">vllm</option>
+            <option value="llamacpp">llamacpp</option>
+          </select>
+        </label>
+        <label>Drill Scenario:
+          <select id="v410-scenario">
+            <option value="iran-phased-nin-blackout-drill">iran-phased-nin-blackout-drill</option>
+            <option value="russia-tspu-pq-dpi-drill">russia-tspu-pq-dpi-drill</option>
+            <option value="cellular-udp-throttle-sni-lockdown-drill">cellular-udp-throttle-sni-lockdown-drill</option>
+            <option value="total-rf-airgap-mesh-drill">total-rf-airgap-mesh-drill</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v410-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root (su)</option>
+          </select>
+        </label>
+        <button onclick="runV410DiscoveryLlmEval()">Run v4.1.0 Discovery &amp; LLM Eval</button>
+        <a href="/.well-known/mcp.json" target="_blank" style="color:#06b6d4;margin-left:8px;">/.well-known/mcp.json</a>
+        <a href="/.well-known/ai-catalog.json" target="_blank" style="color:#06b6d4;margin-left:8px;">/.well-known/ai-catalog.json</a>
+      </div>
+      <pre id="out-v410-discovery-llm-eval" class="mono">Ready — click Run v4.1.0 Discovery &amp; LLM Eval.</pre>
+    </section>
+    <script>
+      async function runV410DiscoveryLlmEval() {
+        const out = document.getElementById('out-v410-discovery-llm-eval');
+        out.textContent = 'Running SEP-2127 discovery, Ollama/vLLM schema parity & tool-call loopback eval, and HMAC drill diff...';
+        try {
+          const resp = await fetch('/api/v2/eval/v410-discovery-llm-eval', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              backend: document.getElementById('v410-backend').value,
+              scenario: document.getElementById('v410-scenario').value,
+              target_os: document.getElementById('v410-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

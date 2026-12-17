@@ -1,0 +1,57 @@
+    <section class="card span-12" id="sec-v400-blackout-drill">
+      <h2>
+        <span>59. Autonomous Local-AI Blackout Drill Runner &amp; MCP Playbook Harness (v4.0.0)</span>
+        <span class="tag">autonomous_mcp_drill_v400</span>
+      </h2>
+      <div class="row">
+        <label>Drill Scenario:
+          <select id="v400-scenario">
+            <option value="iran-phased-nin-blackout-drill">iran-phased-nin-blackout-drill</option>
+            <option value="russia-tspu-pq-dpi-drill">russia-tspu-pq-dpi-drill</option>
+            <option value="cellular-udp-throttle-sni-lockdown-drill">cellular-udp-throttle-sni-lockdown-drill</option>
+            <option value="total-rf-airgap-mesh-drill">total-rf-airgap-mesh-drill</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v400-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root (su)</option>
+          </select>
+        </label>
+        <label>Autonomy Mode:
+          <select id="v400-autonomy">
+            <option value="dry_run">dry_run</option>
+            <option value="supervised">supervised</option>
+            <option value="autonomous">autonomous</option>
+          </select>
+        </label>
+        <label>
+          <input id="v400-approve" type="checkbox" /> Approve High-Risk Cutover
+        </label>
+        <button onclick="runV400BlackoutDrill()">Run 6-Stage MCP Blackout Drill</button>
+      </div>
+      <pre id="out-v400-blackout-drill" class="mono">Ready — click Run 6-Stage MCP Blackout Drill.</pre>
+    </section>
+    <script>
+      async function runV400BlackoutDrill() {
+        const out = document.getElementById('out-v400-blackout-drill');
+        out.textContent = 'Running 6-stage JSON-RPC 2.0 MCP blackout drill & sealing HMAC-SHA256 JSONL audit trail...';
+        try {
+          const resp = await fetch('/api/v2/eval/v400-blackout-drill', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('v400-scenario').value,
+              target_os: document.getElementById('v400-os').value,
+              autonomy_mode: document.getElementById('v400-autonomy').value,
+              approve_high_risk: document.getElementById('v400-approve').checked
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

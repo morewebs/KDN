@@ -1,0 +1,52 @@
+    <section class="card span-12" id="sec-v350-pre-blackout-canary">
+      <h2>
+        <span>54. FOCI-2026 Pre-Blackout Canary Detector &amp; Auto-Staging Engine (v3.5.0)</span>
+        <span class="tag">foci2026_quic_dnstcp_ipv6_bgp_canary</span>
+      </h2>
+      <div class="row">
+        <label>Canary Scenario:
+          <select id="v350-scenario">
+            <option value="foci2026-pre-shutdown-cascade">foci2026-pre-shutdown-cascade</option>
+            <option value="jan2026-ipv6-bgp-withdrawal-precursor">jan2026-ipv6-bgp-withdrawal-precursor</option>
+            <option value="post-shutdown-partial-recovery">post-shutdown-partial-recovery</option>
+            <option value="normal-baseline">normal-baseline</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v350-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label>Auto-Stage Ed25519 Bundle:
+          <select id="v350-autostage">
+            <option value="true">enabled</option>
+            <option value="false">disabled</option>
+          </select>
+        </label>
+        <button onclick="runV350PreBlackoutCanary()">Run Pre-Blackout Canary</button>
+      </div>
+      <pre id="out-v350-pre-blackout-canary" class="mono">Ready — click Run Pre-Blackout Canary.</pre>
+    </section>
+    <script>
+      async function runV350PreBlackoutCanary() {
+        const out = document.getElementById('out-v350-pre-blackout-canary');
+        out.textContent = 'Running live QUIC Initial + DNS-over-TCP loopback canaries & auto-staging check...';
+        try {
+          const resp = await fetch('/api/v2/eval/v350-pre-blackout-canary', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('v350-scenario').value,
+              target_os: document.getElementById('v350-os').value,
+              auto_stage: document.getElementById('v350-autostage').value === 'true'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

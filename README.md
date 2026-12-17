@@ -3,15 +3,15 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v4.8.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v4.8.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v4.9.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v4.9.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-923%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="923 Passing Tests"/>
-  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge&logo=windows&logoColor=white" alt="Windows, Linux, Rooted Android"/>
-  <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
+  <img src="https://img.shields.io/badge/tests-926%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="926 Passing Tests"/>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge&logo=android&logoColor=white" alt="Windows, Linux, Rooted Android"/>
+  <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge&logo=openai&logoColor=white" alt="Local AI MCP Server"/>
 </p>
 
 <p>
-  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 138-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
+  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 139-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
 </p>
 
 <p>
@@ -151,10 +151,10 @@ kdn mcp
 
 ## Local AI MCP & CLI
 
-Project KDN exposes **138 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **142 CLI subcommands**:
+Project KDN exposes **139 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **143 CLI subcommands**:
 
 <details>
-<summary><strong>View all 138 MCP Tools &amp; 142 CLI Commands</strong></summary>
+<summary><strong>View all 139 MCP Tools &amp; 143 CLI Commands</strong></summary>
 
 | Category | MCP Tools (`kdn mcp`) | CLI Commands (`kdn --json ...`) |
 | :--- | :--- | :--- |
@@ -162,7 +162,7 @@ Project KDN exposes **138 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) 
 | **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_sidecar_supervise`, `kdn_chinvat_orchestrate`, `kdn_synthesize_tor_bridge`, `kdn_traffic_mimicry`, `kdn_amneziawg_v2`, `kdn_hysteria2`, `kdn_ech_bootstrap`, `kdn_ech_splithttp_test`, `kdn_anytls`, `kdn_xhttp_dual`, `kdn_shadowtls_v3`, `kdn_vaydns_noiz`, `kdn_v380_crosscore_reality_interop` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `sidecar-supervise`, `chinvat-relay`, `tor-synth`, `mimicry-test`, `awg2`, `hy2`, `ech-bootstrap`, `ech-splithttp-test`, `anytls`, `xhttp-dual`, `shadowtls-v3`, `vaydns-noiz`, `v380-crosscore-reality-interop` |
 | **Benchmarks & Testing** | `kdn_benchmark_carriers`, `kdn_self_test_loopback`, `kdn_keygen`, `kdn_bootstrap_bundle` | `bench`, `selftest`, `keygen`, `bootstrap-export`, `bootstrap-import` |
 | **OS Hooks & Android Root** | `kdn_os_hook_plan`, `kdn_android_netd_bypass`, `kdn_android_adb_bridge`, `kdn_build_magisk_module`, `kdn_package_magisk_zip`, `kdn_windivert_live_plan`, `kdn_android_study_module`, `kdn_host_study_service`, `kdn_android_module_audit`, `kdn_v360_canary_watchdog_pack`, `kdn_v370_canary_fleet_telemetry`, `kdn_v390_windivert_desync_pack` | `os-hook`, `android-netd`, `android-adb`, `magisk-build`, `magisk-zip`, `windivert-live`, `android-study-module`, `host-study-service`, `android-module-audit`, `v360-canary-watchdog-pack`, `v370-canary-fleet-telemetry`, `v390-windivert-desync-pack` |
-| **Runtime & Failover** | `kdn_failover_drill`, `kdn_live_failover_test`, `kdn_live_dns_striping_failover`, `kdn_live_dtn_mesh_sync`, `kdn_live_mesh_discovery`, `kdn_live_bonded_striping`, `kdn_live_udp_obfs_failover`, `kdn_live_tls_in_tls_failover`, `kdn_live_xhttp_failover`, `kdn_live_shadowtls_failover`, `kdn_live_vaydns_failover`, `kdn_policy_autotune`, `kdn_dns_proxy`, `kdn_tun_leak_audit`, `kdn_split_tunnel`, `kdn_ruleset_compile`, `kdn_subscription_sync`, `kdn_meta_converter`, `kdn_session_migration`, `kdn_chaos_suite`, `kdn_oob_rendezvous`, `kdn_observability_replay`, `kdn_triage_playbook`, `kdn_bandit_select`, `kdn_supervised_proxy_daemon`, `kdn_real_binary_interop`, `kdn_core_process_bridge`, `kdn_bandit_drift_eval`, `kdn_supervised_launch`, `kdn_bandit_scheduler`, `kdn_compare_isp_reports`, `kdn_field_study_runner`, `kdn_study_bundle_importer`, `kdn_paper_artifact_compiler`, `kdn_study_fleet_merger`, `kdn_v400_blackout_drill`, `kdn_v410_discovery_llm_eval`, `kdn_v420_live_llm_sse_ledger`, `kdn_v430_multiturn_ledger_bundle`, `kdn_v440_fleet_ledger_airgap`, `kdn_v450_fleet_ledger_store`, `kdn_v460_drift_bandit_cutover`, `kdn_v470_edge_cutover_agent`, `kdn_v480_rollback_feedback_replanner` *(+ Prometheus `/metrics` & SSE)* | `daemon`, `policy-tune`, `live-failover-test`, `dns-failover-test`, `dtn-sync-test`, `mesh-discover-test`, `bond-test`, `udp-failover-test`, `tls-failover-test`, `xhttp-failover-test`, `shadowtls-failover-test`, `vaydns-failover-test`, `dns-proxy`, `leak-audit`, `split-tunnel`, `ruleset-compile`, `sub-sync`, `meta-convert`, `migrate-session`, `chaos-test`, `oob-rendezvous`, `observability`, `triage`, `bandit`, `supervised-proxy`, `interop-check`, `core-bridge`, `bandit-drift-eval`, `up-supervised`, `bandit-scheduler`, `compare-isp-reports`, `field-study`, `study-import`, `paper-build`, `study-fleet-merge`, `v400-blackout-drill`, `v410-discovery-llm-eval`, `v420-live-llm-sse-ledger`, `v430-multiturn-ledger-bundle`, `v440-fleet-ledger-airgap`, `v450-fleet-ledger-store`, `v460-drift-bandit-cutover`, `v470-edge-cutover-agent`, `v480-rollback-feedback-replanner`, `server`, `up --auto-failover`, `gui`, `mcp` |
+| **Runtime & Failover** | `kdn_failover_drill`, `kdn_live_failover_test`, `kdn_live_dns_striping_failover`, `kdn_live_dtn_mesh_sync`, `kdn_live_mesh_discovery`, `kdn_live_bonded_striping`, `kdn_live_udp_obfs_failover`, `kdn_live_tls_in_tls_failover`, `kdn_live_xhttp_failover`, `kdn_live_shadowtls_failover`, `kdn_live_vaydns_failover`, `kdn_policy_autotune`, `kdn_dns_proxy`, `kdn_tun_leak_audit`, `kdn_split_tunnel`, `kdn_ruleset_compile`, `kdn_subscription_sync`, `kdn_meta_converter`, `kdn_session_migration`, `kdn_chaos_suite`, `kdn_oob_rendezvous`, `kdn_observability_replay`, `kdn_triage_playbook`, `kdn_bandit_select`, `kdn_supervised_proxy_daemon`, `kdn_real_binary_interop`, `kdn_core_process_bridge`, `kdn_bandit_drift_eval`, `kdn_supervised_launch`, `kdn_bandit_scheduler`, `kdn_compare_isp_reports`, `kdn_field_study_runner`, `kdn_study_bundle_importer`, `kdn_paper_artifact_compiler`, `kdn_study_fleet_merger`, `kdn_v400_blackout_drill`, `kdn_v410_discovery_llm_eval`, `kdn_v420_live_llm_sse_ledger`, `kdn_v430_multiturn_ledger_bundle`, `kdn_v440_fleet_ledger_airgap`, `kdn_v450_fleet_ledger_store`, `kdn_v460_drift_bandit_cutover`, `kdn_v470_edge_cutover_agent`, `kdn_v480_rollback_feedback_replanner`, `kdn_v490_canary_wave_rollout` *(+ Prometheus `/metrics` & SSE)* | `daemon`, `policy-tune`, `live-failover-test`, `dns-failover-test`, `dtn-sync-test`, `mesh-discover-test`, `bond-test`, `udp-failover-test`, `tls-failover-test`, `xhttp-failover-test`, `shadowtls-failover-test`, `vaydns-failover-test`, `dns-proxy`, `leak-audit`, `split-tunnel`, `ruleset-compile`, `sub-sync`, `meta-convert`, `migrate-session`, `chaos-test`, `oob-rendezvous`, `observability`, `triage`, `bandit`, `supervised-proxy`, `interop-check`, `core-bridge`, `bandit-drift-eval`, `up-supervised`, `bandit-scheduler`, `compare-isp-reports`, `field-study`, `study-import`, `paper-build`, `study-fleet-merge`, `v400-blackout-drill`, `v410-discovery-llm-eval`, `v420-live-llm-sse-ledger`, `v430-multiturn-ledger-bundle`, `v440-fleet-ledger-airgap`, `v450-fleet-ledger-store`, `v460-drift-bandit-cutover`, `v470-edge-cutover-agent`, `v480-rollback-feedback-replanner`, `v490-canary-wave-rollout`, `server`, `up --auto-failover`, `gui`, `mcp` |
 
 </details>
 
@@ -172,7 +172,7 @@ Project KDN exposes **138 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) 
 pytest -v
 ```
 
-All **923 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **926 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

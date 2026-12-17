@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v480-rollback-feedback-replanner">
+      <h2>
+        <span>67. Fleet Receipt Ingestion &amp; Automatic Rollback-Feedback Bandit Re-Planner (v4.8.0)</span>
+        <span class="tag">rollback_feedback_replanner_v480</span>
+      </h2>
+      <div class="row">
+        <label>Initial Epoch:
+          <input type="number" id="v480-epoch" value="3" min="2" max="998" style="width:72px;" />
+        </label>
+        <label>Simulate Health Failure OS:
+          <select id="v480-fail-os">
+            <option value="android-root" selected>Rooted Android (Auto-Replan)</option>
+            <option value="windows">Windows (Auto-Replan)</option>
+            <option value="linux">Linux (Auto-Replan)</option>
+            <option value="none">None (All Healthy)</option>
+          </select>
+        </label>
+        <label>Bandit Algorithm:
+          <select id="v480-algo">
+            <option value="discounted_thompson" selected>Discounted Thompson</option>
+            <option value="discounted_ucb1">Discounted UCB1</option>
+          </select>
+        </label>
+        <button onclick="runV480RollbackReplanner()">Run Closed-Loop Replan</button>
+        <button onclick="fetchV480Prometheus()">View Replanner Prometheus</button>
+      </div>
+      <pre id="out-v480-rollback-feedback-replanner" class="mono">Ready — click Run Closed-Loop Replan or View Replanner Prometheus.</pre>
+    </section>
+    <script>
+      async function runV480RollbackReplanner() {
+        const out = document.getElementById('out-v480-rollback-feedback-replanner');
+        out.textContent = 'Running Round 1 cutover, FleetQuorumLedger ingestion, rollback-feedback carrier penalty, targeted epoch+1 remediation & TUF replay check...';
+        try {
+          const resp = await fetch('/api/v2/eval/v480-rollback-feedback-replanner', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              initial_policy_epoch: parseInt(document.getElementById('v480-epoch').value, 10),
+              simulate_health_failure_os: document.getElementById('v480-fail-os').value,
+              algorithm: document.getElementById('v480-algo').value,
+              autonomy_mode: 'supervised',
+              include_rogue_receipt: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV480Prometheus() {
+        const out = document.getElementById('out-v480-rollback-feedback-replanner');
+        try {
+          const resp = await fetch('/api/v2/eval/v480-rollback-feedback-replanner/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

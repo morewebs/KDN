@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v390-windivert-desync-pack">
+      <h2>
+        <span>58. Windows WinDivert 2.2 Service Packager, HVCI Readiness &amp; Dual-Plane TCP/QUIC Desync (v3.9.0)</span>
+        <span class="tag">windivert_22_hvci_desync_v390</span>
+      </h2>
+      <div class="row">
+        <label>Desync Profile:
+          <select id="v390-profile">
+            <option value="pq-clienthello-multisplit">pq-clienthello-multisplit</option>
+            <option value="stateful-dpi-fake-autottl">stateful-dpi-fake-autottl</option>
+            <option value="wrong-seq-disorder">wrong-seq-disorder</option>
+            <option value="tls-record-frag-padding">tls-record-frag-padding</option>
+            <option value="quic-udp443-fake-initial">quic-udp443-fake-initial</option>
+            <option value="iran-nin-whitelisted-hybrid">iran-nin-whitelisted-hybrid</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v390-os">
+            <option value="windows">windows</option>
+            <option value="linux">linux</option>
+            <option value="android-root">android-root (su)</option>
+          </select>
+        </label>
+        <label>Windows Arch:
+          <select id="v390-arch">
+            <option value="x64">x64</option>
+            <option value="x86">x86</option>
+            <option value="arm64">arm64 (fallback)</option>
+          </select>
+        </label>
+        <label>Decoy SNI:
+          <input id="v390-decoy" type="text" value="www.microsoft.com" />
+        </label>
+        <button onclick="runV390WinDivertDesyncPack()">Audit HVCI, Simulate DPI &amp; Build Bundle</button>
+      </div>
+      <pre id="out-v390-windivert-desync-pack" class="mono">Ready — click Audit HVCI, Simulate DPI &amp; Build Bundle.</pre>
+    </section>
+    <script>
+      async function runV390WinDivertDesyncPack() {
+        const out = document.getElementById('out-v390-windivert-desync-pack');
+        out.textContent = 'Running Windows 11 HVCI readiness audit, inline DPI simulation & deterministic ZIP packaging...';
+        try {
+          const resp = await fetch('/api/v2/eval/v390-windivert-desync-pack', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              profile: document.getElementById('v390-profile').value,
+              target_os: document.getElementById('v390-os').value,
+              decoy_sni: document.getElementById('v390-decoy').value,
+              host: { arch: document.getElementById('v390-arch').value },
+              run_dpi_simulation: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

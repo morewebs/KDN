@@ -3,15 +3,15 @@
 ![Project KDN — Kinetic Darknet & National Blackout Bypass Engine](docs/assets/kdn-hero-banner.svg)
 
 <p>
-  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.97.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.97.0"/></a>
+  <a href="https://github.com/morewebs/KDN/commits/main"><img src="https://img.shields.io/badge/version-v2.98.0-06b6d4?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.98.0"/></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3b82f6?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+"/>
-  <img src="https://img.shields.io/badge/tests-766%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="766 Passing Tests"/>
-  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge&logo=android&logoColor=white" alt="Windows, Linux, Rooted Android"/>
+  <img src="https://img.shields.io/badge/tests-773%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white" alt="773 Passing Tests"/>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20Rooted%20Android-f59e0b?style=for-the-badge" alt="Windows, Linux, Rooted Android"/>
   <img src="https://img.shields.io/badge/Local%20AI-MCP%20JSON--RPC%202.0-8b5cf6?style=for-the-badge" alt="Local AI MCP Server"/>
 </p>
 
 <p>
-  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 117-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
+  <strong>Extreme low-level networking, 14 covert multi-route carriers, DPI evasion, off-grid DTN mesh routing, and kernel hooks for Windows, Linux &amp; Rooted Android — unified into an agent-drivable CLI, 118-tool Local AI MCP server, and Live Telemetry v3 Workbench.</strong>
 </p>
 
 <p>
@@ -151,14 +151,14 @@ kdn mcp
 
 ## Local AI MCP & CLI
 
-Project KDN exposes **117 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **121 CLI subcommands**:
+Project KDN exposes **118 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) and an **Autonomous Blackout Agent SDK** (`kdn/mcp/agent_sdk.py`), plus deterministic `--json` output across all **122 CLI subcommands**:
 
 <details>
-<summary><strong>View all 117 MCP Tools &amp; 121 CLI Commands</strong></summary>
+<summary><strong>View all 118 MCP Tools &amp; 122 CLI Commands</strong></summary>
 
 | Category | MCP Tools (`kdn mcp`) | CLI Commands (`kdn --json ...`) |
 | :--- | :--- | :--- |
-| **Diagnostics & Recon** | `kdn_env_inspect`, `kdn_blackout_probe`, `kdn_scan_snis`, `kdn_dns_scan`, `kdn_dns_benchmark`, `kdn_diagnostic_bundle`, `kdn_ooni_ingest`, `kdn_dpi_classifier`, `kdn_blockcheck`, `kdn_cdn_scan`, `kdn_encrypted_dns_race`, `kdn_fragment_ping_ip_audit`, `kdn_dns_resolver_profiler`, `kdn_udp_fingerprint_audit`, `kdn_telemetry_diff`, `kdn_windivert_audit`, `kdn_agent_bench`, `kdn_sidecar_audit`, `kdn_dns_tun_audit`, `kdn_split_ruleset_audit`, `kdn_oob_bootstrap_audit`, `kdn_session_migration_audit`, `kdn_chaos_sla_audit`, `kdn_ech_dns_audit`, `kdn_nextgen_carrier_audit`, `kdn_dpi_recon_audit`, `kdn_mimicry_relay_audit`, `kdn_mesh_crypto_audit`, `kdn_master_readiness_audit`, `kdn_export_readiness_bundle`, `kdn_dns_mtu_optimize`, `kdn_pq_reality_audit`, `kdn_vless_pq_verify`, `kdn_finalmask_audit`, `kdn_xhttp_xmux_audit`, `kdn_singbox_migration_audit`, `kdn_anytls_masque_audit`, `kdn_active_probe_audit`, `kdn_hysteria2_audit`, `kdn_dns_tunnel_audit`, `kdn_naiveproxy_audit`, `kdn_tor_pt_audit`, `kdn_warp_masque_audit`, `kdn_ss2022_cloak_audit`, `kdn_tuic_juicity_mieru_audit`, `kdn_wg_over_tcp_audit`, `kdn_trojan_cdn_audit`, `kdn_ssh_sslh_chisel_audit` | `env`, `probe`, `scan-snis`, `dns-scan`, `dns-bench`, `dns-race`, `bundle-export`, `ooni-ingest`, `dpi-classify`, `blockcheck`, `cdn-scan`, `frag-ping`, `dns-profile`, `udp-fingerprint-audit`, `telemetry-diff`, `windivert-audit`, `agent-bench`, `sidecar-audit`, `dns-tun-audit`, `split-ruleset-audit`, `oob-bootstrap-audit`, `session-migration-audit`, `chaos-sla-audit`, `ech-dns-audit`, `nextgen-carrier-audit`, `dpi-recon-audit`, `mimicry-relay-audit`, `mesh-crypto-audit`, `master-readiness-audit`, `export-readiness-bundle`, `dns-mtu-optimize`, `pq-reality-audit`, `vless-pq-verify`, `finalmask-audit`, `xhttp-xmux-audit`, `singbox-migration-audit`, `anytls-masque-audit`, `active-probe-audit`, `hysteria2-audit`, `dns-tunnel-audit`, `naiveproxy-audit`, `tor-pt-audit`, `warp-masque-audit`, `ss2022-cloak-audit`, `tuic-juicity-mieru-audit`, `wg-over-tcp-audit`, `trojan-cdn-audit`, `ssh-sslh-chisel-audit` |
+| **Diagnostics & Recon** | `kdn_env_inspect`, `kdn_blackout_probe`, `kdn_scan_snis`, `kdn_dns_scan`, `kdn_dns_benchmark`, `kdn_diagnostic_bundle`, `kdn_ooni_ingest`, `kdn_dpi_classifier`, `kdn_blockcheck`, `kdn_cdn_scan`, `kdn_encrypted_dns_race`, `kdn_fragment_ping_ip_audit`, `kdn_dns_resolver_profiler`, `kdn_udp_fingerprint_audit`, `kdn_telemetry_diff`, `kdn_windivert_audit`, `kdn_agent_bench`, `kdn_sidecar_audit`, `kdn_dns_tun_audit`, `kdn_split_ruleset_audit`, `kdn_oob_bootstrap_audit`, `kdn_session_migration_audit`, `kdn_chaos_sla_audit`, `kdn_ech_dns_audit`, `kdn_nextgen_carrier_audit`, `kdn_dpi_recon_audit`, `kdn_mimicry_relay_audit`, `kdn_mesh_crypto_audit`, `kdn_master_readiness_audit`, `kdn_export_readiness_bundle`, `kdn_dns_mtu_optimize`, `kdn_pq_reality_audit`, `kdn_vless_pq_verify`, `kdn_finalmask_audit`, `kdn_xhttp_xmux_audit`, `kdn_singbox_migration_audit`, `kdn_anytls_masque_audit`, `kdn_active_probe_audit`, `kdn_hysteria2_audit`, `kdn_dns_tunnel_audit`, `kdn_naiveproxy_audit`, `kdn_tor_pt_audit`, `kdn_warp_masque_audit`, `kdn_ss2022_cloak_audit`, `kdn_tuic_juicity_mieru_audit`, `kdn_wg_over_tcp_audit`, `kdn_trojan_cdn_audit`, `kdn_ssh_sslh_chisel_audit`, `kdn_enterprise_tls_vpn_audit` | `env`, `probe`, `scan-snis`, `dns-scan`, `dns-bench`, `dns-race`, `bundle-export`, `ooni-ingest`, `dpi-classify`, `blockcheck`, `cdn-scan`, `frag-ping`, `dns-profile`, `udp-fingerprint-audit`, `telemetry-diff`, `windivert-audit`, `agent-bench`, `sidecar-audit`, `dns-tun-audit`, `split-ruleset-audit`, `oob-bootstrap-audit`, `session-migration-audit`, `chaos-sla-audit`, `ech-dns-audit`, `nextgen-carrier-audit`, `dpi-recon-audit`, `mimicry-relay-audit`, `mesh-crypto-audit`, `master-readiness-audit`, `export-readiness-bundle`, `dns-mtu-optimize`, `pq-reality-audit`, `vless-pq-verify`, `finalmask-audit`, `xhttp-xmux-audit`, `singbox-migration-audit`, `anytls-masque-audit`, `active-probe-audit`, `hysteria2-audit`, `dns-tunnel-audit`, `naiveproxy-audit`, `tor-pt-audit`, `warp-masque-audit`, `ss2022-cloak-audit`, `tuic-juicity-mieru-audit`, `wg-over-tcp-audit`, `trojan-cdn-audit`, `ssh-sslh-chisel-audit`, `enterprise-tls-vpn-audit` |
 | **DPI Evasion & Carriers** | `kdn_evasion_matrix`, `kdn_craft_sni_spoof`, `kdn_craft_tls_fragment`, `kdn_craft_dns_qname`, `kdn_craft_quic_masque`, `kdn_synthesize_sidecar`, `kdn_sidecar_supervise`, `kdn_chinvat_orchestrate`, `kdn_synthesize_tor_bridge`, `kdn_traffic_mimicry`, `kdn_amneziawg_v2`, `kdn_hysteria2`, `kdn_ech_bootstrap`, `kdn_ech_splithttp_test`, `kdn_anytls`, `kdn_xhttp_dual`, `kdn_shadowtls_v3`, `kdn_vaydns_noiz` | `matrix`, `craft-tls`, `craft-dns`, `masque-craft`, `xray-synth`, `sidecar-supervise`, `chinvat-relay`, `tor-synth`, `mimicry-test`, `awg2`, `hy2`, `ech-bootstrap`, `ech-splithttp-test`, `anytls`, `xhttp-dual`, `shadowtls-v3`, `vaydns-noiz` |
 | **Benchmarks & Testing** | `kdn_benchmark_carriers`, `kdn_self_test_loopback`, `kdn_keygen`, `kdn_bootstrap_bundle` | `bench`, `selftest`, `keygen`, `bootstrap-export`, `bootstrap-import` |
 | **OS Hooks & Android Root** | `kdn_os_hook_plan`, `kdn_android_netd_bypass`, `kdn_android_adb_bridge`, `kdn_build_magisk_module`, `kdn_package_magisk_zip`, `kdn_windivert_live_plan`, `kdn_android_study_module`, `kdn_host_study_service`, `kdn_android_module_audit` | `os-hook`, `android-netd`, `android-adb`, `magisk-build`, `magisk-zip`, `windivert-live`, `android-study-module`, `host-study-service`, `android-module-audit` |
@@ -172,7 +172,7 @@ Project KDN exposes **117 native JSON-RPC 2.0 MCP tools** (`kdn/mcp/server.py`) 
 pytest -v
 ```
 
-All **766 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
+All **773 tests** across crypto, multiplexers, 14 covert carriers, DPI evasion matrix, zero-root SNI scanning, adaptive DNS benchmarking, Magisk/WinDivert/netd platform drivers, End-to-End Censorship Chaos Harness, MCP JSON-RPC, and Telemetry v3 SSE pass cleanly.
 
 ## Documentation
 

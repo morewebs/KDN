@@ -137,7 +137,8 @@ def test_v410_fastapi_well_known_endpoints_and_supervised_section_60() -> None:
     assert r_eval.status_code == 200
     body = r_eval.json()
     assert body["ok"] is True
-    assert body["version"] == "4.1.0"
+    import kdn
+    assert body["version"] == kdn.__version__
     assert body["verdict"] == "EVAL_PASSED"
 
     r_ui = client.get("/supervised")

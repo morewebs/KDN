@@ -1,0 +1,52 @@
+    <section class="card span-12" id="sec-v340-mesh-propagation">
+      <h2>
+        <span>53. Multi-Peer Ceno/LAN-Mesh Air-Gap Relay &amp; Bundle Propagation Simulator (v3.4.0)</span>
+        <span class="tag">ceno_lan_mesh_dtn_ed25519_propagation</span>
+      </h2>
+      <div class="row">
+        <label>Mesh Topology:
+          <select id="v340-topology">
+            <option value="iran-nin-campus-lan-mesh">iran-nin-campus-lan-mesh</option>
+            <option value="total-blackout-dtn-mule-chain">total-blackout-dtn-mule-chain</option>
+            <option value="multi-asn-ceno-cache-swarm">multi-asn-ceno-cache-swarm</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="v340-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <label>Blackout Profile:
+          <select id="v340-profile">
+            <option value="iran-nin-tiered-failover">iran-nin-tiered-failover</option>
+            <option value="total-blackout-survival-stack">total-blackout-survival-stack</option>
+            <option value="enterprise-multi-carrier-go-nogo">enterprise-multi-carrier-go-nogo</option>
+          </select>
+        </label>
+        <button onclick="runV340MeshPropagation()">Run Multi-Peer Mesh Propagation</button>
+      </div>
+      <pre id="out-v340-mesh-propagation" class="mono">Ready — click Run Multi-Peer Mesh Propagation.</pre>
+    </section>
+    <script>
+      async function runV340MeshPropagation() {
+        const out = document.getElementById('out-v340-mesh-propagation');
+        out.textContent = 'Running multi-hop Ed25519 mesh propagation & Byzantine quarantine check...';
+        try {
+          const resp = await fetch('/api/v2/eval/v340-mesh-propagation', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              topology: document.getElementById('v340-topology').value,
+              target_os: document.getElementById('v340-os').value,
+              profile: document.getElementById('v340-profile').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

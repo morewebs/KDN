@@ -1,0 +1,79 @@
+    <section class="card span-12" id="sec-v490-canary-wave-rollout">
+      <h2>
+        <span>68. Canary-Staged Multi-Wave Fleet Rollout &amp; Persistent Penalty Store (v4.9.0)</span>
+        <span class="tag">canary_wave_rollout_v490</span>
+      </h2>
+      <div class="row">
+        <label>Initial Epoch:
+          <input type="number" id="v490-epoch" value="5" min="2" max="998" style="width:72px;" />
+        </label>
+        <label>Canary OS:
+          <select id="v490-canary-os">
+            <option value="android-root" selected>Rooted Android (Wave 1 Canary)</option>
+            <option value="windows">Windows (Wave 1 Canary)</option>
+            <option value="linux">Linux (Wave 1 Canary)</option>
+          </select>
+        </label>
+        <label>Canary Health Gate:
+          <select id="v490-fail">
+            <option value="true" selected>Inject Wave 1 Failure (Auto-Pause &amp; Replan)</option>
+            <option value="false">Clean Canary (Direct 3-Wave Promotion)</option>
+          </select>
+        </label>
+        <button onclick="runV490CanaryRollout()">Run 3-Wave Canary Rollout</button>
+        <button onclick="streamV490WaveSSE()">Stream MCP 2026-07-28 SSE</button>
+        <button onclick="fetchV490Prometheus()">View Rollout Prometheus</button>
+      </div>
+      <pre id="out-v490-canary-wave-rollout" class="mono">Ready — click Run 3-Wave Canary Rollout, Stream MCP 2026-07-28 SSE, or View Rollout Prometheus.</pre>
+    </section>
+    <script>
+      async function runV490CanaryRollout() {
+        const out = document.getElementById('out-v490-canary-wave-rollout');
+        out.textContent = 'Running Wave 1 canary, WAL SQLite BanditPenaltyStore, auto-pause/replan, Wave 2 (50%), and Wave 3 (100%)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v490-canary-wave-rollout', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              initial_policy_epoch: parseInt(document.getElementById('v490-epoch').value, 10),
+              canary_os: document.getElementById('v490-canary-os').value,
+              simulate_canary_failure: document.getElementById('v490-fail').value === 'true',
+              autonomy_mode: 'supervised',
+              include_rogue_receipt: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function streamV490WaveSSE() {
+        const out = document.getElementById('out-v490-canary-wave-rollout');
+        out.textContent = 'Streaming MCP 2026-07-28 notifications/progress SSE frames...';
+        try {
+          const resp = await fetch('/api/v2/mcp/v490-wave-progress-stream', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              initial_policy_epoch: parseInt(document.getElementById('v490-epoch').value, 10),
+              canary_os: document.getElementById('v490-canary-os').value,
+              simulate_canary_failure: document.getElementById('v490-fail').value === 'true',
+              progress_token: 'kdn-v490-ui-sse'
+            })
+          });
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'SSE Error: ' + err;
+        }
+      }
+      async function fetchV490Prometheus() {
+        const out = document.getElementById('out-v490-canary-wave-rollout');
+        try {
+          const resp = await fetch('/api/v2/eval/v490-canary-wave-rollout/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

@@ -1,0 +1,44 @@
+    <section class="card span-12" id="sec-enterprise-tls-vpn-audit">
+      <h2>
+        <span>47. SoftEther / SSTP / OpenConnect (ocserv) Enterprise-TLS VPN Camouflage Auditor (v2.98.0)</span>
+        <span class="tag">local_enterprise_tls_vpn_loopback_gate</span>
+      </h2>
+      <div class="row">
+        <label>Scenario:
+          <select id="ent-vpn-scenario">
+            <option value="ocserv-camouflage-dtls-tcp-fallback">ocserv-camouflage-dtls-tcp-fallback</option>
+            <option value="softether-https-443-active-probe-hardening">softether-https-443-active-probe-hardening</option>
+            <option value="sstp-port443-tls13-meltdown-hardening">sstp-port443-tls13-meltdown-hardening</option>
+          </select>
+        </label>
+        <label>Target OS:
+          <select id="ent-vpn-os">
+            <option value="linux">linux</option>
+            <option value="windows">windows</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runEnterpriseTlsVpnAudit()">Run Enterprise-TLS VPN Audit</button>
+      </div>
+      <pre id="out-enterprise-tls-vpn-audit" class="mono">Ready — click Run Enterprise-TLS VPN Audit.</pre>
+    </section>
+    <script>
+      async function runEnterpriseTlsVpnAudit() {
+        const out = document.getElementById('out-enterprise-tls-vpn-audit');
+        out.textContent = 'Running ocserv camouflage, SoftEther 443 decoy & SSTP DUPLEX_POST loopback audit...';
+        try {
+          const resp = await fetch('/api/v2/eval/enterprise-tls-vpn-audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              scenario: document.getElementById('ent-vpn-scenario').value,
+              target_os: document.getElementById('ent-vpn-os').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+    </script>

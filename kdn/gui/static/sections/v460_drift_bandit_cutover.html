@@ -1,0 +1,61 @@
+    <section class="card span-12" id="sec-v460-drift-bandit-cutover">
+      <h2>
+        <span>65. Drift-Triggered Bandit Policy Re-Compiler &amp; Air-Gapped Fleet Cutover Packager (v4.6.0)</span>
+        <span class="tag">drift_bandit_cutover_v460</span>
+      </h2>
+      <div class="row">
+        <label>Bandit Algorithm:
+          <select id="v460-algorithm">
+            <option value="discounted_thompson" selected>Discounted Thompson Sampling</option>
+            <option value="discounted_ucb1">Discounted UCB1 (D-UCB)</option>
+          </select>
+        </label>
+        <label>Policy Epoch (TUF):
+          <input type="number" id="v460-epoch" value="2" min="2" max="999" style="width:72px;" />
+        </label>
+        <label>Air-Gap QR Drop Rate:
+          <select id="v460-drop-rate">
+            <option value="0.10">10% drop</option>
+            <option value="0.20" selected>20% drop</option>
+            <option value="0.30">30% drop</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v460-asn-drift" checked /> Simulate ASN Drift Shock
+        </label>
+        <button onclick="runV460DriftBanditCutover()">Compile &amp; Sign Cutover Bundle</button>
+        <button onclick="fetchV460Prometheus()">View Cutover Prometheus</button>
+      </div>
+      <pre id="out-v460-drift-bandit-cutover" class="mono">Ready — click Compile &amp; Sign Cutover Bundle or View Cutover Prometheus.</pre>
+    </section>
+    <script>
+      async function runV460DriftBanditCutover() {
+        const out = document.getElementById('out-v460-drift-bandit-cutover');
+        out.textContent = 'Re-compiling per-ASN bandit carrier policies, synthesizing Windows/Linux/Rooted-Android cutover bundles & verifying Ed25519 + TUF anti-rollback...';
+        try {
+          const resp = await fetch('/api/v2/eval/v460-drift-bandit-cutover', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              algorithm: document.getElementById('v460-algorithm').value,
+              policy_epoch: parseInt(document.getElementById('v460-epoch').value, 10),
+              airgap_drop_rate: parseFloat(document.getElementById('v460-drop-rate').value),
+              simulate_asn_drift: document.getElementById('v460-asn-drift').checked
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV460Prometheus() {
+        const out = document.getElementById('out-v460-drift-bandit-cutover');
+        try {
+          const resp = await fetch('/api/v2/eval/v460-drift-bandit-cutover/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

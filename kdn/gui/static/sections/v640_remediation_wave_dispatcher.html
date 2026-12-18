@@ -1,0 +1,72 @@
+    <section class="card span-12" id="sec-v640-remediation-wave-dispatcher">
+      <h2>
+        <span>83. Multi-Node Air-Gapped Remediation Wave Dispatcher &amp; Targeted OS Delta Re-Cutover Verifier (v6.4.0)</span>
+        <span class="tag">remediation_wave_dispatcher_v640</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v640-cutover-epoch" value="12" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Initial Device Epoch:
+          <input type="number" id="v640-device-epoch" value="11" min="0" max="999" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v640-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Inject Wave-1 Rollback OS:
+          <select id="v640-fail-os">
+            <option value="linux" selected>Linux (systemd + nftables)</option>
+            <option value="android-root">Rooted Android (Magisk/KernelSU)</option>
+            <option value="windows">Windows (Task Scheduler + WinDivert)</option>
+            <option value="">None (Already 3/3 Healthy)</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v640-wave-jam" /> Simulate Wave Optical Jam (Acoustic-FSK)
+        </label>
+        <button onclick="runV640WaveDispatcher()">Run v6.4.0 Remediation Wave Dispatcher</button>
+        <button onclick="fetchV640Prometheus()">View Wave Prometheus</button>
+      </div>
+      <pre id="out-v640-remediation-wave-dispatcher" class="mono">Ready — click Run v6.4.0 Remediation Wave Dispatcher or View Wave Prometheus.</pre>
+    </section>
+    <script>
+      async function runV640WaveDispatcher() {
+        const out = document.getElementById('out-v640-remediation-wave-dispatcher');
+        out.textContent = 'Running v6.4.0 Remediation Wave Dispatcher (v6.3.0 reconcile -> Uptane PURE-2 OS-scoped delta bundle -> Fountain-QR / Acoustic-FSK -> targeted wave-2 atomic re-cutover + zero-touch healthy proof + 5 adversarial gates)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v640-remediation-wave-dispatcher', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v640-cutover-epoch').value, 10),
+              revocation_epoch: 6,
+              initial_device_epoch: parseInt(document.getElementById('v640-device-epoch').value, 10),
+              target_asn: document.getElementById('v640-asn').value,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              simulate_health_failure_os: document.getElementById('v640-fail-os').value,
+              simulate_wave_optical_jam: document.getElementById('v640-wave-jam').checked,
+              threshold: 2,
+              node_id: 'kdn-field-node-01'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV640Prometheus() {
+        const out = document.getElementById('out-v640-remediation-wave-dispatcher');
+        try {
+          const resp = await fetch('/api/v2/eval/v640-remediation-wave-dispatcher/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

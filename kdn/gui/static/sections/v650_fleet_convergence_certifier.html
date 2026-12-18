@@ -1,0 +1,70 @@
+    <section class="card span-12" id="sec-v650-fleet-convergence-certifier">
+      <h2>
+        <span>84. Air-Gapped Convergence Proof Aggregator &amp; Cross-Node Fleet Certification Packager (v6.5.0)</span>
+        <span class="tag">fleet_convergence_certifier_v650</span>
+      </h2>
+      <div class="row">
+        <label>Fleet ID:
+          <input type="text" id="v650-fleet-id" value="kdn-iran-nin-fleet-alpha" style="width:190px;" />
+        </label>
+        <label>Cutover Epoch:
+          <input type="number" id="v650-cutover-epoch" value="12" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Field Nodes:
+          <select id="v650-node-count">
+            <option value="3" selected>3 Nodes (MCI + Irancell + TCI)</option>
+            <option value="2">2 Nodes (MCI + Irancell)</option>
+            <option value="1">1 Node (MCI)</option>
+          </select>
+        </label>
+        <label>Witness Quorum:
+          <select id="v650-witness-quorum">
+            <option value="2" selected>2-of-3 Witnesses (C2SP)</option>
+            <option value="3">3-of-3 Unanimous</option>
+            <option value="1">1-of-3 Single Witness</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v650-return-jam" /> Simulate Return Optical Jam (Acoustic-FSK)
+        </label>
+        <button onclick="runV650FleetCertifier()">Run v6.5.0 Fleet Convergence Certifier</button>
+        <button onclick="fetchV650Prometheus()">View Fleet Cert Prometheus</button>
+      </div>
+      <pre id="out-v650-fleet-convergence-certifier" class="mono">Ready — click Run v6.5.0 Fleet Convergence Certifier or View Fleet Cert Prometheus.</pre>
+    </section>
+    <script>
+      async function runV650FleetCertifier() {
+        const out = document.getElementById('out-v650-fleet-convergence-certifier');
+        out.textContent = 'Running v6.5.0 Fleet Convergence Certifier (3-node v6.4.0 remediation proofs -> air-gap return -> C2SP k-of-n witness checkpoint -> SLSA v1.2 / in-toto DSSE offline certificate + 5 adversarial gates)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v650-fleet-convergence-certifier', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              fleet_id: document.getElementById('v650-fleet-id').value,
+              cutover_epoch: parseInt(document.getElementById('v650-cutover-epoch').value, 10),
+              revocation_epoch: 6,
+              initial_device_epoch: parseInt(document.getElementById('v650-cutover-epoch').value, 10) - 1,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              node_count: parseInt(document.getElementById('v650-node-count').value, 10),
+              witness_quorum: parseInt(document.getElementById('v650-witness-quorum').value, 10),
+              simulate_return_optical_jam: document.getElementById('v650-return-jam').checked,
+              threshold: 2
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV650Prometheus() {
+        const out = document.getElementById('out-v650-fleet-convergence-certifier');
+        try {
+          const resp = await fetch('/api/v2/eval/v650-fleet-convergence-certifier/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

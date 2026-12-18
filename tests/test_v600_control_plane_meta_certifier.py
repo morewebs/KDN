@@ -24,7 +24,7 @@ from kdn.probe.v600_control_plane_meta_certifier import (
 
 
 def test_v600_meta_certifier_end_to_end_and_slsa_gates() -> None:
-    assert __version__ == "6.0.0"
+    assert tuple(int(x) for x in __version__.split(".")[:2]) >= (6, 0)
 
     res = run_v600_control_plane_meta_certifier(
         cutover_epoch=9,

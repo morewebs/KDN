@@ -525,6 +525,12 @@ from .v520_tools import (
     dispatch_v520_tool,
     install_v520_mcp_extensions,
 )
+from .v530_tools import (
+    V530_TOOL_NAMES,
+    V530_TOOLS_SCHEMA,
+    dispatch_v530_tool,
+    install_v530_mcp_extensions,
+)
 install_v294_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v295_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v296_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
@@ -554,6 +560,7 @@ install_v490_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v500_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v510_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 install_v520_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
+install_v530_mcp_extensions(KDNMCPServer, TOOLS_SCHEMA, AutonomousBlackoutAgent)
 
 __all__ = [
     "SHADOWTLS_VAYDNS_TOOLS_SCHEMA",
@@ -839,6 +846,10 @@ __all__ = [
     "V520_TOOLS_SCHEMA",
     "dispatch_v520_tool",
     "install_v520_mcp_extensions",
+    "V530_TOOL_NAMES",
+    "V530_TOOLS_SCHEMA",
+    "dispatch_v530_tool",
+    "install_v530_mcp_extensions",
     "export_ollama_tool_schemas",
     "export_openai_tool_schemas",
     "generate_triage_timeline",

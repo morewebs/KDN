@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v530-hardware-signer-attestation">
+      <h2>
+        <span>72. Hardware-Backed Split-Custody Signer Adapter &amp; YubiKey / TPM2 / Android-StrongBox Verifier (v5.3.0)</span>
+        <span class="tag">hardware_attestation_v530</span>
+      </h2>
+      <div class="row">
+        <label>Quorum (M):
+          <input type="number" id="v530-threshold" value="2" min="2" max="5" style="width:64px;" />
+        </label>
+        <label>Operators (N):
+          <input type="number" id="v530-total-ops" value="3" min="3" max="7" style="width:64px;" />
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v530-jam">
+            <option value="false" selected>Fountain-QR Optical (20% Drop)</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK Failover</option>
+          </select>
+        </label>
+        <label>Acoustic Profile:
+          <select id="v530-acoustic">
+            <option value="audible" selected>Audible (1.8-3.9 kHz)</option>
+            <option value="ultrasound">Near-Ultrasound (15.2-18.2 kHz)</option>
+          </select>
+        </label>
+        <button onclick="runV530HardwareAttestation()">Run Hardware-Backed Ceremony</button>
+        <button onclick="fetchV530Prometheus()">View Hardware Attestation Prometheus</button>
+      </div>
+      <pre id="out-v530-hardware-signer-attestation" class="mono">Ready — click Run Hardware-Backed Ceremony or View Hardware Attestation Prometheus.</pre>
+    </section>
+    <script>
+      async function runV530HardwareAttestation() {
+        const out = document.getElementById('out-v530-hardware-signer-attestation');
+        out.textContent = 'Running hardware-backed split-custody ceremony across Windows TPM 2.0/CNG, Linux YubiKey PIV slot f9, and Rooted Android (su) StrongBox with 5 fail-closed hardware-attestation proofs...';
+        try {
+          const resp = await fetch('/api/v2/eval/v530-hardware-signer-attestation', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              threshold: parseInt(document.getElementById('v530-threshold').value, 10),
+              total_operators: parseInt(document.getElementById('v530-total-ops').value, 10),
+              simulate_optical_jam: document.getElementById('v530-jam').value === 'true',
+              acoustic_profile: document.getElementById('v530-acoustic').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV530Prometheus() {
+        const out = document.getElementById('out-v530-hardware-signer-attestation');
+        try {
+          const resp = await fetch('/api/v2/eval/v530-hardware-signer-attestation/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

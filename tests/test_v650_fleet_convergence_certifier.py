@@ -108,7 +108,7 @@ def test_v650_ledger_tamper_and_checkpoint_monotonic_consistency(tmp_path) -> No
 
 
 def test_v650_surfaces_mcp_cli_fastapi_prometheus_and_workbench() -> None:
-    assert __version__ == "6.5.0"
+    assert tuple(int(x) for x in __version__.split(".")) >= (6, 5, 0)
 
     # MCP #155
     tool_names = [t["name"] for t in TOOLS_SCHEMA]

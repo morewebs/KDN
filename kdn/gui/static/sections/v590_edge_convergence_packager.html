@@ -1,0 +1,65 @@
+    <section class="card span-12" id="sec-v590-edge-convergence-packager">
+      <h2>
+        <span>78. Edge-Node Receipt &amp; Revocation-Gossip Watchdog Packager (v5.9.0)</span>
+        <span class="tag">edge_convergence_packager_v590</span>
+      </h2>
+      <div class="row">
+        <label>Target OS:
+          <select id="v590-target-os">
+            <option value="all" selected>All (Android Root + Linux + Windows)</option>
+            <option value="android-root">Rooted Android (Magisk/KernelSU)</option>
+            <option value="linux">Linux (Hardened systemd + nftables)</option>
+            <option value="windows">Windows (Task Scheduler 1.2 + WinDivert)</option>
+          </select>
+        </label>
+        <label>Cutover Epoch:
+          <input type="number" id="v590-cutover-epoch" value="8" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Revocation Epoch:
+          <input type="number" id="v590-rev-epoch" value="4" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v590-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <button onclick="runV590Packager()">Build &amp; Verify Signed OS Bundles</button>
+        <button onclick="fetchV590Prometheus()">View Packager Prometheus</button>
+      </div>
+      <pre id="out-v590-edge-convergence-packager" class="mono">Ready — click Build &amp; Verify Signed OS Bundles or View Packager Prometheus.</pre>
+    </section>
+    <script>
+      async function runV590Packager() {
+        const out = document.getElementById('out-v590-edge-convergence-packager');
+        out.textContent = 'Building Ed25519-signed deterministic bundles for Magisk/KernelSU, Linux systemd, and Windows Task Scheduler + running 5 posture gates & live convergence drill...';
+        try {
+          const resp = await fetch('/api/v2/eval/v590-edge-convergence-packager', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              target_os: document.getElementById('v590-target-os').value,
+              cutover_epoch: parseInt(document.getElementById('v590-cutover-epoch').value, 10),
+              revocation_epoch: parseInt(document.getElementById('v590-rev-epoch').value, 10),
+              target_asn: document.getElementById('v590-asn').value,
+              run_live_convergence_drill: true
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV590Prometheus() {
+        const out = document.getElementById('out-v590-edge-convergence-packager');
+        try {
+          const resp = await fetch('/api/v2/eval/v590-edge-convergence-packager/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

@@ -1,0 +1,72 @@
+    <section class="card span-12" id="sec-v620-atomic-staging-executor">
+      <h2>
+        <span>81. Offline Multi-OS Atomic Staging Applier, Persistent SQLite EdgeEpochStore &amp; Self-Healing Rollback Executor (v6.2.0)</span>
+        <span class="tag">atomic_staging_executor_v620</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v620-cutover-epoch" value="11" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Initial Device Epoch:
+          <input type="number" id="v620-device-epoch" value="10" min="0" max="999" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v620-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Inject Health Probe Failure:
+          <select id="v620-fail-os">
+            <option value="" selected>None (All Healthy)</option>
+            <option value="android-root">Rooted Android (Magisk/KernelSU)</option>
+            <option value="linux">Linux (systemd + nftables)</option>
+            <option value="windows">Windows (Task Scheduler + WinDivert)</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v620-optical-jam" /> Simulate Optical Jam
+        </label>
+        <button onclick="runV620AtomicExecutor()">Run v6.2.0 Atomic Staging Executor</button>
+        <button onclick="fetchV620Prometheus()">View Atomic-Executor Prometheus</button>
+      </div>
+      <pre id="out-v620-atomic-staging-executor" class="mono">Ready — click Run v6.2.0 Atomic Staging Executor or View Atomic-Executor Prometheus.</pre>
+    </section>
+    <script>
+      async function runV620AtomicExecutor() {
+        const out = document.getElementById('out-v620-atomic-staging-executor');
+        out.textContent = 'Running v6.2.0 Offline Multi-OS Atomic Staging Applier (WAL SQLite EdgeEpochStore + nftables precheck/atomic swap + Magisk/KernelSU selective rollback + Windows Task Scheduler/WinDivert + loopback health probes + Ed25519 receipts + 5 adversarial gates)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v620-atomic-staging-executor', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v620-cutover-epoch').value, 10),
+              revocation_epoch: 6,
+              initial_device_epoch: parseInt(document.getElementById('v620-device-epoch').value, 10),
+              target_asn: document.getElementById('v620-asn').value,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              simulate_optical_jam: document.getElementById('v620-optical-jam').checked,
+              simulate_health_failure_os: document.getElementById('v620-fail-os').value,
+              threshold: 2,
+              node_id: 'kdn-field-node-01'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV620Prometheus() {
+        const out = document.getElementById('out-v620-atomic-staging-executor');
+        try {
+          const resp = await fetch('/api/v2/eval/v620-atomic-staging-executor/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

@@ -1,0 +1,62 @@
+    <section class="card span-12" id="sec-v610-airgap-slsa-field-importer">
+      <h2>
+        <span>80. Air-Gapped SLSA Release Attestation Verifier &amp; Multi-OS Field-Import Gate (v6.1.0)</span>
+        <span class="tag">airgap_slsa_field_importer_v610</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v610-cutover-epoch" value="10" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Initial Device Epoch:
+          <input type="number" id="v610-device-epoch" value="9" min="0" max="999" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v610-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v610-optical-jam" /> Simulate Optical Jam (Acoustic-FSK Failover)
+        </label>
+        <button onclick="runV610FieldImporter()">Run v6.1.0 Air-Gap Field Importer</button>
+        <button onclick="fetchV610Prometheus()">View Field-Importer Prometheus</button>
+      </div>
+      <pre id="out-v610-airgap-slsa-field-importer" class="mono">Ready — click Run v6.1.0 Air-Gap Field Importer or View Field-Importer Prometheus.</pre>
+    </section>
+    <script>
+      async function runV610FieldImporter() {
+        const out = document.getElementById('out-v610-airgap-slsa-field-importer');
+        out.textContent = 'Transporting v6.0.0 Ed25519 SLSA/in-toto DSSE attestation across air gap (Fountain-QR / Acoustic-FSK failover), verifying pinned trusted root, revocation list, anti-rollback epoch, and Windows/Linux/Rooted Android SHA-256 subject bindings + 5 adversarial gates...';
+        try {
+          const resp = await fetch('/api/v2/eval/v610-airgap-slsa-field-importer', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v610-cutover-epoch').value, 10),
+              revocation_epoch: 6,
+              initial_device_epoch: parseInt(document.getElementById('v610-device-epoch').value, 10),
+              target_asn: document.getElementById('v610-asn').value,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              simulate_optical_jam: document.getElementById('v610-optical-jam').checked,
+              threshold: 2
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV610Prometheus() {
+        const out = document.getElementById('out-v610-airgap-slsa-field-importer');
+        try {
+          const resp = await fetch('/api/v2/eval/v610-airgap-slsa-field-importer/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

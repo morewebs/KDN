@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v520-airgap-cosigning-ceremony">
+      <h2>
+        <span>71. Air-Gapped Split-Custody Co-Signing Ceremony &amp; Partial-Signature Aggregator (v5.2.0)</span>
+        <span class="tag">cosigning_ceremony_v520</span>
+      </h2>
+      <div class="row">
+        <label>Quorum (M):
+          <input type="number" id="v520-threshold" value="2" min="2" max="5" style="width:64px;" />
+        </label>
+        <label>Operators (N):
+          <input type="number" id="v520-total-ops" value="3" min="3" max="7" style="width:64px;" />
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v520-jam">
+            <option value="false" selected>Fountain-QR Optical (20% Drop)</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK Failover</option>
+          </select>
+        </label>
+        <label>Acoustic Profile:
+          <select id="v520-acoustic">
+            <option value="audible" selected>Audible (1.8-3.9 kHz)</option>
+            <option value="ultrasound">Near-Ultrasound (15.2-18.2 kHz)</option>
+          </select>
+        </label>
+        <button onclick="runV520CosigningCeremony()">Run Split-Custody Co-Signing Ceremony</button>
+        <button onclick="fetchV520Prometheus()">View Ceremony Prometheus</button>
+      </div>
+      <pre id="out-v520-airgap-cosigning-ceremony" class="mono">Ready — click Run Split-Custody Co-Signing Ceremony or View Ceremony Prometheus.</pre>
+    </section>
+    <script>
+      async function runV520CosigningCeremony() {
+        const out = document.getElementById('out-v520-airgap-cosigning-ceremony');
+        out.textContent = 'Running split-custody co-signing ceremony across isolated Windows/Linux/Rooted Android hosts, transporting partial receipts over Fountain-QR / Acoustic-FSK, and testing 5 adversarial attacks...';
+        try {
+          const resp = await fetch('/api/v2/eval/v520-airgap-cosigning-ceremony', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              threshold: parseInt(document.getElementById('v520-threshold').value, 10),
+              total_operators: parseInt(document.getElementById('v520-total-ops').value, 10),
+              simulate_optical_jam: document.getElementById('v520-jam').value === 'true',
+              acoustic_profile: document.getElementById('v520-acoustic').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV520Prometheus() {
+        const out = document.getElementById('out-v520-airgap-cosigning-ceremony');
+        try {
+          const resp = await fetch('/api/v2/eval/v520-airgap-cosigning-ceremony/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

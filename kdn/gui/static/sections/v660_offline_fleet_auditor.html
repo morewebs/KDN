@@ -1,0 +1,77 @@
+    <section class="card span-12" id="sec-v660-offline-fleet-auditor">
+      <h2>
+        <span>85. Air-Gapped Fleet Certificate Field Auditor &amp; Offline Cross-Node Drift Diff Verifier (v6.6.0)</span>
+        <span class="tag">offline_fleet_auditor_v660</span>
+      </h2>
+      <div class="row">
+        <label>Fleet ID:
+          <input type="text" id="v660-fleet-id" value="kdn-iran-nin-fleet-alpha" style="width:185px;" />
+        </label>
+        <label>Auditor ID:
+          <input type="text" id="v660-auditor-id" value="kdn-airgap-auditor-tehran-01" style="width:195px;" />
+        </label>
+        <label>TUF Root v:
+          <input type="number" id="v660-tuf-root-ver" value="7" min="1" max="1000" style="width:65px;" />
+        </label>
+        <label>Simulate Drift Node:
+          <select id="v660-drift-node">
+            <option value="" selected>None (Clean Fleet)</option>
+            <option value="kdn-tehran-mci-01">kdn-tehran-mci-01 (MCI)</option>
+            <option value="kdn-isfahan-irancell-02">kdn-isfahan-irancell-02 (Irancell)</option>
+            <option value="kdn-shiraz-tci-03">kdn-shiraz-tci-03 (TCI)</option>
+          </select>
+        </label>
+        <label>Drift OS:
+          <select id="v660-drift-os">
+            <option value="" selected>None</option>
+            <option value="windows">windows</option>
+            <option value="linux">linux</option>
+            <option value="android-root">android-root</option>
+          </select>
+        </label>
+        <button onclick="runV660OfflineAuditor()">Run v6.6.0 Offline Fleet Auditor</button>
+        <button onclick="fetchV660Prometheus()">View Offline Audit Prometheus</button>
+      </div>
+      <pre id="out-v660-offline-fleet-auditor" class="mono">Ready — click Run v6.6.0 Offline Fleet Auditor or View Offline Audit Prometheus.</pre>
+    </section>
+    <script>
+      async function runV660OfflineAuditor() {
+        const out = document.getElementById('out-v660-offline-fleet-auditor');
+        out.textContent = 'Running v6.6.0 Offline Fleet Auditor (TUF trusted root -> RFC 6962 Epoch E->E+1 consistency proof -> SLSA v1.2 DSSE digest diff across Windows/Linux/Rooted Android + 5 adversarial gates)...';
+        try {
+          const driftNode = document.getElementById('v660-drift-node').value || null;
+          const driftOs = document.getElementById('v660-drift-os').value || null;
+          const resp = await fetch('/api/v2/eval/v660-offline-fleet-auditor', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              fleet_id: document.getElementById('v660-fleet-id').value,
+              auditor_id: document.getElementById('v660-auditor-id').value,
+              cutover_epoch: 12,
+              revocation_epoch: 6,
+              initial_device_epoch: 11,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              node_count: 3,
+              witness_quorum: 2,
+              tuf_root_version: parseInt(document.getElementById('v660-tuf-root-ver').value, 10),
+              simulate_drift_node_id: driftNode,
+              simulate_drift_os: driftOs,
+              threshold: 2
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV660Prometheus() {
+        const out = document.getElementById('out-v660-offline-fleet-auditor');
+        try {
+          const resp = await fetch('/api/v2/eval/v660-offline-fleet-auditor/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

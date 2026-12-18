@@ -1,0 +1,63 @@
+    <section class="card span-12" id="sec-v570-quorum-revocation-gossip">
+      <h2>
+        <span>76. Live Hardware-Quorum Cutover Applier &amp; Revocation Gossip Sync (v5.7.0)</span>
+        <span class="tag">quorum_revocation_gossip_v570</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v570-cutover-epoch" value="6" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Revocation Epoch:
+          <input type="number" id="v570-rev-epoch" value="2" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v570-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Partitioned Edge Node:
+          <select id="v570-partition-node">
+            <option value="edge-and-03" selected>edge-and-03 (Rooted Android su)</option>
+            <option value="edge-lin-02">edge-lin-02 (Linux nftables)</option>
+            <option value="edge-win-01">edge-win-01 (Windows WinDivert)</option>
+          </select>
+        </label>
+        <button onclick="runV570RevocationGossip()">Run Mesh Revocation Gossip &amp; Edge Cutover</button>
+        <button onclick="fetchV570Prometheus()">View Gossip Prometheus</button>
+      </div>
+      <pre id="out-v570-quorum-revocation-gossip" class="mono">Ready — click Run Mesh Revocation Gossip &amp; Edge Cutover or View Gossip Prometheus.</pre>
+    </section>
+    <script>
+      async function runV570RevocationGossip() {
+        const out = document.getElementById('out-v570-quorum-revocation-gossip');
+        out.textContent = 'Running live TCP loopback revocation G-Set gossip, anti-entropy partition healing, and OS-hook cutover verification across Windows, Linux, and Rooted Android (su)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v570-quorum-revocation-gossip', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v570-cutover-epoch').value, 10),
+              revocation_epoch: parseInt(document.getElementById('v570-rev-epoch').value, 10),
+              target_asn: document.getElementById('v570-asn').value,
+              simulate_partition_node: document.getElementById('v570-partition-node').value
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV570Prometheus() {
+        const out = document.getElementById('out-v570-quorum-revocation-gossip');
+        try {
+          const resp = await fetch('/api/v2/eval/v570-quorum-revocation-gossip/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v540-hardware-driver-bridge">
+      <h2>
+        <span>73. Live Hardware Signer Driver Bridge &amp; Pre-Blackout Operator Kit Packager (v5.4.0)</span>
+        <span class="tag">hardware_driver_bridge_v540</span>
+      </h2>
+      <div class="row">
+        <label>Live Host Probe:
+          <select id="v540-live-probe">
+            <option value="true" selected>Enabled (Honest Local Discovery)</option>
+            <option value="false">Disabled (Offline Fallback)</option>
+          </select>
+        </label>
+        <label>Ceremony Channel:
+          <select id="v540-jam">
+            <option value="false" selected>Fountain-QR Optical</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK Failover</option>
+          </select>
+        </label>
+        <label>Quorum (M):
+          <input type="number" id="v540-threshold" value="2" min="2" max="5" style="width:64px;" />
+        </label>
+        <label>Operators (N):
+          <input type="number" id="v540-total-ops" value="3" min="3" max="7" style="width:64px;" />
+        </label>
+        <button onclick="runV540DriverBridge()">Run Hardware Driver Bridge &amp; Build Kit</button>
+        <button onclick="fetchV540Prometheus()">View Driver Bridge Prometheus</button>
+      </div>
+      <pre id="out-v540-hardware-driver-bridge" class="mono">Ready — click Run Hardware Driver Bridge &amp; Build Kit or View Driver Bridge Prometheus.</pre>
+    </section>
+    <script>
+      async function runV540DriverBridge() {
+        const out = document.getElementById('out-v540-hardware-driver-bridge');
+        out.textContent = 'Probing local host hardware signers, auditing Windows TPM2/CNG, Linux YubiKey PIV, and Rooted Android (su) StrongBox posture, and sealing Ed25519 Operator Kit ZIP...';
+        try {
+          const resp = await fetch('/api/v2/eval/v540-hardware-driver-bridge', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              live_probe: document.getElementById('v540-live-probe').value === 'true',
+              simulate_optical_jam: document.getElementById('v540-jam').value === 'true',
+              threshold: parseInt(document.getElementById('v540-threshold').value, 10),
+              total_operators: parseInt(document.getElementById('v540-total-ops').value, 10)
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV540Prometheus() {
+        const out = document.getElementById('out-v540-hardware-driver-bridge');
+        try {
+          const resp = await fetch('/api/v2/eval/v540-hardware-driver-bridge/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

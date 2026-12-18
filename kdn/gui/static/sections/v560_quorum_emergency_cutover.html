@@ -1,0 +1,62 @@
+    <section class="card span-12" id="sec-v560-quorum-emergency-cutover">
+      <h2>
+        <span>75. Hardware-Attested Quorum-Signed Emergency Cutover &amp; Revocation Sync (v5.6.0)</span>
+        <span class="tag">quorum_emergency_cutover_v560</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v560-cutover-epoch" value="5" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v560-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v560-jam">
+            <option value="false" selected>Fountain-QR Optical (25% drop resilient)</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK WAV Failover</option>
+          </select>
+        </label>
+        <label>Quorum (M):
+          <input type="number" id="v560-threshold" value="2" min="2" max="5" style="width:64px;" />
+        </label>
+        <button onclick="runV560QuorumCutover()">Run Quorum Revocation &amp; Emergency Cutover</button>
+        <button onclick="fetchV560Prometheus()">View Cutover Prometheus</button>
+      </div>
+      <pre id="out-v560-quorum-emergency-cutover" class="mono">Ready — click Run Quorum Revocation &amp; Emergency Cutover or View Cutover Prometheus.</pre>
+    </section>
+    <script>
+      async function runV560QuorumCutover() {
+        const out = document.getElementById('out-v560-quorum-emergency-cutover');
+        out.textContent = 'Executing M-of-N hardware-attested revocation & emergency carrier cutover across Windows TPM2, Linux YubiKey PIV, and Rooted Android (su) StrongBox...';
+        try {
+          const resp = await fetch('/api/v2/eval/v560-quorum-emergency-cutover', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v560-cutover-epoch').value, 10),
+              target_asn: document.getElementById('v560-asn').value,
+              simulate_optical_jam: document.getElementById('v560-jam').value === 'true',
+              threshold: parseInt(document.getElementById('v560-threshold').value, 10)
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV560Prometheus() {
+        const out = document.getElementById('out-v560-quorum-emergency-cutover');
+        try {
+          const resp = await fetch('/api/v2/eval/v560-quorum-emergency-cutover/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

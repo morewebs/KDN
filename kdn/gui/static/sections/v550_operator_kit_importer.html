@@ -1,0 +1,60 @@
+    <section class="card span-12" id="sec-v550-operator-kit-importer">
+      <h2>
+        <span>74. Hardware-Attested Operator Kit Air-Gap Field Importer &amp; Multi-Device Enrollment Sync (v5.5.0)</span>
+        <span class="tag">operator_kit_importer_v550</span>
+      </h2>
+      <div class="row">
+        <label>Kit Epoch:
+          <input type="number" id="v550-kit-epoch" value="2" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Air-Gap Channel:
+          <select id="v550-jam">
+            <option value="false" selected>Fountain-QR Optical (25% drop resilient)</option>
+            <option value="true">Optical Jam -&gt; Acoustic-FSK WAV Failover</option>
+          </select>
+        </label>
+        <label>Acoustic Profile:
+          <select id="v550-acoustic">
+            <option value="audible" selected>Audible FSK</option>
+            <option value="ultrasound">Near-Ultrasound FSK</option>
+          </select>
+        </label>
+        <label>Quorum (M):
+          <input type="number" id="v550-threshold" value="2" min="2" max="5" style="width:64px;" />
+        </label>
+        <button onclick="runV550KitImporter()">Import Kit &amp; Sync 3-OS Hardware Roster</button>
+        <button onclick="fetchV550Prometheus()">View Importer Prometheus</button>
+      </div>
+      <pre id="out-v550-operator-kit-importer" class="mono">Ready — click Import Kit &amp; Sync 3-OS Hardware Roster or View Importer Prometheus.</pre>
+    </section>
+    <script>
+      async function runV550KitImporter() {
+        const out = document.getElementById('out-v550-operator-kit-importer');
+        out.textContent = 'Syncing Ed25519 Operator Kit over air-gap channel, verifying Windows TPM2, Linux YubiKey PIV, and Rooted Android (su) StrongBox dual-root attestations, and binding WAL SQLite quorum roster...';
+        try {
+          const resp = await fetch('/api/v2/eval/v550-operator-kit-importer', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              kit_epoch: parseInt(document.getElementById('v550-kit-epoch').value, 10),
+              simulate_optical_jam: document.getElementById('v550-jam').value === 'true',
+              acoustic_profile: document.getElementById('v550-acoustic').value,
+              threshold: parseInt(document.getElementById('v550-threshold').value, 10)
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV550Prometheus() {
+        const out = document.getElementById('out-v550-operator-kit-importer');
+        try {
+          const resp = await fetch('/api/v2/eval/v550-operator-kit-importer/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

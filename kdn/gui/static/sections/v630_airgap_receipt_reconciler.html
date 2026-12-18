@@ -1,0 +1,72 @@
+    <section class="card span-12" id="sec-v630-airgap-receipt-reconciler">
+      <h2>
+        <span>82. Air-Gapped Post-Cutover Receipt Return-Channel Bridge &amp; Closed-Loop Bandit Fleet Reconciler (v6.3.0)</span>
+        <span class="tag">airgap_receipt_reconciler_v630</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v630-cutover-epoch" value="12" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Initial Device Epoch:
+          <input type="number" id="v630-device-epoch" value="11" min="0" max="999" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v630-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Inject Rollback OS:
+          <select id="v630-fail-os">
+            <option value="linux" selected>Linux (systemd + nftables)</option>
+            <option value="android-root">Rooted Android (Magisk/KernelSU)</option>
+            <option value="windows">Windows (Task Scheduler + WinDivert)</option>
+            <option value="">None (All Healthy)</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="v630-return-jam" /> Simulate Return Optical Jam (Acoustic-FSK)
+        </label>
+        <button onclick="runV630Reconciler()">Run v6.3.0 Air-Gap Receipt Reconciler</button>
+        <button onclick="fetchV630Prometheus()">View Reconciler Prometheus</button>
+      </div>
+      <pre id="out-v630-airgap-receipt-reconciler" class="mono">Ready — click Run v6.3.0 Air-Gap Receipt Reconciler or View Reconciler Prometheus.</pre>
+    </section>
+    <script>
+      async function runV630Reconciler() {
+        const out = document.getElementById('out-v630-airgap-receipt-reconciler');
+        out.textContent = 'Running v6.3.0 Air-Gap Receipt Return-Channel Bridge (v6.2.0 cutover -> Fountain-QR / Acoustic-FSK return -> WAL SQLite anti-replay ledger -> missingness-aware discounted bandit replan -> targeted epoch+1 Ed25519 remediation + 5 adversarial gates)...';
+        try {
+          const resp = await fetch('/api/v2/eval/v630-airgap-receipt-reconciler', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v630-cutover-epoch').value, 10),
+              revocation_epoch: 6,
+              initial_device_epoch: parseInt(document.getElementById('v630-device-epoch').value, 10),
+              target_asn: document.getElementById('v630-asn').value,
+              carrier_plan: 'vaydns-tcp53-fallback+xhttp-dual',
+              simulate_health_failure_os: document.getElementById('v630-fail-os').value,
+              simulate_return_optical_jam: document.getElementById('v630-return-jam').checked,
+              threshold: 2,
+              node_id: 'kdn-field-node-01'
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV630Prometheus() {
+        const out = document.getElementById('out-v630-airgap-receipt-reconciler');
+        try {
+          const resp = await fetch('/api/v2/eval/v630-airgap-receipt-reconciler/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>

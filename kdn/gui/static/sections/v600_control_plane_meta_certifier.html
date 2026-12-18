@@ -1,0 +1,61 @@
+    <section class="card span-12" id="sec-v600-control-plane-meta-certifier">
+      <h2>
+        <span>79. Autonomous Blackout Control-Plane Meta-Certifier &amp; SLSA Gate (v6.0.0)</span>
+        <span class="tag">control_plane_meta_certifier_v600</span>
+      </h2>
+      <div class="row">
+        <label>Cutover Epoch:
+          <input type="number" id="v600-cutover-epoch" value="9" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Revocation Epoch:
+          <input type="number" id="v600-rev-epoch" value="5" min="1" max="1000" style="width:72px;" />
+        </label>
+        <label>Target ASN:
+          <select id="v600-asn">
+            <option value="AS197207-MCI" selected>AS197207-MCI</option>
+            <option value="AS44244-Irancell">AS44244-Irancell</option>
+            <option value="AS58224-TCI">AS58224-TCI</option>
+            <option value="AS31549-Shatel">AS31549-Shatel</option>
+          </select>
+        </label>
+        <label>Carrier Plan:
+          <input type="text" id="v600-carrier-plan" value="vaydns-tcp53-fallback+xhttp-dual" style="width:240px;" />
+        </label>
+        <button onclick="runV600MetaCertifier()">Run v6.0.0 Go/No-Go Meta-Certifier</button>
+        <button onclick="fetchV600Prometheus()">View Meta-Certifier Prometheus</button>
+      </div>
+      <pre id="out-v600-control-plane-meta-certifier" class="mono">Ready — click Run v6.0.0 Go/No-Go Meta-Certifier or View Meta-Certifier Prometheus.</pre>
+    </section>
+    <script>
+      async function runV600MetaCertifier() {
+        const out = document.getElementById('out-v600-control-plane-meta-certifier');
+        out.textContent = 'Running 4-stage autonomous control-plane certification (v5.6 quorum cutover -> v5.7 revocation gossip -> v5.8 fleet receipt convergence -> v5.9 signed multi-OS packager) + Ed25519 SLSA/in-toto attestation & 5 adversarial gates...';
+        try {
+          const resp = await fetch('/api/v2/eval/v600-control-plane-meta-certifier', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              cutover_epoch: parseInt(document.getElementById('v600-cutover-epoch').value, 10),
+              revocation_epoch: parseInt(document.getElementById('v600-rev-epoch').value, 10),
+              target_asn: document.getElementById('v600-asn').value,
+              carrier_plan: document.getElementById('v600-carrier-plan').value,
+              simulate_optical_jam: false,
+              threshold: 2
+            })
+          });
+          const data = await resp.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err;
+        }
+      }
+      async function fetchV600Prometheus() {
+        const out = document.getElementById('out-v600-control-plane-meta-certifier');
+        try {
+          const resp = await fetch('/api/v2/eval/v600-control-plane-meta-certifier/prometheus');
+          out.textContent = await resp.text();
+        } catch (err) {
+          out.textContent = 'Prometheus Error: ' + err;
+        }
+      }
+    </script>
